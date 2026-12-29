@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C1 Home: just say it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:.88}
+button{font:inherit;color:inherit;cursor:pointer}
+a,button{touch-action:manipulation;transition:opacity 120ms ease-out,filter 120ms ease-out}
+a:active,button:active{opacity:.72;filter:brightness(.9)}
+a:focus-visible,button:focus-visible{outline:3px solid #fff!important;outline-offset:0;box-shadow:0 0 0 6px #17181C!important}
+@media (prefers-reduced-motion:reduce){a,button{transition:none}}
+
+</style>
+</helmet>
+<div style="width:390px;height:844px;overflow:hidden;box-sizing:border-box;font-family:'Baloo 2',sans-serif">
+<div style="height:100%;box-sizing:border-box;padding:20px 20px 34px;background:#FFC42E;color:#5A0A17;display:flex;flex-direction:column;"><div style="display:flex;align-items:center;justify-content:space-between;height:48px"><span style="font-size:26px;font-weight:800;display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="#5A0A17" stroke="#5A0A17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/></svg>RaktKhoj</span><button style="height:48px;padding:0 18px;border-radius:24px;border:2.5px solid #5A0A17;background:none;font-size:17px;font-weight:700;color:#5A0A17" lang="hi" aria-label="Switch to Hindi">हिंदी</button></div>
+<h1 style="margin:14px 0 0;font-size:42px;line-height:1.02;font-weight:800">Tell us what you need</h1><p lang="hi" style="margin:4px 0 0;font-size:24px;line-height:1.3;font-weight:600">बोलिए, हम सुन रहे हैं</p>
+<div style="flex:1;display:grid;place-items:center"><a href="C2-Check.dc.html" aria-label="Start speaking" style="position:relative;width:260px;height:260px;border-radius:50%;background:#5A0A17;display:grid;place-items:center;box-shadow:0 0 0 14px #FFC42E,0 0 0 20px #5A0A17"><svg aria-hidden="true" width="140" height="140" viewBox="0 0 24 24" fill="none" stroke="#FFC42E" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></a></div>
+<div style="background:#FFF7DE;border-radius:22px;padding:12px 18px;font-size:19px;line-height:1.3;font-weight:600;margin-bottom:12px"><span style="font-weight:500">You can say:</span><br>“B positive, three units, City Hospital, today”</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><a href="Main.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:96px;border-radius:22px;background:#FFF7DE;font-size:17px;font-weight:700"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5A0A17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M12 10h.01M17 10h.01M8 14h8"/></svg>Type it</a><a href="Donor-WhatsApp.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:96px;border-radius:22px;background:#FFF7DE;font-size:17px;font-weight:700"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5A0A17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 20s-7.500-4.700-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10c0 5.300-7.500 10-7.500 10z"/></svg>Give blood</a><a href="#" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:96px;border-radius:22px;background:#FFF7DE;font-size:17px;font-weight:700"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5A0A17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M3 20L12 5l9 15zM12 5v15M9 20l3-5 3 5"/></svg>Camps</a></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

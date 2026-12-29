@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1 Patient details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700;800&family=Anek+Devanagari:wght@500;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:.88}
+button{font:inherit;color:inherit;cursor:pointer}
+a,button{touch-action:manipulation;transition:opacity 120ms ease-out,filter 120ms ease-out}
+a:active,button:active{opacity:.72;filter:brightness(.9)}
+a:focus-visible,button:focus-visible{outline:3px solid #fff!important;outline-offset:0;box-shadow:0 0 0 6px #17181C!important}
+@media (prefers-reduced-motion:reduce){a,button{transition:none}}
+
+</style>
+</helmet>
+<div style="width:390px;height:980px;overflow:hidden;box-sizing:border-box;font-family:'Anek Latin','Anek Devanagari',sans-serif">
+<div style="height:100%;box-sizing:border-box;background:#fff;color:#17181C;padding:20px 20px 34px;display:flex;flex-direction:column;">
+<div style="display:flex;align-items:center;gap:4px;height:48px;color:#17181C"><a href="A2-Centres.dc.html" aria-label="Back" style="width:48px;height:48px;margin-left:-12px;display:grid;place-items:center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M15 5l-7 7 7 7"/></svg></a><span style="font-size:17px;font-weight:600;color:#4A4D57">Step 1 of 2</span><button lang="hi" aria-label="Switch to Hindi" style="margin-left:auto;height:48px;padding:0 16px;border:1.5px solid #767A86;border-radius:24px;background:#fff;font-size:17px;font-weight:600">हिंदी</button></div>
+<h1 style="margin:10px 0 0;font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.4px">What does the patient need?</h1>
+<button style="margin-top:16px;width:100%;border:0;border-radius:24px;background:#B80F2A;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:16px;text-align:left"><span style="width:76px;height:76px;flex:none;border-radius:38px;background:#fff;display:grid;place-items:center"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#B80F2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></span><span><span style="display:block;font-size:22px;line-height:1.15;font-weight:700">Say it all at once</span><span style="display:block;margin-top:4px;font-size:16px;line-height:1.3">“Three units, today, for an operation”</span></span></button>
+<div style="display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 16px;border-radius:16px;background:#F1F2F6"><span style="font-size:34px;line-height:1;font-weight:700;color:#B80F2A">B+</span><span style="flex:1;font-size:18px;font-weight:600">Red cells</span><a href="Main.dc.html" style="height:48px;display:flex;align-items:center;font-size:17px;font-weight:600;text-decoration:underline;text-underline-offset:4px">Change</a></div>
+<div style="display:flex;align-items:center;gap:12px;margin-top:20px"><h2 style="flex:1;margin:0;font-size:19px;font-weight:600">How many units?</h2><button aria-label="One unit less" onClick="{{ less }}" style="width:48px;height:48px;border:1.5px solid #767A86;border-radius:14px;background:#fff;display:grid;place-items:center;padding:0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12h14"/></svg></button><span role="status" style="width:36px;text-align:center;font-size:32px;font-weight:700">{{ units }}</span><button aria-label="One unit more" onClick="{{ add }}" style="width:48px;height:48px;border:1.5px solid #767A86;border-radius:14px;background:#fff;display:grid;place-items:center;padding:0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<h2 style="margin:20px 0 8px;font-size:19px;line-height:1.2;font-weight:600">When is it needed?</h2><div role="group" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><button aria-pressed="{{ w0.on }}" onClick="{{ w0.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:16px;font-weight:600;background:{{ w0.bg }};color:{{ w0.fg }}">Now</button><button aria-pressed="{{ w1.on }}" onClick="{{ w1.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:16px;font-weight:600;background:{{ w1.bg }};color:{{ w1.fg }}">Today</button><button aria-pressed="{{ w2.on }}" onClick="{{ w2.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:16px;font-weight:600;background:{{ w2.bg }};color:{{ w2.fg }}">Tomorrow</button><button aria-pressed="{{ w3.on }}" onClick="{{ w3.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:16px;font-weight:600;background:{{ w3.bg }};color:{{ w3.fg }}">Later</button></div>
+<h2 style="margin:20px 0 8px;font-size:19px;line-height:1.2;font-weight:600">Why? <span style="font-size:16px;font-weight:400;color:#4A4D57">You can skip this</span></h2><div role="group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button aria-pressed="{{ y0.on }}" onClick="{{ y0.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:17px;font-weight:600;background:{{ y0.bg }};color:{{ y0.fg }}">Accident</button><button aria-pressed="{{ y1.on }}" onClick="{{ y1.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:17px;font-weight:600;background:{{ y1.bg }};color:{{ y1.fg }}">Operation</button><button aria-pressed="{{ y2.on }}" onClick="{{ y2.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:17px;font-weight:600;background:{{ y2.bg }};color:{{ y2.fg }}">Childbirth</button><button aria-pressed="{{ y3.on }}" onClick="{{ y3.pick }}" style="height:48px;padding:0 4px;border:1.5px solid #767A86;border-radius:14px;font-size:17px;font-weight:600;background:{{ y3.bg }};color:{{ y3.fg }}">Illness</button></div>
+<h2 style="margin:20px 0 8px;font-size:19px;line-height:1.2;font-weight:600">Hospital slip</h2>
+<button style="width:100%;border:2px dashed #767A86;border-radius:16px;background:#fff;padding:12px 16px;display:flex;align-items:center;gap:14px;text-align:left"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B80F2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 5v14M5 12h14"/></svg><span><span style="display:block;font-size:18px;font-weight:600">Add a photo of the slip</span><span style="display:block;font-size:16px;color:#4A4D57">Only the blood centre sees it</span></span></button>
+<a href="Confirm-Hospital.dc.html" style="margin-top:auto;height:56px;flex:none;border-radius:16px;background:#B80F2A;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:19px;font-weight:600">Next: choose the hospital</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = {w:1,y:-1, units:3, agree:false}; }
+renderVals() {
+  const out = {}, sizes = {w:4,y:4};
+  Object.keys(sizes).forEach((k) => {
+    for (let i = 0; i < sizes[k]; i++) {
+      const on = this.state[k] === i;
+      out[k + i] = { on: on ? 'true' : 'false', bg: on ? '#17181C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17181C', pick: () => this.setState({ [k]: i }) };
+    }
+  });
+  out.units = this.state.units;
+  out.less = () => this.setState((s) => ({ units: Math.max(1, s.units - 1) }));
+  out.add = () => this.setState((s) => ({ units: Math.min(10, s.units + 1) }));
+  return out;
+}
+}
+</script>
+</body>
+</html>
