@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRouter } from "../src/http.mjs";
 import { createService } from "../src/service.mjs";
 import { memoryStore } from "../src/store-memory.mjs";
-import { createTelegram, tap, typed } from "../src/telegram.mjs";
+import { createTelegram, notice, tap, typed } from "../src/telegram.mjs";
 
 const flow = JSON.parse(readFileSync(new URL("../../n8n/rakt-radar-questions.json", import.meta.url)));
 const node = (name) => flow.nodes.find((n) => n.name === name);
@@ -128,9 +128,11 @@ test("only private chats get in, for taps and typed words", () => {
 
 /** A team demo where some people joined. Nobody has been asked yet. */
 async function team(...names) {
-  const store = memoryStore(), sent = [];
+  const store = memoryStore(), sent = [], told = [];
+  const line = { broken: false };
   let time = Date.now();
-  const service = createService({ store, teamKey: "k", botUrl: "https://t.me/test_bot", now: () => time, startWaves: async () => {}, notify: async (m) => { sent.push(m); } });
+  const service = createService({ store, teamKey: "k", botUrl: "https://t.me/test_bot", now: () => time, startWaves: async () => {}, notify: async (m) => { sent.push(m); },
+    tell: async (m) => { if (line.broken) throw new Error("n8n is down"); told.push(m); } });
   const telegram = createTelegram({ service, store, webUrl: "https://web.test", now: () => time });
   const { run } = await service.createDemo({ key: "k" });
   const me = {};
@@ -147,7 +149,16 @@ async function team(...names) {
     return id;
   };
   const status = async (name) => (await service.getMe(me[name])).telegram;
-  return { store, service, telegram, run, me, sent, link, press, connect, ask, status, later: (ms) => { time += ms; } };
+  /** This donor answers every question with a yes, inside Telegram. */
+  const sayYes = async (name) => {
+    const { chat, code } = sent.findLast((m) => m.name === name);
+    await telegram({ chat, data: tap("start", "yes", code) });
+    await telegram({ chat, data: tap("group", "B-", code) });
+    await telegram({ chat, text: "60" });
+    await telegram({ chat, data: tap("recent", "no", code) });
+    return telegram({ chat, data: tap("illness", "no", code) });
+  };
+  return { told, line, sayYes, store, service, telegram, run, me, sent, link, press, connect, ask, status, later: (ms) => { time += ms; } };
 }
 
 test("Connect Telegram: each chosen donor gets their own message, and only their chat can answer it", async () => {
@@ -206,6 +217,47 @@ test("Connect Telegram: one chat speaks for one donor, and the public demo has n
   const { code } = await service.join(run, { name: "Tara", group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true });
   assert.equal((await service.getMe(code)).telegram, null);
   await assert.rejects(service.connectTelegram(code), { status: 403 });
+});
+
+test("if a request is cancelled, connected donors are told once, in the right words", async () => {
+  const { service, run, told, sayYes, connect, ask } = await team("Tara", "Ravina", "Mina");
+  await connect("Tara", 501);
+  await connect("Ravina", 502); // Mina never connects
+  const id = await ask();
+  await sayYes("Tara");
+  assert.deepEqual(told, []);
+  await service.cancelRequest(run, id);
+  await assert.rejects(service.cancelRequest(run, id), { status: 409 });
+  assert.deepEqual(told.map((m) => [m.chat, m.saidYes]).sort(), [["501", true], ["502", false]]);
+  assert.match(notice(told.find((m) => m.saidYes)), /Please do not come/);
+  assert.match(notice(told.find((m) => !m.saidYes)), /do not need to answer/);
+});
+
+test("when enough donors say yes, only those still waiting are told. The spare is told when the request closes", async () => {
+  const { service, run, me, told, sayYes, connect } = await team("Tara", "Ravina", "Mina");
+  for (const [i, name] of ["Tara", "Ravina", "Mina"].entries()) await connect(name, 501 + i);
+  const { id } = await service.createRequest(run, { group: "B-", units: 1, hospitalId: "city", hours: 12 });
+  await service.confirmRequest(run, id);
+  let state = await service.ask({ run, requestId: id, wave: 1, starts: 1 });
+  for (let i = 0; i < 3 && (await service.getMe(me.Mina)).messages.length === 0; i++) state = await service.ask(await service.check(state));
+  await sayYes("Tara");
+  await sayYes("Ravina");
+  assert.deepEqual(told.map((m) => [m.chat, m.saidYes]), [["503", false]]);
+  await service.recordArrival(run, id, { donorId: me.Tara.split("~")[1], outcome: "donated" });
+  assert.deepEqual(told.slice(1).map((m) => [m.chat, m.saidYes]), [["502", true]], "the donor who gave blood is not told to stay away");
+});
+
+test("if the notice fails, cancelling still works and staff can see who was not told", async () => {
+  const { service, run, line, sayYes, connect, ask } = await team("Tara", "Ravina");
+  await connect("Tara", 501);
+  await connect("Ravina", 502);
+  const id = await ask();
+  await sayYes("Tara");
+  line.broken = true;
+  await service.cancelRequest(run, id);
+  const { status, events } = await service.getRequest(run, id, { hospitals: ["city"] });
+  assert.equal(status, "cancelled");
+  assert.deepEqual(events.filter((e) => /could not be told/.test(e.text)).map((e) => e.text), ["Tara could not be told by Telegram that this has ended"]);
 });
 
 test("the first message goes to the donor's own chat, or to the team's", () => {

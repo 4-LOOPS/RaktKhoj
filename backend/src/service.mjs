@@ -30,7 +30,7 @@ const idFor = (key, ...details) => (typeof key === "string" && /^[\w-]{16,64}$/.
 const dayText = (date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date));
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createService({ store, startWaves, notify = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "" }) {
+export function createService({ store, startWaves, notify = async () => {}, tell = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "" }) {
   const expires = () => Math.floor(now() / 1000) + KEEP_SECONDS;
 
   let sequence = 0; // keeps events from the same moment in order
@@ -95,12 +95,24 @@ export function createService({ store, startWaves, notify = async () => {}, now 
 
   /** Let donors go who are no longer needed. People who said yes stay booked until closing. */
   async function release(run, requestId, includeAccepted) {
-    const { alerts } = pick(await load(run), requestId);
+    const data = await load(run);
+    const { request, alerts } = pick(data, requestId);
     await Promise.all(alerts
       .filter((a) => !a.outcome && (a.reply !== "yes" || includeAccepted))
-      .map((a) => store.transact([{
-        ...donorKey(runKey(run), a.donorId), when: { openRequest: requestId }, set: { openRequest: null },
-      }])));
+      .map(async (a) => {
+        const freed = await store.transact([{
+          ...donorKey(runKey(run), a.donorId), when: { openRequest: requestId }, set: { openRequest: null },
+        }]);
+        // Each donor is freed once, so they are told once. If nobody else is left to ask, a late yes still helps.
+        const chat = freed && request.status !== "none_left" && data.donors.find((d) => d.id === a.donorId).telegram;
+        if (!chat) return;
+        try {
+          await tell({ chat, saidYes: a.reply === "yes", group: request.group, hospital: request.hospital.name });
+        } catch (error) {
+          console.error("Telegram notice failed:", error.message);
+          if (a.reply === "yes") await store.transact([rowEvent(a.pk, requestId, `${a.name} could not be told by Telegram that this has ended`, "stop", a.donorId)]);
+        }
+      }));
   }
 
   async function begin(request, run, from, extra, text) {

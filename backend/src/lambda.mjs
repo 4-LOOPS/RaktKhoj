@@ -2,7 +2,7 @@ import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
 import { SNSClient, PublishCommand } from "@aws-sdk/client-sns";
 import { createRouter } from "./http.mjs";
 import { createService } from "./service.mjs";
-import { n8nSender } from "./n8n.mjs";
+import { n8nNotice, n8nSender } from "./n8n.mjs";
 import { dynamoStore } from "./store-dynamo.mjs";
 import { createTelegram } from "./telegram.mjs";
 
@@ -17,6 +17,7 @@ const service = createService({
   waitSeconds: Number(WAIT_SECONDS),
   teamKey: TEAM_KEY,
   botUrl: TELEGRAM_BOT && `https://t.me/${TELEGRAM_BOT}`,
+  ...(N8N_URL && { tell: n8nNotice({ url: N8N_URL, key: N8N_KEY }) }),
   startWaves: (input) => sfn.send(new StartExecutionCommand({
     stateMachineArn: WORKFLOW,
     name: `${input.run}-${input.requestId}-${input.starts}`,

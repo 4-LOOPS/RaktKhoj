@@ -70,6 +70,13 @@ function ending(c) {
   return both("Thank you. This request is settled.", "धन्यवाद। यह ज़रूरत अब पूरी हो चुकी है।");
 }
 
+/** Sent when a request ends or has enough donors, so nobody travels or answers for nothing. */
+export const notice = ({ saidYes, group, hospital }) => (saidYes
+  ? both(`Please do not come. The request for ${plain(group)} blood at ${hospital} has ended. If you are already there, please tell the staff. Thank you for being ready to help.`,
+    `कृपया अब न आएँ। ${hospital} में ${plain(group)} खून की ज़रूरत अब नहीं रही। अगर आप वहाँ पहुँच चुके हैं, तो कर्मचारियों को बताएँ। मदद के लिए तैयार रहने का धन्यवाद।`)
+  : both(`You are not needed for the ${plain(group)} request at ${hospital} any more, so you do not need to answer. Thank you.`,
+    `${hospital} में ${plain(group)} खून के लिए अब आपकी ज़रूरत नहीं है, इसलिए जवाब देने की ज़रूरत नहीं। धन्यवाद।`));
+
 const digits = (text) => text.replace(/[०-९]/g, (d) => "०१२३४५६७८९".indexOf(d));
 const number = (text) => (/^\d+(\.\d+)?$/.test(text) ? Number(text) : NaN);
 

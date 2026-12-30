@@ -69,6 +69,15 @@ In a team demo, a teammate joins on the website, presses **Connect Telegram** an
    In **Only my chat**, also change the last field from your chat ID to `private`.
 4. **Test.** Start a team demo and send its page to your teammate, **not** the link with the team key. They choose **Become a donor**, with a made-up name, **B−** and **About 2 km**, then connect. Now ask for B− blood and confirm as the hospital.
 
+**Tell donors when they are not needed.** If a request is cancelled or finished, or enough people said yes, the bot tells connected donors not to come or that they need not answer.
+
+1. In n8n, create a new workflow, open the **⋯** menu, choose **Import from file** and pick `rakt-radar-notice.json`.
+2. In **Notice from Rakt Radar**, choose the Header Auth credential you already have (`x-rakt-key`).
+3. In **Send the notice**, choose the Telegram credential you already have.
+4. **Publish.** There is nothing to copy: Rakt Radar uses your first address with `-notice` at the end.
+
+If this workflow is off, everything else still works, and the request's history says who could not be told.
+
 - Once anyone has connected, your own chat gets a message only if you joined and connected too.
 - To stop, a teammate sends `/stop` to the bot, presses **Disconnect Telegram**, or deletes themselves.
 - Rakt Radar saves the chat number with the demo, for about 24 hours.

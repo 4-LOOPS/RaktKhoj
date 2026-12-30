@@ -1,0 +1,59 @@
+{
+  "name": "Rakt Radar: tell a donor they are not needed",
+  "nodes": [
+    {
+      "id": "d3f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0001",
+      "name": "Notice from Rakt Radar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "d3f0a6a2-6c1e-4d0b-9a57-0f5a3c1e00aa",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rakt-radar-notice",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {}
+      }
+    },
+    {
+      "id": "d3f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0002",
+      "name": "Send the notice",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat }}",
+        "text": "={{ $json.body.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Notice from Rakt Radar": {
+      "main": [
+        [
+          {
+            "node": "Send the notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

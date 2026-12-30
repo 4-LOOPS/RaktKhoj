@@ -187,6 +187,7 @@ const EVENTS: [RegExp, (...parts: string[]) => string][] = [
   [/^(.+) donated and is now resting$/, (name) => `${who(name)} ने रक्तदान किया। अब आराम का समय है`],
   [/^(.+) did not come$/, (name) => `${who(name)} नहीं आ सके`],
   [/^(.+) can no longer come$/, (name) => `${who(name)} अब नहीं आ सकते`],
+  [/^(.+) could not be told by Telegram that this has ended$/, (name) => `${who(name)} को Telegram पर नहीं बताया जा सका कि यह ज़रूरत खत्म हो गई है`],
   [/^All donations recorded\. Request closed$/, () => "सभी रक्तदान दर्ज हो गए। अनुरोध पूरा हुआ"],
   [/^(.+) is on the way$/, (name) => `${who(name)} रास्ते में हैं`],
 ];

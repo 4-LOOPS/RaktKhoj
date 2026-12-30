@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as rules from "../../backend/src/domain.mjs";
-import { createTelegram } from "../../backend/src/telegram.mjs";
+import { createTelegram, notice } from "../../backend/src/telegram.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const web = fileURLToPath(new URL("../../web/", import.meta.url));
@@ -58,7 +58,7 @@ function pairs(en, hi, where, key = "") {
 const history = [
   `Request sent to ${H} to check`, `${H} confirmed this request`, "Asked 4 donors within 10 km. 1 number did not work", "Asked 2 O− donors within 25 km, kept until last because O− is scarce",
   "Asha said yes (1 of 3)", "Enough donors. Asking has stopped", "Not enough donors now. Asking again", "Asha is on the way", "Asha donated and is now resting", "Asha did not come",
-  "Asha can no longer come", "All donations recorded. Request closed", "No more suitable donors to ask. Call the blood centre", "Request cancelled. No more donors will be asked",
+  "Asha can no longer come", "Asha could not be told by Telegram that this has ended", "All donations recorded. Request closed", "No more suitable donors to ask. Call the blood centre", "Request cancelled. No more donors will be asked",
 ].map((line) => [line, eventInHindi(line)]);
 
 async function telegramPairs() {
@@ -80,6 +80,7 @@ async function telegramPairs() {
     const say = createTelegram({ service: { linkChat: async () => works && "Tara", unlinkChat: async () => works }, store: {} });
     for (const text of ["/start sample-link", "/stop"]) split((await say({ chat: 1, text })).text);
   }
+  for (const saidYes of [true, false]) split(notice({ saidYes, group: "B-", hospital: H }));
   for (const c of cases) {
     const view = async () => ({ ...base, step: "end", ...c });
     const service = { getChat: view, chat: view, mayAnswer: async () => true };

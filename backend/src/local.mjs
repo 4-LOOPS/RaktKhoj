@@ -4,7 +4,7 @@ import { localSignIn } from "../dev/signin.mjs";
 import { createRouter } from "./http.mjs";
 import { createService } from "./service.mjs";
 import { memoryStore } from "./store-memory.mjs";
-import { createTelegram } from "./telegram.mjs";
+import { createTelegram, notice } from "./telegram.mjs";
 
 const PORT = Number(process.env.PORT ?? 3001);
 const waitSeconds = Number(process.env.WAIT_SECONDS ?? 20);
@@ -17,6 +17,7 @@ const service = createService({
   teamKey: "local", // open #/team/local to try the version that needs staff to sign in
   botUrl: `http://localhost:${PORT}/telegram-test`, // stands in for the bot
   notify: async ({ name, chat }) => console.log(`A real message would go to ${chat ? `${name}'s own Telegram` : `the team's chat, for ${name}`}.`),
+  tell: async (what) => console.log(`This would go to chat ${what.chat}: ${notice(what).split("\n")[0]}`),
   // Stands in for Step Functions: ask, wait, check, repeat.
   startWaves: async (input) => {
     const step = async (state) => {
