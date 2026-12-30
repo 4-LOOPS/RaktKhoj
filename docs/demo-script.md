@@ -90,7 +90,7 @@ Say the words in your own way. Names in **bold** are what you press.
 - **Certificate.** After pressing **Donated**, open that donor again and press **See my thank-you certificate**.
 - **Results.** On the hospital page, press **See the results**. These are only this demo's own numbers.
 - **Hindi.** Press **हिंदी** at the top of the first page. The hospital pages stay in English. Press **English** before you finish, because the browser remembers it.
-- **Telegram.** Only if the n8n steps are finished and you practised it: play a recording of the bot asking the questions on your phone. Do not show the team link while recording.
+- **Telegram.** Play a recording of the bot asking the questions on your phone. It worked in our own test on 31 December 2026. Do not show the team link while recording.
 - **Speaking.** On the family page, press **हिंदी में बोलें** and say: "City Hospital mein do unit B negative, kal tak." Try this in the room first, because noise can confuse it.
 
 Do not show the team link. It contains a private key, sends a real message and needs a staff sign-in.
