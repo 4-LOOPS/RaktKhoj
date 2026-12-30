@@ -1,7 +1,151 @@
-# RaktKhoj
+# Rakt Radar
 
-Find blood nearby, fast: blood centre stock, verified requests and nearby donors.
+A website that helps a hospital find blood donors nearby. The hospital confirms a request, a few suitable donors are asked at a time, and asking stops as soon as enough say yes. If too few answer, it asks farther away.
 
-- [Hackathon implementation plan](docs/implementation-plan.md) (Health Hacks, January 7 to 10, 2027)
-- [After the hackathon: pilot plan](docs/after-hackathon-plan.md)
-- [UI designs](design/README.md)
+**Every person and hospital here is invented.** This is a demo, not a medical service. The blood centre decides who can donate and what a patient receives.
+
+**Live demo:** <https://main.d2hrnj0vplm7sv.amplifyapp.com>
+
+## Run it on your computer
+
+You need Node.js 22 or later. In PowerShell, from this folder:
+
+```powershell
+npm --prefix backend install
+```
+
+```powershell
+npm --prefix web install
+```
+
+Start the backend and leave it open:
+
+```powershell
+npm --prefix backend run dev
+```
+
+In a second terminal, start the website:
+
+```powershell
+npm --prefix web run dev
+```
+
+Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to anyone. Demo data is lost when the backend stops.
+
+## Try the story
+
+1. Press **Try the demo**, then **Family**. Choose B−, 2 units, City Hospital.
+2. As **Hospital**, confirm the request. Three donors within 5 km are asked, and one phone number fails.
+3. As **Donors**, answer yes for two of them within 20 seconds.
+4. Wait. Three more donors are asked, now within 10 km. Answer yes for one.
+5. Asking stops at three: two units plus one spare donor.
+6. As **Hospital**, mark a donor as **Donated**, then open the donor list. That donor is now resting.
+
+## How it works
+
+| Part | On AWS | On your computer |
+| --- | --- | --- |
+| Website (`web/`) | Amplify Hosting | Vite |
+| Actions (`backend/src/service.mjs`) | API Gateway and Lambda | A small Node.js server |
+| Records | DynamoDB | Memory |
+| Ask, wait, check, repeat (`workflow.asl.json`) | Step Functions | A timer |
+| Staff sign-in | Amazon Cognito, checked by API Gateway | A practice page with no passwords |
+| Messages | n8n (Telegram or WhatsApp), for the team only | Simulated phones |
+
+**Who needs to sign in:** the public demo is open to everyone and uses only invented people. A demo that sends a real message is protected. Only signed-in staff of the right hospital can confirm or cancel its requests, record arrivals, or see donors. Families and donors never sign in. To try it on your computer, open <http://localhost:5173/#/team/local> and start a demo.
+
+The matching rules are in [backend/src/domain.mjs](backend/src/domain.mjs). DynamoDB transactions make sure that two people cannot take the last place, and that nobody is asked after the request stops.
+
+## Test
+
+```powershell
+npm --prefix backend test
+```
+
+To run the same flow on a real DynamoDB engine, start Docker, then:
+
+```powershell
+docker run -d --rm --name rakt-radar-test-db -p 127.0.0.1:8123:8000 amazon/dynamodb-local
+```
+
+```powershell
+$env:DYNAMO_ENDPOINT = "http://127.0.0.1:8123"; npm --prefix backend test
+```
+
+```powershell
+docker stop rakt-radar-test-db
+```
+
+## Put it on AWS
+
+This creates resources in your AWS account and can cost money. Set a budget alert first.
+
+1. Put the backend online:
+
+   ```powershell
+   cd backend
+   ```
+
+   ```powershell
+   sam build
+   ```
+
+   ```powershell
+   sam deploy --guided --stack-name rakt-radar --region ap-southeast-2 --capabilities CAPABILITY_IAM
+   ```
+
+   If you see "The security token included in the request is invalid", run `aws login` and try again.
+
+   Press Enter to accept the defaults. Answer **y** if asked about functions without authentication: the public demo has no sign-in. Set `WebUrl` to your website address, because staff return there after signing in.
+
+   To try your local website with this live backend, put `VITE_API_URL=` and the `ApiUrl` in `web/.env.aws.local`, then run `npm --prefix web run dev -- --mode aws --port 5174` from the main folder.
+
+2. Copy the `ApiUrl` it prints into a new file, `web/.env.production.local`:
+
+   ```text
+   VITE_API_URL=https://YOUR-API-URL
+   VITE_SIGNIN_URL=https://YOUR-SIGN-IN-URL
+   VITE_SIGNIN_CLIENT=YOUR-SIGN-IN-CLIENT
+   ```
+
+   Use the `SignInUrl` and `SignInClient` it prints for the last two. They are not secret.
+
+3. Build the website:
+
+   ```powershell
+   cd ..
+   ```
+
+   ```powershell
+   npm --prefix web run build
+   ```
+
+4. In the AWS console, open **Amplify**, create an app, choose **Deploy without Git**, and drag in the `web/dist` folder. To update the website later, build it again and drag the new folder into the same app.
+
+**To add a staff member,** open **Amazon Cognito** in the AWS console, Sydney region, and choose the user pool whose ID matches `StaffPoolId`. Create a user with their email address and let Cognito send the invitation. Then add the user to the group `city` or `lakeside`. Without a group, they can sign in but see nothing. Nobody can create their own account.
+
+**The phone code:** at their next sign-in, each person scans a QR code with an authenticator app, such as Google Authenticator. After that, every sign-in needs their password and the app's 6-digit code. **If someone loses their phone,** check that it is really them, delete their user, then add them again.
+
+**To remove a staff member,** disable the user there. A page they already have open can keep working for up to one hour.
+
+**To send one real message** by Telegram or WhatsApp, follow [n8n/README.md](n8n/README.md). Only a team demo can do this.
+
+**To remove the backend:** `sam delete --stack-name rakt-radar --region ap-southeast-2`. Delete the Amplify app in the console.
+
+## Limits
+
+- In a protected demo, anyone with the link to a request can still see the first names of donors who said yes.
+- Red cells only.
+- Only the donor's page has Hindi. A Hindi speaker still needs to check the wording.
+- Each demo's link works for about a day. Anyone with the link can use that demo.
+- A doctor or blood centre has not reviewed the matching rules.
+
+## Credits
+
+Inspired by "Rakt Radar", a project idea from [WeMakeDevs Health Hacks](https://www.wemakedevs.org/aws/health), and by RaktKhoj, by Sanan Goyal and Gurjot Singh Ahluwalia. Uses React, Vite, the AWS SDK and the Anek Latin and Anek Devanagari fonts.
+
+## More
+
+- [Original hackathon plan](docs/implementation-plan.md)
+- [Longer pilot plan](docs/after-hackathon-plan.md)
+- [Early screen designs](design/README.md)

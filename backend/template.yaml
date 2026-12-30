@@ -1,0 +1,189 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Rakt Radar backend. Sample data only.
+
+Parameters:
+  WaitSeconds:
+    Type: Number
+    Default: 20
+    MinValue: 5
+    MaxValue: 3600
+    Description: Seconds to wait for replies. 20 for the demo, 300 for real use.
+  WebUrl:
+    Type: String
+    Default: ""
+    Description: Website address without a final slash, used in messages. Can be added later.
+  TeamKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Optional secret word. Only demos started with it send a real message.
+  TeamEmail:
+    Type: String
+    Default: ""
+    Description: Optional team email that receives the real message, if n8n is not used.
+  N8nUrl:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(https://.+)?$"
+    Description: Optional n8n webhook address. When set, n8n sends the real message.
+  N8nKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Secret sent to n8n in the x-rakt-key header.
+
+Conditions:
+  HasWeb: !Not [!Equals [!Ref WebUrl, ""]]
+  HasEmail: !Not [!Equals [!Ref TeamEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    CodeUri: src/
+    MemorySize: 512
+    Timeout: 30
+    Environment:
+      Variables:
+        TABLE: !Ref Table
+        TOPIC: !Ref Topic
+        WEB_URL: !Ref WebUrl
+        TEAM_KEY: !Ref TeamKey
+        WAIT_SECONDS: !Ref WaitSeconds
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
+  Topic:
+    Type: AWS::SNS::Topic
+
+  EmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties: { TopicArn: !Ref Topic, Protocol: email, Endpoint: !Ref TeamEmail }
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40 }
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type, authorization]
+      Auth:
+        Authorizers:
+          Staff:
+            IdentitySource: $request.header.Authorization
+            AuthorizationScopes: [openid] # only access tokens have this
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${StaffPool}"
+              audience: [!Ref StaffClient]
+
+  # Hospital staff accounts. Only the team can add people. Each person is put in their hospital's group.
+  StaffPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolTier: LITE
+      # Everyone must also enter a 6-digit code from an authenticator app.
+      MfaConfiguration: "ON"
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
+      Policies: { PasswordPolicy: { MinimumLength: 12, TemporaryPasswordValidityDays: 3 } }
+
+  StaffDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref StaffPool
+      Domain: !Join ["-", [rakt-radar, !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+
+  StaffClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref StaffPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      CallbackURLs: [!If [HasWeb, !Sub "${WebUrl}/", "http://localhost:5173/"]]
+      LogoutURLs: [!If [HasWeb, !Sub "${WebUrl}/", "http://localhost:5173/"]]
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      TokenValidityUnits: { AccessToken: minutes, IdToken: minutes }
+
+  # Group names match the hospital ids in src/domain.mjs.
+  CityStaff:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref StaffPool, GroupName: city, Description: City Hospital }
+
+  LakesideStaff:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref StaffPool, GroupName: lakeside, Description: Lakeside Clinic }
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: lambda.api
+      Environment: { Variables: { WORKFLOW: !Ref Workflow } }
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - StepFunctionsExecutionPolicy: { StateMachineName: !GetAtt Workflow.Name }
+      Events:
+        # Not ANY: that would also catch the browser's OPTIONS check, which the API must answer itself.
+        Get: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: "/{proxy+}" } }
+        Post: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: "/{proxy+}" } }
+        # The same actions for signed-in staff. API Gateway checks the sign-in first.
+        StaffGet: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: "/staff/{proxy+}", Auth: { Authorizer: Staff } } }
+        StaffPost: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: "/staff/{proxy+}", Auth: { Authorizer: Staff } } }
+
+  AskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: lambda.ask
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt Topic.TopicName }
+      Environment: { Variables: { N8N_URL: !Ref N8nUrl, N8N_KEY: !Ref N8nKey } }
+
+  CheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: lambda.check
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+
+  Workflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      DefinitionUri: src/workflow.asl.json
+      DefinitionSubstitutions:
+        AskArn: !GetAtt AskFunction.Arn
+        CheckArn: !GetAtt CheckFunction.Arn
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref AskFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref CheckFunction }
+
+Outputs:
+  SignInUrl:
+    Value: !Sub "https://${StaffDomain}.auth.${AWS::Region}.amazoncognito.com"
+  SignInClient:
+    Value: !Ref StaffClient
+  StaffPoolId:
+    Value: !Ref StaffPool
+  ApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"

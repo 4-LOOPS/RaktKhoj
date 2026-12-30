@@ -1,0 +1,50 @@
+# Real messages with n8n
+
+Rakt Radar on AWS chooses the donor and calls n8n. n8n sends one message by Telegram or WhatsApp. The person taps the link and answers on the website.
+
+Only a team demo sends real messages, and only to the chat or number you put in the workflow. The public demo stays simulated. **Never put these in a chat, an email or GitHub:** the Telegram token, the WhatsApp token, or the file `backend/.env.deploy`.
+
+## Telegram
+
+1. **Make a bot.** In Telegram, open **@BotFather**, send `/newbot` and follow the steps. Keep the token private.
+2. **Start a chat with your new bot** and press **Start**. A bot cannot message you until you do this.
+3. **Find your chat ID.** Send any message to **@userinfobot** in Telegram. It replies with your ID, which is a number.
+4. **Import the workflow.** In n8n, create a new workflow, open the **⋯** menu, choose **Import from file** and pick `rakt-radar-messages.json`.
+5. **Set the webhook key.** Open **Message from Rakt Radar**. Under **Credential for Header Auth**, create a credential:
+   - Name: `x-rakt-key`
+   - Value: the `N8N_KEY` from `backend/.env.deploy`
+6. **Set up Telegram.** Open **Send by Telegram**. Create a Telegram credential with your bot token, and put your chat ID in **Chat ID**.
+7. **Turn the workflow on** with **Publish** (called **Active** in older versions).
+8. **Copy the Production URL** from **Message from Rakt Radar** into `backend/.env.deploy`, after `N8N_URL=`.
+9. **Deploy.** From the main folder:
+
+   ```powershell
+   node backend/deploy.mjs
+   ```
+
+10. **Test.** Open `https://main.d2hrnj0vplm7sv.amplifyapp.com/#/team/YOUR_TEAM_KEY`, using the `TEAM_KEY` from the same file. Start a demo, ask for B− and confirm as the hospital. The message arrives on your phone.
+
+## WhatsApp
+
+WhatsApp only lets a business start a chat with a message template that Meta has approved.
+
+1. Create a business app with WhatsApp at [developers.facebook.com](https://developers.facebook.com/). Meta gives you a test number, and you add your own phone as an allowed recipient.
+2. In WhatsApp Manager, create a template named `rakt_radar_request`, language **English**, category **Utility**, with this text:
+
+   ```text
+   Hello {{1}}. {{2}} blood is needed about {{3}} km away at {{4}}, by {{5}}. Can you help? Answer here: {{6}} This is a test with sample data. Never pay a donor.
+   ```
+
+3. Wait for Meta to approve it. Meta may refuse it or change its category. Its policy lists "body parts or fluids" among prohibited goods, so explain that nothing is sold.
+4. In n8n, open **Send by WhatsApp**. Create a WhatsApp credential, put your **phone number ID** in the address and your own number, with country code and no plus sign, in the JSON.
+5. Switch on **Send by WhatsApp** and switch off **Send by Telegram**, then publish. Use one at a time: if either fails, Rakt Radar treats the message as not sent.
+
+## If no message arrives
+
+The live request shows "The real message could not be sent" if n8n or the channel refused it. In n8n, open **Executions** to see why.
+
+| What you see | Likely cause |
+| --- | --- |
+| No execution in n8n | Wrong address, workflow not published, or a different `x-rakt-key` |
+| Telegram: "chat not found" | You have not pressed **Start** in the bot's chat, or the chat ID is wrong |
+| Demo page: "That team key is not right" | The key in the link differs from the deployed `TEAM_KEY` |

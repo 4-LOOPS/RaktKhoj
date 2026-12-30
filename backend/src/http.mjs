@@ -1,0 +1,60 @@
+import { HOSPITALS } from "./domain.mjs";
+import { UserError } from "./service.mjs";
+
+/** Who signed in, from claims that API Gateway has already checked. Groups are hospital ids. */
+export function viewerFrom(claims) {
+  if (!claims) return null;
+  const groups = String(claims["cognito:groups"] ?? "").split(/[\s,[\]"]+/); // may arrive as "[city lakeside]"
+  return { hospitals: HOSPITALS.map((h) => h.id).filter((id) => groups.includes(id)) };
+}
+
+// Checks the person before the action. `isRequest`: the second part of the path is a request.
+const staffFirst = (s) => (action, isRequest = true) => async (args, body, query, who) => {
+  await s.checkStaff(args[0], who, isRequest ? args[1] : undefined);
+  return action(args, body);
+};
+
+const ID = "([^/]+)";
+const routes = (s, staff = staffFirst(s)) => [
+  ["POST", "/demo", (_, b) => s.createDemo(b)],
+  ["GET", `/runs/${ID}`, ([run], _, __, who) => s.overview(run, who)],
+  ["GET", `/runs/${ID}/inbox`, ([run], _, __, who) => s.inbox(run, who)],
+  ["GET", `/runs/${ID}/donors`, ([run], _, q, who) => s.listDonors(run, q.request, who)],
+  ["POST", `/runs/${ID}/donors/${ID}/confirm`, staff(([run, id]) => s.confirmNumber(run, id), false)],
+  ["POST", `/runs/${ID}/requests`, ([run], b) => s.createRequest(run, b)],
+  ["GET", `/runs/${ID}/requests/${ID}`, ([run, id], _, __, who) => s.getRequest(run, id, who)],
+  ["POST", `/runs/${ID}/requests/${ID}/confirm`, staff(([run, id]) => s.confirmRequest(run, id))],
+  ["POST", `/runs/${ID}/requests/${ID}/cancel`, staff(([run, id]) => s.cancelRequest(run, id))],
+  ["POST", `/runs/${ID}/requests/${ID}/arrivals`, staff(([run, id], b) => s.recordArrival(run, id, b))],
+  ["GET", `/alerts/${ID}`, ([code]) => s.getAlert(code)],
+  ["POST", `/alerts/${ID}/reply`, ([code], b) => s.reply(code, b)],
+].map(([method, path, run]) => ({ method, path: new RegExp(`^${path}$`), run }));
+
+/** Returns { status, body } for one web request. */
+export function createRouter(service) {
+  const table = routes(service);
+  // Signed-in staff use the same paths with /staff in front. Without checked claims, that prefix gives nothing.
+  return async ({ method, path: fullPath, query = {}, body, claims }) => {
+    const path = fullPath.replace(/^\/staff(?=\/)/, "");
+    const who = viewerFrom(claims);
+    try {
+      for (const route of table) {
+        const match = route.method === method && route.path.exec(path);
+        if (!match) continue;
+        let data = {};
+        if (body) {
+          try { data = JSON.parse(body); } catch { throw new UserError(400, "The request could not be read."); }
+          if (!data || typeof data !== "object") throw new UserError(400, "The request could not be read.");
+        }
+        let args;
+        try { args = match.slice(1).map(decodeURIComponent); } catch { throw new UserError(404, "Not found."); }
+        return { status: 200, body: (await route.run(args, data, query, who)) ?? { ok: true } };
+      }
+      return { status: 404, body: { error: "Not found." } };
+    } catch (error) {
+      if (error instanceof UserError) return { status: error.status, body: { error: error.message } };
+      console.error(error);
+      return { status: 500, body: { error: "Something went wrong. Please try again." } };
+    }
+  };
+}

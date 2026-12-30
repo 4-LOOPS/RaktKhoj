@@ -1,0 +1,44 @@
+import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
+import { SNSClient, PublishCommand } from "@aws-sdk/client-sns";
+import { createRouter } from "./http.mjs";
+import { createService } from "./service.mjs";
+import { n8nSender } from "./n8n.mjs";
+import { dynamoStore } from "./store-dynamo.mjs";
+
+const { TABLE, WORKFLOW, TOPIC, WEB_URL = "", TEAM_KEY = "", WAIT_SECONDS = "20", N8N_URL = "", N8N_KEY = "" } = process.env;
+const sfn = new SFNClient({});
+const sns = new SNSClient({});
+
+const service = createService({
+  store: dynamoStore(TABLE),
+  waitSeconds: Number(WAIT_SECONDS),
+  teamKey: TEAM_KEY,
+  startWaves: (input) => sfn.send(new StartExecutionCommand({
+    stateMachineArn: WORKFLOW,
+    name: `${input.run}-${input.requestId}-${input.starts}`,
+    input: JSON.stringify(input),
+  })),
+  // n8n if it is set up, otherwise the team email.
+  notify: N8N_URL ? n8nSender({ url: N8N_URL, key: N8N_KEY, webUrl: WEB_URL }) : ({ code, group, hospital }) => sns.send(new PublishCommand({
+    TopicArn: TOPIC,
+    Subject: `${group} blood needed`,
+    Message: `Rakt Radar test: ${group} blood needed at ${hospital}. Can you help? ${WEB_URL}/#/a/${code}`,
+  })),
+});
+const route = createRouter(service);
+
+export async function api(event) {
+  const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString() : event.body;
+  const res = await route({
+    method: event.requestContext.http.method, path: event.rawPath, query: event.queryStringParameters, body,
+    claims: event.requestContext.authorizer?.jwt?.claims, // only set after API Gateway checks the sign-in
+  });
+  return {
+    statusCode: res.status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    body: JSON.stringify(res.body),
+  };
+}
+
+export const ask = (input) => service.ask(input);
+export const check = (input) => service.check(input);

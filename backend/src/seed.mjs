@@ -1,0 +1,61 @@
+// Invented people only. Positions are around a made-up city centre.
+import { GROUPS, HOSPITALS, addDays, indiaDate } from "./domain.mjs";
+
+const place = (km, degrees) => {
+  const { lat, lon } = HOSPITALS[0];
+  const a = (degrees * Math.PI) / 180;
+  return {
+    lat: lat + (km * Math.cos(a)) / 111.2,
+    lon: lon + (km * Math.sin(a)) / (111.2 * Math.cos((lat * Math.PI) / 180)),
+  };
+};
+
+// name, group, sex, birth year, km, direction, days since last donation (null = never), extras
+const STORY = [
+  ["Asha", "B-", "F", 1994, 2.1, 40, 200],
+  ["Ravi", "B-", "M", 1988, 3.4, 130, 140],
+  ["Meera", "B-", "F", 1999, 4.6, 260, null],
+  ["Imran", "B-", "M", 1991, 1.2, 310, 30],
+  ["Kavita", "B-", "F", 1985, 2.8, 80, 300, { numberStatus: "bad" }],
+  ["Joseph", "B-", "M", 1979, 3.9, 200, 400, { numberWorks: false }],
+  ["Om", "B-", "M", 1996, 3.0, 10, 500, { missed: 3 }],
+  ["Sunil", "B-", "M", 1983, 6.5, 170, 95],
+  ["Farah", "B-", "F", 1997, 8.1, 300, 150],
+  ["Deepa", "B-", "F", 1990, 7.2, 60, 260, { missed: 2 }],
+  ["Lata", "B-", "F", 1992, 5.8, 220, 100],
+  ["Arjun", "B-", "M", 2001, 14, 100, null],
+  ["Nisha", "B-", "F", 1995, 19, 350, 210, { maxKm: 10 }],
+  ["Harpreet", "B-", "M", 1987, 32, 240, 180],
+  ["Zoya", "O-", "F", 1993, 2.5, 150, 190],
+  ["Vikram", "O-", "M", 1980, 6.1, 20, 120],
+  ["Anil", "O-", "M", 1998, 9.4, 280, null],
+  ["Grace", "O-", "F", 1989, 16, 190, 45],
+];
+
+const MORE = `Aarav Bhavna Chetan Divya Eshan Fatima Gopal Heena Ishaan Jaya Kabir Leela Manoj Neha
+Omkar Pooja Qasim Rekha Sameer Sneha Tarun Uma Varun Wasim Yamini Zubin Amrit Bela Charu Dinesh
+Ekta Firoz Gita Hari Indu Jatin Kiran Lokesh Maya Naveen Parul Rohit`.split(/\s+/);
+
+export function sampleDonors(now) {
+  const today = indiaDate(now);
+  const rows = [...STORY];
+  MORE.forEach((name, i) => rows.push([
+    name, GROUPS.filter((g) => g !== "B-" && g !== "O-")[i % 6], i % 2 ? "F" : "M", 1970 + ((i * 7) % 34),
+    1 + ((i * 37) % 240) / 10, (i * 67) % 360, i % 5 === 0 ? 20 + i : i % 4 === 0 ? null : 130 + i * 5,
+  ]));
+  return rows.map(([name, group, sex, birthYear, km, dir, days, extra], i) => ({
+    id: `d${String(i + 1).padStart(2, "0")}`,
+    name, group, sex, birthYear,
+    ...place(km, dir),
+    maxKm: 50,
+    weightOk: true,
+    consent: true,
+    lastDonation: days === null ? null : addDays(today, -days),
+    numberStatus: "ok",
+    numberWorks: true, // simulation only: a message to a false one fails
+    missed: 0,
+    openRequest: null,
+    lastAskedAt: null,
+    ...extra,
+  }));
+}

@@ -1,5 +1,7 @@
 # Rakt Radar: Health Hacks implementation plan
 
+> **Status, December 30, 2026:** building started today, by the team's choice. Under the event rules, a project begun before 8 AM IST on January 7 does not qualify, so this version cannot be entered in Health Hacks. All eight "must work" items below are built. The [website](https://main.d2hrnj0vplm7sv.amplifyapp.com) and backend are live on AWS in Sydney, because this account cannot use Mumbai. See the [README](../README.md).
+
 Updated December 30, 2026 for [Health Hacks](https://www.wemakedevs.org/aws/health), January 7 to 10, 2027.
 
 ## Summary
@@ -44,7 +46,7 @@ Email contact@wemakedevs.org now with this question: "We are building your Rakt 
 | Sample data, never real medical records | Invented donors, patients and hospitals, labelled "Sample data" |
 | Not presented as a replacement for a doctor | Every flow says that the blood centre decides who can donate |
 | Other people's work credited and properly licensed | Credits section in the README |
-| AI coding tools listed | List each tool in the writeup, including Claude Code |
+| AI coding tools listed | List every tool used in the writeup |
 | Public repository, YouTube video under 3 minutes, short writeup | Final checklist below |
 | Form closes at midnight IST on Sunday, January 10 | Submit by **6 PM** |
 

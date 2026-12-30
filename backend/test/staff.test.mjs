@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRouter, viewerFrom } from "../src/http.mjs";
+import { createService } from "../src/service.mjs";
+import { memoryStore } from "../src/store-memory.mjs";
+
+const CITY = { "cognito:groups": "[city]" };
+const LAKESIDE = { "cognito:groups": "[lakeside]" };
+const NONE = {};
+
+async function setup(key) {
+  const started = [];
+  const service = createService({ store: memoryStore(), teamKey: "k", startWaves: async (i) => void started.push(i) });
+  const route = createRouter(service);
+  const go = (method, path, claims, body) => route({ method, path: claims ? `/staff${path}` : path, claims, body: body && JSON.stringify(body) });
+  const { run } = (await go("POST", "/demo", null, key ? { key } : {})).body;
+  const { id } = (await go("POST", `/runs/${run}/requests`, null, { group: "B-", units: 1, hospitalId: "city", hours: 12 })).body;
+  return { service, route, go, run, id, started, base: `/runs/${run}`, req: `/runs/${run}/requests/${id}` };
+}
+
+test("hospital groups are read in every form, and unknown ones are ignored", () => {
+  assert.equal(viewerFrom(undefined), null);
+  for (const g of ["[city]", "city", ["city"], '["city"]']) assert.deepEqual(viewerFrom({ "cognito:groups": g }).hospitals, ["city"]);
+  assert.deepEqual(viewerFrom({ "cognito:groups": "[city lakeside]" }).hospitals, ["city", "lakeside"]);
+  assert.deepEqual(viewerFrom({ "cognito:groups": "[city2 admin]" }).hospitals, []);
+  assert.deepEqual(viewerFrom({}).hospitals, []);
+});
+
+test("every hospital action is refused without the right staff member", async () => {
+  const { service, go, started, base, req } = await setup("k");
+  const actions = [
+    ["POST", `${req}/confirm`], ["POST", `${req}/cancel`], ["POST", `${req}/arrivals`, { donorId: "d01", outcome: "donated" }],
+    ["GET", `${base}/donors`], ["POST", `${base}/donors/d01/confirm`], ["GET", `${base}/inbox`],
+  ];
+  for (const [method, path, body] of actions) {
+    assert.equal((await go(method, path, null, body)).status, 401, path);
+    assert.equal((await go(method, path, NONE, body)).status, 403, path);
+  }
+  for (const [method, path, body] of actions.slice(0, 3)) assert.equal((await go(method, path, LAKESIDE, body)).status, 403, path);
+  assert.equal(started.length, 0);
+
+  assert.equal((await go("POST", `${req}/confirm`, CITY)).status, 200);
+  assert.equal(started.length, 1);
+  await service.ask(started[0]);
+  const { messages } = (await go("GET", `${base}/inbox`, CITY)).body;
+  assert.ok(messages.length);
+  assert.deepEqual((await go("GET", `${base}/inbox`, LAKESIDE)).body.messages, []);
+
+  // A donor needs no sign-in, and is not sent to the other donors' messages.
+  const alert = `/alerts/${encodeURIComponent(messages[0].code)}`;
+  assert.equal((await go("GET", alert)).body.demo, false);
+  assert.equal((await go("POST", `${alert}/reply`, null, { answer: "yes" })).body.state, "yes");
+  const { coming } = (await go("GET", req, CITY)).body;
+  assert.equal((await go("POST", `${req}/arrivals`, CITY, { donorId: coming[0].donorId, outcome: "donated" })).status, 200);
+});
+
+test("staff see only their own hospital's requests, and a family can still follow its link", async () => {
+  const { go, base, req } = await setup("k");
+  const list = async (claims) => (await go("GET", base, claims)).body;
+  assert.deepEqual([(await list(null)).requests.length, (await list(null)).staffOnly, (await list(null)).staffAt], [0, true, null]);
+  assert.deepEqual([(await list(CITY)).requests.length, (await list(CITY)).staffAt], [1, ["City Hospital"]]);
+  assert.equal((await list(LAKESIDE)).requests.length, 0);
+  const seen = async (claims) => (await go("GET", req, claims)).body.canManage;
+  assert.deepEqual([await seen(null), await seen(LAKESIDE), await seen(CITY)], [false, false, true]);
+});
+
+test("the /staff address gives nothing without checked claims", async () => {
+  const { route, req } = await setup("k");
+  assert.equal((await route({ method: "POST", path: `/staff${req}/confirm` })).status, 401);
+});
+
+test("the public demo needs no sign-in", async () => {
+  const { go, base, req } = await setup();
+  assert.equal((await go("GET", base)).body.staffOnly, false);
+  assert.equal((await go("GET", `${base}/donors`)).status, 200);
+  assert.equal((await go("POST", `${req}/confirm`)).status, 200);
+});

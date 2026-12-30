@@ -1,0 +1,102 @@
+{
+  "name": "Rakt Radar: send a donor message",
+  "nodes": [
+    {
+      "id": "b1f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0001",
+      "name": "Message from Rakt Radar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "b1f0a6a2-6c1e-4d0b-9a57-0f5a3c1e00aa",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rakt-radar",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {}
+      }
+    },
+    {
+      "id": "b1f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0002",
+      "name": "Send by Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "PUT_YOUR_CHAT_ID_HERE",
+        "text": "={{ 'TEST MESSAGE, sample data\\n\\n' + $json.body.name + ', ' + $json.body.group + ' blood is needed about ' + $json.body.km + ' km away.\\n' + $json.body.units + ' unit(s) at ' + $json.body.hospital + ', by ' + $json.body.neededBy + '.\\n\\nकरीब ' + $json.body.km + ' किमी दूर ' + $json.body.group + ' खून चाहिए। क्या आप मदद कर सकते हैं?\\n\\nNever pay a donor. / रक्तदाता को कभी पैसे न दें।' }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Answer / जवाब दें",
+                    "additionalFields": {
+                      "url": "={{ $json.body.link }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "b1f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0003",
+      "name": "Send by WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        200
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/PUT_YOUR_PHONE_NUMBER_ID_HERE/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: 'PUT_YOUR_WHATSAPP_NUMBER_HERE', type: 'template', template: { name: 'rakt_radar_request', language: { code: 'en' }, components: [{ type: 'body', parameters: [$json.body.name, $json.body.group, String($json.body.km), $json.body.hospital, $json.body.neededBy, $json.body.link].map((text) => ({ type: 'text', text })) }] } }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Message from Rakt Radar": {
+      "main": [
+        [
+          {
+            "node": "Send by Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send by WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

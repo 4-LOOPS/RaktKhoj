@@ -1,0 +1,45 @@
+// Runs the whole backend on this computer. Nothing is sent, and data is lost when it stops.
+import { createServer } from "node:http";
+import { localSignIn } from "../dev/signin.mjs";
+import { createRouter } from "./http.mjs";
+import { createService } from "./service.mjs";
+import { memoryStore } from "./store-memory.mjs";
+
+const PORT = Number(process.env.PORT ?? 3001);
+const waitSeconds = Number(process.env.WAIT_SECONDS ?? 20);
+
+const service = createService({
+  store: memoryStore(),
+  waitSeconds,
+  teamKey: "local", // open #/team/local to try the version that needs staff to sign in
+  notify: async ({ name }) => console.log(`A real message would go to ${name}.`),
+  // Stands in for Step Functions: ask, wait, check, repeat.
+  startWaves: async (input) => {
+    const step = async (state) => {
+      const asked = await service.ask(state);
+      if (asked.done) return;
+      setTimeout(async () => {
+        const checked = await service.check(asked);
+        if (!checked.done) await step(checked);
+      }, waitSeconds * 1000);
+    };
+    setImmediate(() => step(input).catch(console.error));
+  },
+});
+const route = createRouter(service);
+const signIn = localSignIn();
+
+createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 10_000) return res.writeHead(413).end();
+  }
+  const url = new URL(req.url, "http://localhost");
+  if (signIn.handle(req, url, body, res)) return;
+  // Stands in for API Gateway, which refuses /staff paths without a valid sign-in.
+  const claims = url.pathname.startsWith("/staff/") ? signIn.claims(req.headers.authorization) : undefined;
+  if (claims === null) return res.writeHead(401, { "content-type": "application/json" }).end('{"message":"Unauthorized"}');
+  const out = await route({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, claims });
+  res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body));
+}).listen(PORT, "127.0.0.1", () => console.log(`Rakt Radar backend: http://localhost:${PORT}`));

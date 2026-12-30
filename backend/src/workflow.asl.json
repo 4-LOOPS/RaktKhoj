@@ -1,0 +1,36 @@
+{
+  "Comment": "Ask a few donors, wait, check replies, then stop or ask the next few farther away",
+  "StartAt": "AskNearbyDonors",
+  "States": {
+    "AskNearbyDonors": {
+      "Type": "Task",
+      "Resource": "${AskArn}",
+      "Retry": [{
+        "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+        "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2
+      }],
+      "Next": "AnyoneAsked"
+    },
+    "AnyoneAsked": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.done", "BooleanEquals": true, "Next": "StopAsking" }],
+      "Default": "WaitForReplies"
+    },
+    "WaitForReplies": { "Type": "Wait", "SecondsPath": "$.waitSeconds", "Next": "CheckReplies" },
+    "CheckReplies": {
+      "Type": "Task",
+      "Resource": "${CheckArn}",
+      "Retry": [{
+        "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+        "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2
+      }],
+      "Next": "EnoughDonors"
+    },
+    "EnoughDonors": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.done", "BooleanEquals": true, "Next": "StopAsking" }],
+      "Default": "AskNearbyDonors"
+    },
+    "StopAsking": { "Type": "Succeed" }
+  }
+}
