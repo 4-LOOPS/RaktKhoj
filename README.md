@@ -155,6 +155,7 @@ Inspired by "Rakt Radar", a project idea from [WeMakeDevs Health Hacks](https://
 
 ## More
 
+- [One-page summary](docs/rakt-radar-summary.pdf), made from [docs/summary/index.html](docs/summary/index.html)
 - [Demo script](docs/demo-script.md)
 - [Original hackathon plan](docs/implementation-plan.md)
 - [Longer pilot plan](docs/after-hackathon-plan.md)

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rakt Radar: one-page summary</title>
+<style>
+@font-face { font-family: "Anek"; src: url("../../web/node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wght-normal.woff2"); font-weight: 100 800; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+body { width: 210mm; height: 297mm; margin: 0; padding: 15mm 16mm 12mm; color: #17181c; background: #fff; font: 400 11.5pt/1.38 "Anek", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.brand { display: flex; align-items: center; gap: 2mm; font-size: 14pt; font-weight: 700; }
+.brand svg { width: 6.5mm; }
+h1 { margin: 5mm 0 3mm; font-size: 30pt; line-height: 1.05; letter-spacing: -.5px; font-weight: 700; max-width: 165mm; }
+.lead { margin: 0; font-size: 14pt; line-height: 1.35; color: #4a4d57; max-width: 170mm; }
+.main { display: grid; grid-template-columns: 1fr 62mm; gap: 10mm; align-items: start; }
+h2 { margin: 0 0 1.5mm; font-size: 14pt; line-height: 1.2; }
+p { margin: 0 0 5mm; }
+ol { margin: 0; padding-left: 6mm; }
+li { margin-bottom: 1.8mm; padding-left: 1mm; }
+li::marker { font-weight: 700; color: #b80f2a; }
+b { font-weight: 650; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; border: .4mm solid #c9ccd6; border-radius: 4mm; }
+figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; border-top: .3mm solid #c9ccd6; padding-top: 5mm; }
+.two p { margin: 0; }
+.try { background: #b80f2a; color: #fff; border-radius: 4mm; padding: 5mm 6mm; }
+.try h2 { font-size: 15pt; }
+.try p { margin: 0; }
+.try a { color: #fff; font-weight: 650; }
+.foot { margin: 0; font-size: 9.5pt; color: #4a4d57; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#B80F2A" d="M12 2s7.500 8 7.500 12.800a7.500 7.500 0 0 1-15 0C4.500 10 12 2 12 2z"/></svg>Rakt Radar</div>
+  <h1>Find a blood donor nearby, without calling everyone</h1>
+  <p class="lead">A website that helps a hospital ask a few suitable donors at a time, and stop as soon as enough say yes.</p>
+</header>
+
+<section class="main">
+  <div>
+    <h2>The problem</h2>
+    <p>When a rare blood group is needed, families may have to call strangers one by one. Some numbers do not work. Some people gave blood too recently. Others travel in after enough donors have already been found.</p>
+    <h2>How it works</h2>
+    <ol>
+      <li><b>The family asks.</b> They choose the blood group, units, time and hospital, or say it in Hindi or English.</li>
+      <li><b>The hospital confirms.</b> No donor is contacted before this, which helps stop fake requests.</li>
+      <li><b>A few donors are asked.</b> It starts within 5 km and skips people who are resting or whose number does not work.</li>
+      <li><b>It looks farther if needed.</b> If too few say yes, it asks more people at 10, 25, then 50 km.</li>
+      <li><b>It stops at enough.</b> That means the units needed, plus one spare donor.</li>
+      <li><b>The list stays correct.</b> A person who gives blood is not asked again until their rest time is over.</li>
+    </ol>
+  </div>
+  <figure>
+    <img src="screen.png" alt="Rakt Radar showing that three donors are coming for a request for two units of B negative blood">
+    <figcaption>The live request page. Every person and hospital shown is invented.</figcaption>
+  </figure>
+</section>
+
+<section class="two">
+  <div>
+    <h2>Care for donors and patients</h2>
+    <p>The blood centre always decides who can donate, and tests all blood. Donors can answer in Hindi or English, and change their mind later. Phone numbers and addresses are never shown. Nobody should ever pay a donor.</p>
+  </div>
+  <div>
+    <h2>Where it is today</h2>
+    <p>A working demo with invented people, running on AWS. It is not ready for real patients. First, a blood bank doctor must review the matching rules, a fluent Hindi speaker must check the wording, and real families and hospital staff must test it.</p>
+  </div>
+</section>
+
+<section class="try">
+  <h2>Try it in three minutes, with no sign-up</h2>
+  <p><a href="https://main.d2hrnj0vplm7sv.amplifyapp.com">main.d2hrnj0vplm7sv.amplifyapp.com</a><br>Press “Try the demo”, then play the family, the hospital and the donors yourself.</p>
+</section>
+
+<p class="foot">Built on AWS with Amplify, API Gateway, Lambda, DynamoDB, Step Functions and Cognito. Inspired by a project idea from WeMakeDevs Health Hacks, and by RaktKhoj, by Sanan Goyal and Gurjot Singh Ahluwalia.</p>
+</body>
+</html>
