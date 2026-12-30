@@ -10,8 +10,9 @@ import { DonorListPage, Desk } from "./hospital";
 import { Join, MyPage } from "./join";
 import { ResultsPage } from "./results";
 import { Hub, Start } from "./start";
+import { START } from "./start-text";
 import { finishSignIn, signOut, useSignedIn } from "./signin";
-import { ErrorNote, Icon } from "./ui";
+import { ErrorNote, Icon, useLang } from "./ui";
 import "./style.css";
 
 const useHash = () => useSyncExternalStore(
@@ -22,6 +23,8 @@ const useHash = () => useSyncExternalStore(
 function App({ problem }: { problem: string }) {
   const path = useHash();
   const signedIn = useSignedIn();
+  const { lang } = useLang();
+  const t = START[lang];
   const opened = useRef(path); // a sign-in problem shows only until the person moves on
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
@@ -51,15 +54,15 @@ function App({ problem }: { problem: string }) {
 
   const inDemo = area === "d" && run;
   const tab = ["list", "bridge", "results"].includes(view) ? "hospital" : view === "join" ? "donors" : view === "live" ? "ask" : view;
-  const tabs = [["ask", "Family"], ["hospital", "Hospital"], ["donors", "Donors"]];
+  const tabs = [["ask", t.tabs.ask], ["hospital", t.tabs.hospital], ["donors", t.tabs.donors]];
   return (
     <>
-      <header className="top">
+      <header className="top" lang={lang}>
         <a className="brand" href={inDemo ? `#/d/${run}` : "#/"}><Icon name="drop" size={28} />Rakt Radar</a>
-        <span className="sample">Sample data</span>
-        {signedIn && <button className="signout" onClick={signOut}>Sign out</button>}
+        <span className="sample">{t.sampleData}</span>
+        {signedIn && <button className="signout" onClick={signOut}>{t.signOut}</button>}
         {inDemo && (
-          <nav aria-label="View the demo as">
+          <nav aria-label={t.viewAs}>
             {tabs.map(([key, label]) => (
               <a key={key} href={`#/d/${run}/${key}`} aria-current={tab === key ? "page" : undefined}>{label}</a>
             ))}

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { call, useAction, useData, type ChatView, type Group } from "./api";
 import { CHAT, answer } from "./chat-text";
-import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
-import { ErrorNote, Loading, dateIn, day, plain, when } from "./ui";
+import { TEXT } from "./donor-text";
+import { ErrorNote, Loading, dateIn, day, plain, useLang, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
@@ -11,7 +11,7 @@ export function Chat({ code }: { code: string }) {
   const path = `/alerts/${encodeURIComponent(code)}/chat`;
   const { data, error, reload } = useData<ChatView>(path, 5000);
   const [latest, setLatest] = useState<ChatView | null>(null);
-  const [lang, setLang] = useState<Lang>(savedLang);
+  const { lang, button: language } = useLang();
   const [text, setText] = useState("");
   const [asksDate, setAsksDate] = useState(false);
   const [levels, setLevels] = useState({ haemoglobin: "", platelets: "", wbc: "" });
@@ -31,10 +31,9 @@ export function Chat({ code }: { code: string }) {
     }
     before.current = place;
   }, [place]);
-  if (!c) return <Loading error={error} />;
+  if (!c) return <Loading error={error} lang={lang} />;
 
   const t = CHAT[lang];
-  const other: Lang = lang === "en" ? "hi" : "en";
   const by = c.giveBy ? day(c.giveBy, t.locale) : when(c.neededBy, t);
   const say = (value: unknown) => act.run(async () => {
     const now = await call<ChatView>(path, { step: c.step, value });
@@ -57,7 +56,7 @@ export function Chat({ code }: { code: string }) {
 
   return (
     <div className="page narrow chat" lang={lang}>
-      <button className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>
+      {language}
       <h1>{c.demo ? t.title : t.realTitle}</h1>
       <p className="quiet">{c.demo ? t.sample : `${t.realSample} ${TEXT[lang].privacyStaff}`}</p>
       <div className="thread">

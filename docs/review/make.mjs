@@ -17,7 +17,7 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const { createServer } = await import(pathToFileURL(join(web, "node_modules/vite/dist/node/index.js")).href);
 const vite = await createServer({ root: web, server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const load = (file) => vite.ssrLoadModule(`/src/${file}`);
-const [{ CHAT }, { TEXT }, { JOIN }, { FAMILY, eventInHindi }] = await Promise.all([load("chat-text.ts"), load("donor-text.ts"), load("join-text.ts"), load("family-text.ts")]);
+const [{ CHAT }, { TEXT }, { JOIN }, { FAMILY, eventInHindi }, { START }] = await Promise.all([load("chat-text.ts"), load("donor-text.ts"), load("join-text.ts"), load("family-text.ts"), load("start-text.ts")]);
 await vite.close();
 
 const DATE = { en: "4 January 2027", hi: "4 जनवरी 2027" }, BY = { en: "8:00 am tomorrow", hi: "कल 8:00 am" };
@@ -31,13 +31,13 @@ const samples = {
   unclear: () => ["City Hospital"], youSaid: () => ["City Hospital"], stillToChoose: (l) => [FAMILY[l].words.date], notHeard: (l) => [FAMILY[l].words.units],
   confirmedBy: () => [H], "family.need": (l) => [2, BY[l]], needPlanned: (l) => [2, DATE[l], l === "en" ? "2 January 2027" : "2 जनवरी 2027"],
   rings: () => [2, 3, 10], waitingFor: () => [3], askMore: () => [15], demoWait: () => [20], stopped: () => [2], noneLeftMore: () => [H, "98765 00000"],
-  gave: () => [2], away: () => [3], counts: () => [6, 1], toCancel: () => [H, "98765 00000"], cancelSure: () => ["B−"],
+  gave: () => [2], away: () => [3], counts: () => [6, 1], toCancel: () => [H, "98765 00000"], cancelSure: () => ["B−"], toAnswer: () => [3], see: (l) => [FAMILY[l].status.asking.toLowerCase(), 1, 3],
 };
 const STATES = ["yes", "no", "resting", "late", "ended", "donated", "withdrew", "no-show"];
 function pairs(en, hi, where, key = "") {
-  if (key === "locale") return [];
+  if (key === "locale" || key === "seeBefore") return [];
   if (key === "error") return [["(shown when something goes wrong)", hi("")]];
-  if (key === "settled") {
+  if (key === "settled" && typeof en === "function") {
     return STATES.flatMap((s) => {
       const [a, b] = [["en", en], ["hi", hi]].map(([l, f]) => f(s, "Asha", H, BY[l], DATE[l]));
       return a.map((x, i) => [x, b[i]]);
@@ -126,6 +126,7 @@ const once = (rows) => rows.filter(([a, b]) => { const k = `${a}|${b}`; return !
 const section = (title, rows) => `<h2>${title}</h2>${table(HEAD, WIDE, rows.map((r) => [++count, ...r]))}`;
 const parts = [["Donor questions (WhatsApp preview)", pairs(CHAT.en, CHAT.hi, "chat")], ["Questions inside Telegram", await telegramPairs()],
   ["Donor message pages and certificate", pairs(TEXT.en, TEXT.hi, "donor")], ["Becoming a donor", pairs(JOIN.en, JOIN.hi, "join")],
+  ["First page, menu and donor list", pairs(START.en, START.hi, "start")],
   ["Family pages", pairs(FAMILY.en, FAMILY.hi, "family")], ["What has happened (family page)", history]];
 for (const [title, rows] of parts) for (const [a, b] of rows) if (!a || !b) throw new Error(`Missing text in ${title}: ${a} / ${b}`);
 const hindi = page("en", "For a fluent Hindi speaker", `<h1>Rakt Radar: Hindi check</h1>

@@ -88,7 +88,7 @@ export function MyPage({ code }: { code: string }) {
   const run = code.split("~")[0];
   const back = <a className="btn" href={`#/d/${run}`}>{t.back}</a>;
   if (gone) return <div className="page narrow" lang={lang}><h1 role="status">{t.gone}</h1><p className="lead">{t.goneMore}</p>{back}</div>;
-  if (!me) return <Loading error={error} />;
+  if (!me) return <Loading error={error} lang={lang} />;
   const change = (sub: string, body: object) => act.run(async () => { await call(path + sub, body); reload(); });
   return (
     <div className="page narrow" lang={lang}>

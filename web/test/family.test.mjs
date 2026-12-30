@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { createService } from "../../backend/src/service.mjs";
 import { memoryStore } from "../../backend/src/store-memory.mjs";
 import { FAMILY, eventInHindi } from "../src/family-text.ts";
+import { START } from "../src/start-text.ts";
 import { understand } from "../src/heard.ts";
 
 const hindi = /[\u0900-\u097F]/;
@@ -43,8 +44,11 @@ test("every sentence the backend can write has Hindi", () => {
 });
 
 test("both languages have the same words, and Hindi is really Hindi", () => {
-  assert.deepEqual(Object.keys(FAMILY.hi), Object.keys(FAMILY.en));
-  for (const [key, value] of Object.entries(FAMILY.hi)) if (typeof value === "string") assert.match(value, hindi, key);
+  const sameName = ["seeBefore", "bridge"]; // empty in Hindi, and a name
+  for (const { en, hi } of [FAMILY, START]) {
+    assert.deepEqual(Object.keys(hi), Object.keys(en));
+    for (const [key, value] of Object.entries(hi)) if (typeof value === "string" && !sameName.includes(key)) assert.match(value, hindi, key);
+  }
   assert.equal(eventInHindi("Asha said yes (1 of 3)"), "Asha ने हाँ कहा (3 में से 1)");
 });
 

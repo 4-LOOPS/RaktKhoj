@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
 import { FAMILY } from "./family-text";
+import { START } from "./start-text";
 
 const PATHS = {
   drop: "M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3z",
@@ -41,11 +42,15 @@ export function useStep(step: string | undefined, area?: RefObject<HTMLElement |
   }, [step, area]);
 }
 
-/** The chosen language, and the button that changes it. */
+let chosen = savedLang();
+const watchers = new Set<() => void>();
+const choose = (lang: Lang) => { chosen = lang; saveLang(lang); watchers.forEach((f) => f()); };
+
+/** The chosen language, shared by the page and the menu, and the button that changes it. */
 export function useLang() {
-  const [lang, setLang] = useState<Lang>(savedLang);
+  const lang = useSyncExternalStore((f) => { watchers.add(f); return () => { watchers.delete(f); }; }, () => chosen);
   const other: Lang = lang === "en" ? "hi" : "en";
-  const button = <button type="button" className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>;
+  const button = <button type="button" className="lang" lang={other} onClick={() => choose(other)}>{other === "hi" ? "हिंदी" : "English"}</button>;
   return { lang, donor: TEXT[lang], button };
 }
 
@@ -73,6 +78,6 @@ export const NeverPay = ({ lang = "en" }: { lang?: Lang }) => (
   <p className="note"><b>{TEXT[lang].neverPay}</b> {TEXT[lang].neverPayMore}</p>
 );
 
-export const Loading = ({ error }: { error?: string }) => error
-  ? <div className="page narrow"><h1>We could not open this</h1><ErrorNote>{error}</ErrorNote><a className="btn" href="#/">Go to the start</a></div>
-  : <p className="page narrow quiet" role="status">Loading…</p>;
+export const Loading = ({ error, lang = "en" }: { error?: string; lang?: Lang }) => error
+  ? <div className="page narrow" lang={lang}><h1>{START[lang].notOpened}</h1><ErrorNote>{TEXT[lang].error(error)}</ErrorNote><a className="btn" href="#/">{START[lang].toStart}</a></div>
+  : <p className="page narrow quiet" role="status" lang={lang}>{START[lang].loading}</p>;

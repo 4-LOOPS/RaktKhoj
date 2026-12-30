@@ -1,34 +1,34 @@
 import { useState } from "react";
 import { call, useAction, useData, type AlertView, type InboxMessage } from "./api";
-import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
+import { TEXT } from "./donor-text";
 import { SignIn } from "./signin-page";
-import { Blood, ErrorNote, Icon, Loading, day, plain, plural, useStep, when } from "./ui";
-
-const LABEL: Record<InboxMessage["state"], string> = {
-  open: "Waiting for an answer", yes: "Said yes", no: "Said no", resting: "Resting", late: "Not needed now",
-};
+import { START } from "./start-text";
+import { Blood, ErrorNote, Icon, Loading, day, plain, useLang, useStep, when } from "./ui";
 
 export function DonorInbox({ run }: { run: string }) {
   const { data, error, status } = useData<{ messages: InboxMessage[] }>(`/runs/${run}/inbox`, 2000);
+  const { lang, button } = useLang();
+  const t = START[lang];
   if (status === 401) return <SignIn />;
-  if (!data) return <Loading error={error} />;
+  if (!data) return <Loading error={error} lang={lang} />;
   const open = data.messages.filter((m) => m.state === "open");
   const done = data.messages.filter((m) => m.state !== "open");
   const card = (m: InboxMessage) => (
     <a className="card" key={m.code} href={`#/a/${m.code}/chat`}>
       <strong><Blood group={m.group} /></strong>
-      <span><b>{m.name}</b>, about {m.km} km away<br />{LABEL[m.state]}</span>
+      <span><b>{m.name}</b>, {t.away(m.km)}<br />{t.state[m.state]}</span>
     </a>
   );
   return (
-    <div className="page narrow">
-      <h1>{open.length ? `${plural(open.length, "donor")} to answer` : "No messages waiting"}</h1>
+    <div className="page narrow" lang={lang}>
+      {button}
+      <h1>{open.length ? t.toAnswer(open.length) : t.noneWaiting}</h1>
       <p className="lead">{data.messages.length
-        ? "These are simulated WhatsApp messages. Open one and answer as that donor."
-        : "Donors get a message only after the hospital confirms a request."}</p>
-      {!data.messages.length && <a className="btn main" href={`#/d/${run}`}>See the steps</a>}
+        ? t.simulated
+        : t.notYet}</p>
+      {!data.messages.length && <a className="btn main" href={`#/d/${run}`}>{t.seeSteps}</a>}
       {open.map(card)}
-      {done.length > 0 && <><h2>Already settled</h2>{done.map(card)}</>}
+      {done.length > 0 && <><h2>{t.settled}</h2>{done.map(card)}</>}
     </div>
   );
 }
@@ -36,13 +36,13 @@ export function DonorInbox({ run }: { run: string }) {
 export function DonorReply({ code }: { code: string }) {
   const path = `/alerts/${encodeURIComponent(code)}`;
   const { data: a, error, reload } = useData<AlertView>(path, 4000);
-  const [lang, setLang] = useState<Lang>(savedLang);
+  const { lang, button } = useLang();
   const [step, setStep] = useState<"ask" | "date">("ask");
   const [last, setLast] = useState<"never" | "date" | null>(null);
   const [date, setDate] = useState("");
   const act = useAction();
   useStep(a && (a.state === "open" ? step : `${a.state}${a.onWay}`));
-  if (!a) return <Loading error={error} />;
+  if (!a) return <Loading error={error} lang={lang} />;
 
   const t = TEXT[lang];
   const by = a.giveBy ? day(a.giveBy, t.locale) : when(a.neededBy, t);
@@ -50,7 +50,6 @@ export function DonorReply({ code }: { code: string }) {
   const send = (body: object) => act.run(async () => { await call(`${path}/reply`, body); reload(); });
   const failed = <ErrorNote>{act.error && t.error(act.error)}</ErrorNote>;
   const neverPay = <p className="note"><b>{t.neverPay}</b> {t.neverPayMore}</p>;
-  const other: Lang = lang === "en" ? "hi" : "en";
 
   let screen;
   if (a.state !== "open") {
@@ -109,7 +108,7 @@ export function DonorReply({ code }: { code: string }) {
   }
   return (
     <div className="page narrow" lang={lang}>
-      <button className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>
+      {button}
       {screen}
     </div>
   );
@@ -117,14 +116,13 @@ export function DonorReply({ code }: { code: string }) {
 
 export function Certificate({ code }: { code: string }) {
   const { data: a, error } = useData<AlertView>(`/alerts/${encodeURIComponent(code)}`);
-  const [lang, setLang] = useState<Lang>(savedLang);
-  if (!a) return <Loading error={error} />;
+  const { lang, button } = useLang();
+  if (!a) return <Loading error={error} lang={lang} />;
   const t = TEXT[lang], c = t.certificate;
-  const other: Lang = lang === "en" ? "hi" : "en";
   const given = a.state === "donated" && a.settledOn;
   return (
     <div className="page narrow" lang={lang}>
-      <button className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>
+      {button}
       {given ? <>
         <section className="certificate">
           <Icon name="drop" size={48} />

@@ -165,7 +165,7 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 - The donors in a Blood Bridge group agree at once, because they are invented. A doctor must decide who suits a regular patient.
 - The 2 days for testing and the haemoglobin warning below 12.5 g/dL are demo settings for a blood centre to check.
 - Nobody outside the team has checked it yet. [docs/review](docs/review) has sheets to print for a blood bank doctor, a Hindi speaker and testers.
-- The family and donor pages have Hindi. The first page, the hospital pages and the menu at the top are in English only. A Hindi speaker still needs to check the wording.
+- The hospital, Blood Bridge and results pages are in English only. The other pages also have Hindi. A Hindi speaker still needs to check the wording.
 - Speech can be misheard, and some browsers send the sound to their maker, such as Google, to turn it into text.
 - Each demo's link works for about a day. Anyone with the link can use that demo.
 - A doctor or blood centre has not reviewed the matching rules.

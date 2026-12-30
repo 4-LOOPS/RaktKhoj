@@ -27,7 +27,7 @@ export function NewRequest({ run }: { run: string }) {
     setHospital(h.hospitalId ?? "");
   };
   useStep(group ? "details" : "group");
-  if (!data) return <Loading error={error} />;
+  if (!data) return <Loading error={error} lang={lang} />;
 
   if (!group) {
     return (
@@ -209,7 +209,7 @@ export function Live({ run, id }: { run: string; id: string }) {
   const cancel = useAction();
   const { lang, donor, button } = useLang();
   const t = FAMILY[lang];
-  if (!r) return <Loading error={error} />;
+  if (!r) return <Loading error={error} lang={lang} />;
 
   const coming = r.coming.filter((c) => !c.outcome || c.outcome === "donated");
   const base = `#/d/${run}`;

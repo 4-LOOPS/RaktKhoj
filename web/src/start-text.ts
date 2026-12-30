@@ -1,0 +1,86 @@
+import type { InboxMessage } from "./api";
+
+const en = {
+  // The top of every page
+  sampleData: "Sample data",
+  signOut: "Sign out",
+  viewAs: "View the demo as",
+  tabs: { ask: "Family", hospital: "Hospital", donors: "Donors" },
+  loading: "Loading…",
+  notOpened: "We could not open this",
+  toStart: "Go to the start",
+  // The first page
+  title: "Find a blood donor nearby, without calling everyone",
+  lead: "A hospital confirms the need. We ask a few suitable donors at a time, and stop as soon as enough say yes.",
+  ready: "Getting ready…",
+  tryDemo: "Try the demo",
+  goOn: "Continue my last demo",
+  invented: "No sign-up. Every person and hospital here is invented, and no message is sent to anyone.",
+  // The steps
+  youPlay: "You play all three people",
+  order: "Follow the steps in order. Switch person at any time with the buttons at the top.",
+  steps: { ask: "Ask for blood", hospital: "Confirm the request is real", donors: "Answer as the donors" },
+  done: " (done)",
+  see: (status: string, accepted: number, target: number) => `request: ${status}, ${accepted} of ${target} said yes`,
+  seeBefore: "See the",
+  moreToTry: "More to try",
+  join: "Become a donor",
+  joinMore: "Join, pause or delete yourself",
+  bridge: "Blood Bridge",
+  bridgeMore: "Donors take turns for a regular patient",
+  results: "Results",
+  resultsMore: "See what happened in this demo",
+  // The list of donors
+  toAnswer: (n: number) => `${n} ${n === 1 ? "donor" : "donors"} to answer`,
+  noneWaiting: "No messages waiting",
+  simulated: "These are simulated WhatsApp messages. Open one and answer as that donor.",
+  notYet: "Donors get a message only after the hospital confirms a request.",
+  seeSteps: "See the steps",
+  settled: "Already settled",
+  away: (km: number) => `about ${km} km away`,
+  state: {
+    open: "Waiting for an answer", yes: "Said yes", no: "Said no", resting: "Resting", late: "Not needed now",
+  } as Record<InboxMessage["state"], string>,
+};
+
+// The hospital, Blood Bridge and results pages are in English, so their links say so.
+const hi: typeof en = {
+  sampleData: "नमूना जानकारी",
+  signOut: "साइन आउट",
+  viewAs: "डेमो किसकी तरफ़ से देखें",
+  tabs: { ask: "परिवार", hospital: "अस्पताल", donors: "रक्तदाता" },
+  loading: "खुल रहा है…",
+  notOpened: "यह पेज नहीं खुल सका",
+  toStart: "पहले पेज पर जाएँ",
+  title: "सबको फ़ोन किए बिना, पास का रक्तदाता ढूँढें",
+  lead: "अस्पताल ज़रूरत की पुष्टि करता है। हम एक बार में कुछ ही सही रक्तदाताओं से पूछते हैं, और काफ़ी लोगों के हाँ कहते ही रुक जाते हैं।",
+  ready: "तैयार हो रहा है…",
+  tryDemo: "डेमो देखें",
+  goOn: "पिछला डेमो जारी रखें",
+  invented: "साइन अप की ज़रूरत नहीं। यहाँ हर व्यक्ति और अस्पताल काल्पनिक है, और किसी को कोई संदेश नहीं भेजा जाता।",
+  youPlay: "तीनों लोगों की भूमिका आप निभाएँगे",
+  order: "कदम एक-एक करके पूरे करें। ऊपर के बटन से कभी भी भूमिका बदल सकते हैं।",
+  steps: { ask: "खून के लिए अनुरोध करें", hospital: "पुष्टि करें कि अनुरोध असली है (पेज English में है)", donors: "रक्तदाता बनकर जवाब दें" },
+  done: " (पूरा हुआ)",
+  see: (status, accepted, target) => `अनुरोध देखें: ${status}, ${target} में से ${accepted} ने हाँ कहा`,
+  seeBefore: "",
+  moreToTry: "और भी देखें",
+  join: "रक्तदाता बनें",
+  joinMore: "जुड़ें, रोकें या अपनी जानकारी हटाएँ",
+  bridge: "Blood Bridge",
+  bridgeMore: "नियमित मरीज़ के लिए रक्तदाता बारी-बारी से रक्तदान करते हैं (पेज English में है)",
+  results: "नतीजे",
+  resultsMore: "देखें कि इस डेमो में क्या हुआ (पेज English में है)",
+  toAnswer: (n) => `${n} ${n === 1 ? "रक्तदाता का" : "रक्तदाताओं के"} जवाब बाकी ${n === 1 ? "है" : "हैं"}`,
+  noneWaiting: "कोई संदेश बाकी नहीं है",
+  simulated: "ये WhatsApp संदेश सिर्फ़ डेमो के लिए हैं। कोई एक खोलें और उस रक्तदाता की तरफ़ से जवाब दें।",
+  notYet: "अस्पताल की पुष्टि के बाद ही रक्तदाताओं को संदेश मिलता है।",
+  seeSteps: "कदम देखें",
+  settled: "जिनका जवाब हो चुका है",
+  away: (km) => `करीब ${km} किमी दूर`,
+  state: {
+    open: "जवाब बाकी है", yes: "हाँ कहा", no: "मना किया", resting: "आराम का समय है", late: "अब ज़रूरत नहीं है",
+  },
+};
+
+export const START = { en, hi };

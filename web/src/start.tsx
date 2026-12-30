@@ -1,11 +1,15 @@
 import { call, useAction, useData, type Overview } from "./api";
-import { Blood, ErrorNote, Icon, Loading, STATUS } from "./ui";
+import { FAMILY } from "./family-text";
+import { START } from "./start-text";
+import { Blood, ErrorNote, Icon, Loading, useLang } from "./ui";
 
 const LAST = "rakt-radar-demo";
 const remembered = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
 
 export function Start() {
   const { busy, error, run } = useAction();
+  const { lang, donor, button } = useLang();
+  const t = START[lang];
   const last = remembered();
   const start = () => run(async () => {
     // The team opens #/team/<key> so that one real message is sent.
@@ -15,51 +19,55 @@ export function Start() {
     location.hash = `/d/${demo.run}`;
   });
   return (
-    <div className="page narrow start">
-      <h1>Find a blood donor nearby, without calling everyone</h1>
-      <p className="lead">A hospital confirms the need. We ask a few suitable donors at a time, and stop as soon as enough say yes.</p>
-      <button className="btn main" onClick={start} disabled={busy}>{busy ? "Getting ready…" : "Try the demo"}</button>
-      {last && <a className="btn" href={`#/d/${last}`}>Continue my last demo</a>}
-      <ErrorNote>{error}</ErrorNote>
-      <p className="quiet">No sign-up. Every person and hospital here is invented, and no message is sent to anyone.</p>
+    <div className="page narrow start" lang={lang}>
+      {button}
+      <h1>{t.title}</h1>
+      <p className="lead">{t.lead}</p>
+      <button className="btn main" onClick={start} disabled={busy}>{busy ? t.ready : t.tryDemo}</button>
+      {last && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
+      <ErrorNote>{error && donor.error(error)}</ErrorNote>
+      <p className="quiet">{t.invented}</p>
     </div>
   );
 }
 
 export function Hub({ run }: { run: string }) {
   const { data, error } = useData<Overview>(`/runs/${run}`, 4000);
-  if (!data) return <Loading error={error} />;
+  const { lang, button } = useLang();
+  const t = START[lang];
+  if (!data) return <Loading error={error} lang={lang} />;
   const latest = data.requests[0];
   const base = `#/d/${run}`;
   const steps = [
-    { icon: "family", who: "Family", text: "Ask for blood", href: `${base}/ask`, done: Boolean(latest) },
-    { icon: "hospital", who: "Hospital", text: "Confirm the request is real", href: `${base}/hospital`, done: Boolean(latest && latest.status !== "waiting" && latest.status !== "cancelled") },
-    { icon: "phone", who: "Donors", text: "Answer as the donors", href: `${base}/donors`, done: Boolean(latest && latest.accepted >= latest.target) },
+    { icon: "family", who: t.tabs.ask, text: t.steps.ask, href: `${base}/ask`, done: Boolean(latest) },
+    { icon: "hospital", who: t.tabs.hospital, text: t.steps.hospital, href: `${base}/hospital`, done: Boolean(latest && latest.status !== "waiting" && latest.status !== "cancelled") },
+    { icon: "phone", who: t.tabs.donors, text: t.steps.donors, href: `${base}/donors`, done: Boolean(latest && latest.accepted >= latest.target) },
   ] as const;
   const next = steps.findIndex((s) => !s.done);
   return (
-    <div className="page narrow">
-      <h1>You play all three people</h1>
-      <p className="lead">Follow the steps in order. Switch person at any time with the buttons at the top.</p>
+    <div className="page narrow" lang={lang}>
+      {button}
+      <h1>{t.youPlay}</h1>
+      <p className="lead">{t.order}</p>
       <ol className="steps">
         {steps.map((s, i) => (
-          <li key={s.who}>
+          <li key={s.icon}>
             <a href={s.href} className={i === next ? "next" : ""}>
               <Icon name={s.done ? "check" : s.icon} size={28} />
-              <span><b>{i + 1}. {s.who}</b><br />{s.text}{s.done && <span className="sr"> (done)</span>}</span>
+              <span><b>{i + 1}. {s.who}</b><br />{s.text}{s.done && <span className="sr">{t.done}</span>}</span>
             </a>
           </li>
         ))}
       </ol>
       {latest && (
         <a className="btn" href={`${base}/live/${latest.id}`}>
-          <span>See the <Blood group={latest.group} /> request: {STATUS[latest.status].toLowerCase()}, {latest.accepted} of {latest.target} said yes</span>
+          <span>{t.seeBefore} <Blood group={latest.group} /> {t.see(FAMILY[lang].status[latest.status].toLowerCase(), latest.accepted, latest.target)}</span>
         </a>
       )}
-      <h2>More to try</h2>
-      {!data.staffOnly && <a className="card" href={`${base}/join`}><span><b>Become a donor</b><br />Join, pause or delete yourself</span></a>}
-      <a className="card" href={`${base}/bridge`}><span><b>Blood Bridge</b><br />Donors take turns for a regular patient</span></a>
-      <a className="card" href={`${base}/results`}><span><b>Results</b><br />See what happened in this demo</span></a>
+      <h2>{t.moreToTry}</h2>
+      {!data.staffOnly && <a className="card" href={`${base}/join`}><span><b>{t.join}</b><br />{t.joinMore}</span></a>}
+      <a className="card" href={`${base}/bridge`}><span><b>{t.bridge}</b><br />{t.bridgeMore}</span></a>
+      <a className="card" href={`${base}/results`}><span><b>{t.results}</b><br />{t.resultsMore}</span></a>
     </div>
   );
 }
