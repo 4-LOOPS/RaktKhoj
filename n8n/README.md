@@ -31,7 +31,7 @@ After **Willing**, the bot asks the short questions in the chat: blood group, we
 **Before you start:** the backend must be deployed with this version, and the Telegram steps above must already work.
 
 1. **Import the second workflow.** In n8n, create a new workflow, open the **⋯** menu, choose **Import from file** and pick `rakt-radar-questions.json`.
-2. **Set your chat ID.** Open **Reply in Telegram**. In **Restrict to Chat IDs**, put the same chat ID as before. Messages from anyone else are ignored.
+2. **Set your chat ID.** Open **Only my chat** and replace `PUT_YOUR_CHAT_ID_HERE` with the same chat ID as before. Messages from anyone else are ignored. Leave **Restrict to Chat IDs** in **Reply in Telegram** unused: in this version of the step it also blocks button taps.
 3. **Choose the Telegram credential** you already have in every Telegram step: **Reply in Telegram**, **Stop the button spinning** and the six **Send** steps.
 4. **Choose the Header Auth credential** you already have (`x-rakt-key`) in **Ask Rakt Radar**.
 5. **Publish** this workflow.

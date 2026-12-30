@@ -7,7 +7,7 @@
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
+        -240,
         0
       ],
       "parameters": {
@@ -15,11 +15,42 @@
           "message",
           "callback_query"
         ],
-        "additionalFields": {
-          "chatIds": "PUT_YOUR_CHAT_ID_HERE"
-        }
+        "additionalFields": {}
       },
       "webhookId": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0099"
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0020",
+      "name": "Only my chat",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0021",
+              "leftValue": "={{ String(($json.callback_query?.message ?? $json.message)?.chat?.id) }}",
+              "rightValue": "PUT_YOUR_CHAT_ID_HERE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
     },
     {
       "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0002",
@@ -386,6 +417,17 @@
   ],
   "connections": {
     "Reply in Telegram": {
+      "main": [
+        [
+          {
+            "node": "Only my chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only my chat": {
       "main": [
         [
           {

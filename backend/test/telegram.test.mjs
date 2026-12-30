@@ -15,6 +15,15 @@ const field = (value, $json) => {
   return code ? new Function("$json", `return (${code})`)($json) : value;
 };
 
+/** The trigger must not use its own chat filter: before version 1.4 that filter drops every button tap. */
+function letsIn(update, myChat) {
+  assert.deepEqual(node("Reply in Telegram").parameters.additionalFields, {});
+  assert.deepEqual(flow.connections["Reply in Telegram"].main[0].map((c) => c.node), ["Only my chat"]);
+  const [rule, ...more] = node("Only my chat").parameters.conditions.conditions;
+  assert.deepEqual([more.length, rule.operator.operation, rule.rightValue], [0, "equals", "PUT_YOUR_CHAT_ID_HERE"]);
+  return field(rule.leftValue, update) === String(myChat);
+}
+
 async function start() {
   const store = memoryStore(), sent = [];
   const service = createService({ store, teamKey: "k", startWaves: async () => {}, notify: async (m) => { sent.push(m); } });
@@ -27,6 +36,7 @@ async function start() {
 
   /** Does what n8n does with one Telegram update, and returns the message it would send. */
   async function n8n(update) {
+    assert.ok(letsIn(update, (update.callback_query?.message ?? update.message).chat.id), "taps and typed words both get in");
     const out = await post(field(node("Ask Rakt Radar").parameters.jsonBody, update));
     assert.equal(out.status, 200, JSON.stringify(out.body));
     const next = field(node("Which buttons").parameters.output, out.body);
@@ -106,4 +116,12 @@ test("typed dates and numbers", () => {
 test("n8n is told not to keep answers", () => {
   assert.equal(flow.settings.saveDataSuccessExecution, "none");
   assert.equal(flow.settings.saveDataErrorExecution, "none");
+});
+
+test("only the team's own chat gets in, for taps and typed words", () => {
+  for (const [chat, allowed] of [[77, true], [78, false]]) {
+    assert.equal(letsIn({ message: { chat: { id: chat }, text: "62" } }, 77), allowed);
+    assert.equal(letsIn({ callback_query: { id: "1", data: "s:yes:x", message: { chat: { id: chat } } } }, 77), allowed);
+  }
+  assert.equal(letsIn({ callback_query: { id: "1", data: "s:yes:x" } }, 77), false);
 });
