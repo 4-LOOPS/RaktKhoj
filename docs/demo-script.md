@@ -1,0 +1,122 @@
+# Demo script
+
+Just over 3 minutes. One person can do it all, but two is easier: one speaks, one presses.
+
+**Website:** <https://main.d2hrnj0vplm7sv.amplifyapp.com>
+
+## Before you start
+
+- [ ] Use a laptop with Chrome. Close other tabs and turn off notifications.
+- [ ] Open the website and stay on the first page. Do not press anything yet.
+- [ ] Practise twice with a timer.
+- [ ] Record your screen during a good practice run. If the internet fails, play that.
+
+## The script
+
+Say the words in your own way. Names in **bold** are what you press.
+
+### 1. The problem (20 seconds)
+
+**Show:** the first page.
+
+> Tonight, a hospital needs two units of B negative blood. It is a rare group. So the family starts calling strangers, one by one. Some numbers don't work. Some people gave blood last month. Rakt Radar asks the right people instead, and stops when enough say yes.
+
+### 2. The family asks (25 seconds)
+
+**Press:** **Try the demo**, then **Family**, then **B−**. Leave 2 units and City Hospital as they are. Press **Send to the hospital**.
+
+> I'm the family. I choose the blood group, how many units, when, and which hospital. I can also say it aloud in Hindi or English. Everything you see is sample data.
+
+### 3. The hospital confirms (20 seconds)
+
+**Press:** **Next: confirm as the hospital**, then **Confirm and ask donors**.
+
+> No donor has been contacted yet. The hospital first checks the request against the doctor's slip. This stops fake requests. Now I confirm.
+
+**Press:** **See the live request**.
+
+### 4. Donors answer (45 seconds)
+
+**Show:** the live page, with "Asked 3 donors within 5 km. 1 number did not work".
+
+> It asked only three suitable donors, all within five kilometres. A fourth number did not work, so it skipped that one by itself. In this demo it waits twenty seconds for answers. Real use would wait about five minutes.
+
+**Press:** **Next: answer as the donors**, then **Asha**, then **Yes, I can go**, then **I have never given**, then **Send my yes**.
+
+> This is what Asha sees on her phone. She can read it in Hindi too. We ask when she last gave blood, because she may have donated somewhere else.
+
+**Press:** **Back to all donors (demo)**. Do the same for **Ravi**, then go back again.
+
+### 5. It looks farther away (25 seconds)
+
+**Show:** the donors page. Wait until donors 6 to 8 km away appear. They may already be there.
+
+> We have two yeses, but we want three: two units, plus one spare in case someone can't come. The time ran out, so it asked three more people, now within ten kilometres. Nobody pressed anything.
+
+**Press:** any donor marked "Waiting for an answer". Say yes for them in the same way, then go back.
+
+### 6. It stops (15 seconds)
+
+**Show:** the other donors now say "Not needed now".
+
+> That is enough, so asking stops at once. Anyone who opens the message now is thanked and told they are not needed.
+
+### 7. The list stays correct (25 seconds)
+
+**Press:** **Hospital** at the top, then **Donated** next to Asha, then **See the donor list**.
+
+> Asha has given blood, so she is now resting and won't be asked again until it is safe. Imran lives closest, but he gave last month, so he was never disturbed. The next family gets a list they can trust.
+
+### 8. Finish (20 seconds)
+
+> It runs on AWS, which does the waiting and checking and makes sure two people can't take the last place. The blood centre always decides who can donate. Rakt Radar helps a hospital ask fewer people, and the right ones. Thank you.
+
+## If something goes wrong
+
+| Problem | Do this |
+| --- | --- |
+| You pressed the wrong thing | Use **Family**, **Hospital** or **Donors** at the top. On a donor's message, press **Back to all donors (demo)** first |
+| More donors appeared before you finished step 4 | Carry on. Say: "While I was answering, it already asked farther away." |
+| You reached three yeses without a second group | Skip step 5. Say: "If too few had answered, it would look within ten kilometres." |
+| You want to start again | Open the website link in a new tab, then press **Try the demo** |
+| The page says "Cannot connect" | Wait a few seconds and press again. If it still fails, play your recording |
+
+## Extra things to show, if asked
+
+- **A donor changes their mind.** Open a donor who said yes and press **I can no longer come**. With a spare donor, nobody else is asked. Without enough donors, asking starts again.
+- **Hindi.** On a donor's message, press **हिंदी** at the top. Press **English** before you finish, because the browser remembers it.
+- **Speaking.** On the family page, press **हिंदी में बोलें** and say: "City Hospital mein do unit B negative, kal tak." Try this in the room first, because noise can confuse it.
+
+Do not show the team link. It contains a private key, sends a real message and needs a staff sign-in.
+
+## Questions people may ask
+
+**Is it ready for real patients?**
+No. The people and hospitals are invented. A blood bank doctor must review the matching rules first, and real donors must agree to be contacted.
+
+**Who decides if someone can donate?**
+The blood centre, always. Rakt Radar only finds people to ask. All donated blood is tested before use.
+
+**How does it choose donors?**
+By blood group, distance, how long since they last gave, whether their number works, and whether they were asked recently. Matching groups can also be used: O negative donors are kept until last for a B negative patient, because their blood is scarce.
+
+**What about privacy?**
+Donors' phone numbers and addresses are never shown. When a real message is used, only signed-in staff of that hospital see first names.
+
+**Does it send real messages?**
+The public demo does not. Our team version can send a Telegram message to our own phone. WhatsApp is prepared but not switched on.
+
+**Which AWS services does it use?**
+Amplify for the website, API Gateway and Lambda for actions, DynamoDB for records, Step Functions for asking and waiting, and Cognito for staff sign-in.
+
+**Can people sell blood on it?**
+It is not meant for that. The live request and every donor's message say never to pay a donor. Giving blood is always free.
+
+**What would you do next?**
+Test it with real families and hospital staff, have a doctor check the rules, and have a fluent Hindi speaker check the wording.
+
+## Do not say
+
+- "Blood in minutes." Donated blood must be tested first.
+- "It saves lives." It has not been used with real patients.
+- "Doctors approved it." No doctor has reviewed it yet.
