@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
+import { understand, type Heard } from "./heard";
 import { Blood, ErrorNote, Icon, Loading, NeverPay, STATUS, clock, plain, plural, useStep, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
@@ -8,10 +9,18 @@ const TIMES = [[6, "In 6 hours"], [12, "In 12 hours"], [24, "In 1 day"], [48, "I
 export function NewRequest({ run }: { run: string }) {
   const { data, error } = useData<Overview>(`/runs/${run}`);
   const [group, setGroup] = useState<Group | null>(null);
-  const [units, setUnits] = useState(2);
-  const [hours, setHours] = useState(12);
+  const [units, setUnits] = useState<number | null>(2);
+  const [hours, setHours] = useState<number | null>(12);
   const [hospital, setHospital] = useState("");
+  const [heard, setHeard] = useState<string | null>(null);
   const send = useAction();
+  const fill = (speech: string, h: Heard) => {
+    setHeard(speech);
+    setGroup(h.group as Group | null);
+    setUnits(h.units);
+    setHours(h.hours);
+    setHospital(h.hospitalId ?? "");
+  };
   useStep(group ? "details" : "group");
   if (!data) return <Loading error={error} />;
 
@@ -20,9 +29,11 @@ export function NewRequest({ run }: { run: string }) {
       <div className="page narrow">
         <p className="quiet">Step 1 of 2</p>
         <h1>Which blood group does the patient need?</h1>
+        {heard !== null && !understand(heard).group && <p className="note" role="status">We heard: “{heard}”. <b>The blood group was not clear. Choose it below.</b></p>}
         <div className="groups">
           {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Blood group={g} /></button>)}
         </div>
+        <Speak onSpeech={(speech) => fill(speech, understand(speech))} />
         <p className="quiet">Not sure? Ask the hospital. Do not guess. For the demo, try B−.</p>
         {data.requests.length > 0 && (
           <section>
@@ -39,7 +50,9 @@ export function NewRequest({ run }: { run: string }) {
     );
   }
 
-  const chosen = hospital || data.hospitals[0].id;
+  // After speaking, nothing is filled in unless it was heard.
+  const chosen = hospital || (heard === null ? data.hospitals[0].id : "");
+  const missing = [!units && "units", !hours && "time", !chosen && "hospital"].filter(Boolean);
   const submit = () => send.run(async () => {
     const { id } = await call<{ id: string }>(`/runs/${run}/requests`, { group, units, hours, hospitalId: chosen });
     location.hash = `/d/${run}/live/${id}`;
@@ -47,16 +60,17 @@ export function NewRequest({ run }: { run: string }) {
   return (
     <div className="page narrow">
       <button className="link" onClick={() => setGroup(null)}><Icon name="back" />Step 2 of 2</button>
-      <h1>What does the patient need?</h1>
+      <h1>{heard === null ? "What does the patient need?" : "Check what we heard"}</h1>
+      {heard !== null && <p className="note">You said: “{heard}”.<br /><b>Speech can be misheard. Check every detail with the doctor's slip.</b></p>}
       <div className="picked">
         <strong><Blood group={group} /></strong><span>Red cells</span>
         <button className="link" onClick={() => setGroup(null)}>Change<span className="sr"> blood group</span></button>
       </div>
       <div className="units">
         <span id="units">How many units?</span>
-        <button aria-label="One unit fewer" disabled={units === 1} onClick={() => setUnits(units - 1)}><Icon name="minus" /></button>
-        <output aria-labelledby="units">{units}</output>
-        <button aria-label="One unit more" disabled={units === 6} onClick={() => setUnits(units + 1)}><Icon name="plus" /></button>
+        <button aria-label="One unit fewer" disabled={!units || units === 1} onClick={() => units && setUnits(units - 1)}><Icon name="minus" /></button>
+        <output aria-labelledby="units">{units ?? "?"}</output>
+        <button aria-label="One unit more" disabled={units === 6} onClick={() => setUnits((units ?? 0) + 1)}><Icon name="plus" /></button>
       </div>
       <fieldset>
         <legend>When is it needed?</legend>
@@ -74,10 +88,61 @@ export function NewRequest({ run }: { run: string }) {
           ))}
         </div>
       </fieldset>
-      <button className="btn main" onClick={submit} disabled={send.busy}>{send.busy ? "Sending…" : "Send to the hospital"}</button>
+      {missing.length > 0 && <p className="error" role="status">We did not hear this clearly: {missing.join(", ")}. Please choose.</p>}
+      <button className="btn main" onClick={submit} disabled={send.busy || missing.length > 0}>
+        {send.busy ? "Sending…" : heard === null ? "Send to the hospital" : "This is right. Send to the hospital"}</button>
       <ErrorNote>{send.error}</ErrorNote>
       <p className="quiet">The hospital checks the request first. Donated blood must be tested before use, so also ask the blood centre what it has now.</p>
     </div>
+  );
+}
+
+/** Uses the browser's own speech recognition, so it is hidden where there is none. */
+function Speak({ onSpeech }: { onSpeech: (speech: string) => void }) {
+  const [lang, setLang] = useState<"hi-IN" | "en-IN" | null>(null); // the language being listened to
+  const [problem, setProblem] = useState("");
+  const active = useRef<SpeechListener | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  const Listener = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+  if (!Listener) return null;
+
+  const start = (language: "hi-IN" | "en-IN") => {
+    const listener = new Listener();
+    active.current = listener;
+    listener.lang = language;
+    let speech = "", failed = "";
+    listener.onresult = (e) => { speech = Array.from(e.results, (r) => r[0].transcript).join(" ").trim(); };
+    listener.onerror = (e) => {
+      failed = e.error === "not-allowed" || e.error === "service-not-allowed"
+        ? "The microphone is blocked. Allow it in your browser, or choose the group above."
+        : "";
+    };
+    listener.onend = () => {
+      if (active.current !== listener) return;
+      active.current = null;
+      setLang(null);
+      if (speech) onSpeech(speech);
+      else setProblem(failed || "We could not hear that. Try again, or choose the group above.");
+    };
+    setProblem("");
+    setLang(language);
+    try { listener.start(); } catch { active.current = null; setLang(null); setProblem("We could not start listening. Please choose the group above."); }
+  };
+  return (
+    <section>
+      <h2>Or say it</h2>
+      {lang ? <>
+        <p className="lead" role="status">{lang === "hi-IN" ? "सुन रहे हैं… बोलिए" : "Listening… please speak"}</p>
+        <button className="btn main" onClick={() => active.current?.stop()}>{lang === "hi-IN" ? "बोल दिया" : "I have finished"}</button>
+      </> : (
+        <div className="choices">
+          <button lang="hi" onClick={() => start("hi-IN")}>हिंदी में बोलें</button>
+          <button onClick={() => start("en-IN")}>Speak in English</button>
+        </div>
+      )}
+      <ErrorNote>{problem}</ErrorNote>
+      <p className="quiet">For example: “City Hospital mein do unit B negative, kal tak.” Do not say the patient's name. Your browser may send the sound to its maker, such as Google, to turn it into text. Rakt Radar does not keep it.</p>
+    </section>
   );
 }
 

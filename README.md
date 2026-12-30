@@ -8,7 +8,7 @@ A website that helps a hospital find blood donors nearby. The hospital confirms 
 
 ## Run it on your computer
 
-You need Node.js 22 or later. In PowerShell, from this folder:
+You need Node.js 22.18 or later. In PowerShell, from this folder:
 
 ```powershell
 npm --prefix backend install
@@ -54,6 +54,8 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 **Who needs to sign in:** the public demo is open to everyone and uses only invented people. A demo that sends a real message is protected. Only signed-in staff of the right hospital can confirm or cancel its requests, record arrivals, or see donors. Families and donors never sign in. To try it on your computer, open <http://localhost:5173/#/team/local> and start a demo.
 
+**Speaking a request:** a family can say the request in Hindi, Hinglish or English. The browser turns the speech into text, and fixed rules in [web/src/heard.ts](web/src/heard.ts) pick out the details. Anything unclear is left empty, never guessed, and the family checks every detail before sending. The button is hidden in browsers without speech recognition.
+
 The matching rules are in [backend/src/domain.mjs](backend/src/domain.mjs). DynamoDB transactions make sure that two people cannot take the last place, and that nobody is asked after the request stops.
 
 ## Test
@@ -62,7 +64,11 @@ The matching rules are in [backend/src/domain.mjs](backend/src/domain.mjs). Dyna
 npm --prefix backend test
 ```
 
-To run the same flow on a real DynamoDB engine, start Docker, then:
+```powershell
+npm --prefix web test
+```
+
+To run the backend tests on a real DynamoDB engine, start Docker, then:
 
 ```powershell
 docker run -d --rm --name rakt-radar-test-db -p 127.0.0.1:8123:8000 amazon/dynamodb-local
@@ -136,7 +142,8 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 - In a protected demo, only staff see donors' first names. Anyone with the link to a request can still see its blood group, hospital and progress, and each donor's blood group and rough distance.
 - Red cells only.
-- Only the donor's page has Hindi. A Hindi speaker still needs to check the wording.
+- Only the donor's page and speaking a request have Hindi. A Hindi speaker still needs to check the wording.
+- Speech can be misheard, and some browsers send the sound to their maker, such as Google, to turn it into text.
 - Each demo's link works for about a day. Anyone with the link can use that demo.
 - A doctor or blood centre has not reviewed the matching rules.
 
