@@ -93,7 +93,7 @@ export function DonorReply({ code }: { code: string }) {
       <button className="btn main" onClick={() => setStep("date")}>{t.yes}</button>
       <button className="btn" disabled={act.busy} onClick={() => send({ answer: "no" })}>{t.no}</button>
       {failed}
-      <p className="quiet">{t.privacy}</p>
+      <p className="quiet">{a.demo ? t.privacy : t.privacyStaff}</p>
       {neverPay}
       {a.demo && <a className="btn" href={`#/d/${run}/donors`}>{t.allDonors}</a>}
     </>;

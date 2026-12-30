@@ -12,7 +12,7 @@ export interface RequestSummary {
   counts: { asked: number; waiting: number; cannot: number; failed: number };
 }
 export interface Spot { km: number; direction: number }
-export interface Coming extends Spot { donorId: string; name: string; group: Group; outcome: "donated" | "no-show" | null }
+export interface Coming extends Spot { donorId: string; name: string | null; group: Group; outcome: "donated" | "no-show" | null }
 export interface RequestDetail extends RequestSummary {
   coming: Coming[]; waiting: Spot[]; events: { at: string; text: string; kind: "info" | "good" | "stop" }[];
   staffOnly: boolean; canManage: boolean;

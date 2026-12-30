@@ -173,15 +173,22 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       km: Math.max(1, Math.round(a.km)),
       direction: roughDirection(request.hospital, donor.get(a.donorId)),
     });
+    // In a protected run, only that hospital's staff see who the donors are.
+    const canManage = !data.meta.real || worksAt(viewer, request.hospital.id);
+    const names = alerts.map((a) => a.name);
+    const hideName = (text) => {
+      const name = names.find((n) => text.startsWith(`${n} `));
+      return name ? `A donor${text.slice(name.length)}` : text;
+    };
     return {
       ...publicRequest(request, alerts),
       staffOnly: data.meta.real,
-      canManage: !data.meta.real || worksAt(viewer, request.hospital.id),
-      coming: alerts.filter((a) => a.reply === "yes").map((a) => ({
-        donorId: a.donorId, name: a.name, group: a.group, ...spot(a), outcome: a.outcome ?? null,
+      canManage,
+      coming: alerts.filter((a) => a.reply === "yes").map((a, i) => ({
+        donorId: canManage ? a.donorId : `donor-${i + 1}`, name: canManage ? a.name : null, group: a.group, ...spot(a), outcome: a.outcome ?? null,
       })),
       waiting: alerts.filter((a) => !a.failed && !a.reply).map(spot), // no names before a yes
-      events: events.map(({ at, text, kind }) => ({ at, text, kind })).reverse(),
+      events: events.map(({ at, text, kind }) => ({ at, text: canManage ? text : hideName(text), kind })).reverse(),
     };
   }
 

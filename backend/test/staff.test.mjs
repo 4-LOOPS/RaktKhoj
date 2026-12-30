@@ -64,6 +64,30 @@ test("staff see only their own hospital's requests, and a family can still follo
   assert.deepEqual([await seen(null), await seen(LAKESIDE), await seen(CITY)], [false, false, true]);
 });
 
+test("only that hospital's staff see who the donors are", async () => {
+  const { service, go, started, base, req } = await setup("k");
+  await go("POST", `${req}/confirm`, CITY);
+  await service.ask(started[0]);
+  const { messages } = (await go("GET", `${base}/inbox`, CITY)).body;
+  for (const m of messages.slice(0, 2)) await service.reply(m.code, { answer: "yes" });
+  const staff = (await go("GET", req, CITY)).body;
+  await go("POST", `${req}/arrivals`, CITY, { donorId: staff.coming[0].donorId, outcome: "no-show" });
+  await go("POST", `${req}/arrivals`, CITY, { donorId: staff.coming[1].donorId, outcome: "donated" });
+
+  const everyone = (await go("GET", `${base}/donors`, CITY)).body.donors;
+  for (const who of [null, NONE, LAKESIDE]) {
+    const { body } = await go("GET", req, who);
+    const sent = JSON.stringify(body);
+    for (const d of everyone) assert.ok(!new RegExp(`\\b(${d.name}|${d.id})\\b`).test(sent), d.name);
+    assert.equal(body.coming.length, 2);
+    for (const t of ["A donor said yes (1 of 2)", "A donor did not come", "A donor donated and is now resting"]) {
+      assert.ok(body.events.some((e) => e.text === t), t);
+    }
+  }
+  const seen = (await go("GET", req, CITY)).body;
+  assert.ok(seen.events.some((e) => e.text === `${seen.coming[0].name} did not come`));
+});
+
 test("the /staff address gives nothing without checked claims", async () => {
   const { route, req } = await setup("k");
   assert.equal((await route({ method: "POST", path: `/staff${req}/confirm` })).status, 401);

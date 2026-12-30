@@ -134,7 +134,7 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 ## Limits
 
-- In a protected demo, anyone with the link to a request can still see the first names of donors who said yes.
+- In a protected demo, only staff see donors' first names. Anyone with the link to a request can still see its blood group, hospital and progress, and each donor's blood group and rough distance.
 - Red cells only.
 - Only the donor's page has Hindi. A Hindi speaker still needs to check the wording.
 - Each demo's link works for about a day. Anyone with the link can use that demo.

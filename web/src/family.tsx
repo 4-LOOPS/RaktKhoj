@@ -171,7 +171,7 @@ export function Live({ run, id }: { run: string; id: string }) {
           {coming.map((c) => (
             <div className="row" key={c.donorId}>
               <span className="badge"><Blood group={c.group} /></span>
-              <span><b>{c.name}</b><br />{c.outcome === "donated" ? "Donated. Thank you" : `About ${c.km} km away`}</span>
+              <span><b>{c.name ?? "Donor"}</b><br />{c.outcome === "donated" ? "Donated. Thank you" : `About ${c.km} km away`}</span>
             </div>
           ))}
         </section>}
