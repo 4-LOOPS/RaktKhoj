@@ -1,387 +1,385 @@
-# RaktKhoj implementation plan
+# Rakt Radar: Health Hacks implementation plan
 
-Dec 30, 2026
+Updated December 30, 2026 for [Health Hacks](https://www.wemakedevs.org/aws/health), January 7 to 10, 2027.
 
 ## Summary
 
-Build RaktKhoj as a mobile website plus a WhatsApp bot, and prove it in one district with one partner blood centre before going wider. A team of 3 to 4 people can reach that pilot in about 12 weeks. That is a planning estimate and assumes most of their working time.
+Build one thing that works: **a hospital confirms a blood request, the app asks suitable donors nearby in small waves, and it stops asking as soon as enough people say yes.** It runs on AWS, uses sample data only, and is shown in a video of under three minutes.
 
-The pitch won first place because it was useful and quick to put into practice. Keep its core idea: one question at a time, blood banks first, nearby donors second, and no app to install.
+**Decision:** we are building [Rakt Radar](https://www.wemakedevs.org/aws/health#ideas), one of the organisers' six project ideas. It is a suggested idea, not a separate track: it competes for the main prizes under the same five criteria. "Rakt Radar" is our working title.
 
-Four decisions shape everything else:
+| The organisers' brief | How we meet it |
+| --- | --- |
+| A hospital needs two units of B negative tonight | This exact case is the demo story |
+| Find willing donors nearby | Only donors who agreed to alerts, within 5 km first |
+| Ask them in order | Best matches first, in small ranked waves |
+| Stop once enough people say yes | A stop rule that holds even when two people accept at once |
+| **Hard part:** someone who donated last month cannot donate yet | Automatic rest periods, updated by hospital staff |
+| **Hard part:** an old phone number may never answer | Failed and unanswered alerts lower or pause a donor |
+| Suggested AWS: Amplify, Lambda, DynamoDB, SNS | We use all four, plus API Gateway and Step Functions |
 
-1. **Use the official stock feed.** The government’s Unified Health Interface (UHI) has an open blood bank search service, backed by e-RaktKosh. Apply in week 1, because approval has prerequisites.
-2. **Send donors to a licensed blood centre, never to the patient.** Blood must be tested before use, so a new donor cannot supply blood “in minutes”.
-3. **Verify each request before alerting donors.** Fake requests and fake donors are the biggest threat to trust.
-4. **Reward referrals with recognition, not cash.** Indian rules define a donor as someone who takes no payment in cash or kind.
+Other teams may pick the same idea, so solving the hard part well is how this project stands out.
 
-RaktKhoj is the work of Sanan Goyal and Gurjot Singh Ahluwalia, who have a live demo at [raktkhoj.vercel.app](https://raktkhoj.vercel.app/). A separate team should get their agreement or use its own name, logo and screens.
+The earlier 12-week plan needed government approval, a partner blood centre and WhatsApp verification. None of that fits in four days. It is kept in the [after-hackathon plan](after-hackathon-plan.md).
 
-## Features shown in the video
+### Three things to settle before January 7
 
-Pitch 2 runs from 7:15 to 13:46. Phase numbers refer to the build phases below.
+1. **Build from the Rakt Radar brief, not from RaktKhoj.** RaktKhoj is an existing project by Sanan Goyal and Gurjot Singh Ahluwalia that already won a pitch. The rules disqualify a team for copying someone else's work. Do not use its name, logo, text or screens, and credit it as inspiration. If anyone on the team worked on RaktKhoj, ask the organisers before entering, because old projects do not count.
+2. **Start a new repository after 8 AM IST on January 7.** The rules disqualify a repository whose history does not match the event dates. This one has commits from December 30, including HTML screens.
+3. **Verify every member's student status before the event.** Prizes allow this before or after submission, but the fast-track rules say it must be done *before* the hackathon.
 
-### Person looking for blood
+Email contact@wemakedevs.org now with this question: "We are building your Rakt Radar idea. We made a written plan and screen mock-ups before the event, partly inspired by an existing project called RaktKhoj. May we rebuild those screens from scratch in a new repository after the start?" The rules allow planning but do not mention mock-ups.
 
-| Time | Screen | What to build | Phase |
-| --- | --- | --- | --- |
-| 8:25 | Home | “Need blood right now?” card with one large Find Blood Now button | 1 |
-| 8:25 | Home | Become a Donor and Find Blood Camps cards, totals strip, awareness banner, EN language button, menu | 1 |
-| 8:32 | Step 1 of 5 | Eight blood group buttons marked Common or Rare, plus “Not sure which group?” help | 1 |
-| 8:43 | Step 2 of 5 | Patient location from GPS, or state and district lists | 1 |
-| 8:47 | Step 3 of 5 | Confirm the hospital: name search and nearest list with distances | 1 |
-| 8:51 | Blood banks | Map with Best match, Has stock and No stock pins; 25, 50 and 100 km filters | 1 |
-| 8:51 | Blood banks | Cards with bank type, units, groups held, distance, and Share, Directions and Call buttons | 1 |
-| 9:03 | No stock | Clear “none within 50 km” message, then “Search Donors Near You” | 1 |
-| 9:13 | Patient details | Name, age, gender, units needed | 2 |
-| 9:19 | Send request | Message written automatically with compatible groups, and a listen button | 2 |
-| 9:22 | Send request | Extra note by typing, photo or voice; Accident, Disease, Critical, Surgery and Childbirth chips | 2 |
-| 9:25 | Send request | Button shows how many donors will be alerted (“Send to 14 donors”) | 2 |
-| 9:33 | Request sent | Live map, acceptance counter, pop-up as each donor accepts | 2 |
-| 9:55 | Accepted donor | Name, group, distance, age, gender; Call, WhatsApp and Share with family | 2 |
+## What the hackathon requires
 
-### Donor
+| Requirement | What we do |
+| --- | --- |
+| University students in India, 18 or older | Every member checks this for themselves |
+| Team of 1 to 4; one team per person; one submission per team | Agree the final team before January 7 |
+| Every member registers with their own account | Each person registers for the tour and checks in |
+| AWS Builder Center profile with verified enrolment | Verify early; also add a photo and bio, which the organisers ask for |
+| Health and wellbeing theme | Finding a blood donor in time, an example given in the brief |
+| New project, started after the clock starts | New repository, no old code, regular commits |
+| Must use AWS, and **the video must show it** | Show the live AWS workflow and database on screen |
+| Sample data, never real medical records | Invented donors, patients and hospitals, labelled "Sample data" |
+| Not presented as a replacement for a doctor | Every flow says that the blood centre decides who can donate |
+| Other people's work credited and properly licensed | Credits section in the README |
+| AI coding tools listed | List each tool in the writeup, including Claude Code |
+| Public repository, YouTube video under 3 minutes, short writeup | Final checklist below |
+| Form closes at midnight IST on Sunday, January 10 | Submit by **6 PM** |
 
-| Time | Screen | What to build | Phase |
-| --- | --- | --- | --- |
-| 9:42 | WhatsApp | Request with group and units, and Accept or Ignore buttons | 2 |
-| 9:50 | WhatsApp | Short eligibility check (“Have you donated in the last 3 months?”) | 2 |
-| 9:58 | WhatsApp | Contact details shared only after accepting | 2 |
-| 10:07 | Registration form | Health declarations, contact choice (Call, SMS and others), distance slider from 10 km, consent box | 2 |
-| 10:10 | Matching | Recent donors are not alerted | 2 |
-| 11:57 | Judges’ questions | Referral programme (an idea only, not shown on screen) | 4 |
-| 13:10 | Judges’ questions | Phone-friendly website with WhatsApp alerts, no app download | 1 |
+### How each judging criterion is met
 
-### Seen only on the live demo
+The site lists five criteria and gives no weights.
 
-The public site also has these parts, and the plan covers them:
-
-- Hindi, phone-number sign-in by one-time code, and a donor profile (phases 1 and 2)
-- Blood compatibility table and a 9-question eligibility check (phase 1)
-- Blood bank directory, camp list with week and month filters, and camp alerts (phases 1 and 3)
-- Organisation sign-in by email code, and forms to register a blood bank or camp (phase 3)
-- FAQs, awareness stories, notifications, contact and legal pages (phase 3)
-- A thalassemia and recurring-requests section, currently an empty link on the home page (phase 4)
-
-## Corrections before real use
-
-The demo is a strong prototype, but these points would cause harm or fail a review if copied as they are.
-
-| In the pitch or demo | Problem | Build this instead |
+| Criterion | What the judges ask | Our answer |
 | --- | --- | --- |
-| Three-month gap for every donor | The [2020 rules](https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadBloodBank/Guidelines_for_blood_bank-merged-with-GSR-166E-dated-11.03.2020.pdf) say 90 days for men and 120 days for women | Store sex and last donation date, and work out the next eligible date |
-| Blood “in minutes” | Donated blood must be tested for infections before use | Promise fast contact; send urgent cases to stock first |
-| One compatibility list for “whole blood” | The list shown applies to red cells; plasma and platelets follow different rules | Ask which component the doctor ordered; have a transfusion doctor approve each table |
-| AB+ request alerts every group, O- included | It uses up scarce O- donors when others can help | Alert the same group first, and O- last |
-| 7 units needed, but the counter stops at 3 donors | One donor normally gives one unit | Set the target from units needed, plus spare donors for no-shows |
-| Paid referrals | A donor may not accept payment in cash or kind; badges, certificates and small gifts are allowed | Thank-you badges and certificates |
-| 28 lakh donors on stage, 56 lakh on the home page | The two figures conflict, and no public access to those donors was found | Show only your own verified donor count |
-| Government logos and the Prime Minister’s banner | They suggest official approval that the demo itself says it does not have | Leave them out until there is a written agreement |
+| Idea and impact | Who is it for, what gets better, would they keep using it? | A hospital desk that needs two units of B negative tonight, and donors who are not asked needlessly |
+| Built on AWS | Is it built with AWS services or open-source tools? | AWS runs the waves, the stop rule and the messages |
+| Design and usability | Would a stranger know what to do? | One question per screen, and a "Try the demo" button with no sign-up |
+| Execution | Does it work? "One feature that runs beats five that almost do" | One complete flow, tested end to end |
+| Demo video | What it does, who it is for, where AWS fits | Scripted below; anything not in the video does not count |
 
-The supply figures also need updating. The pitch says 11 million units are collected against a need of 16 million. A [November 2026 review](https://bharatnama.substack.com/p/160-why-do-10-of-districts-still) of official figures gives 14.6 million collected in 2024-25 against a stated need of 14.6 million. Critics say that need is out of date. The stronger argument is access: about 10% of districts still have no blood centre.
+## Scope
 
-## Architecture and stack
+### Must work
 
-One website, one background worker and one database are enough for the pilot. Avoid microservices.
+1. **Ask:** choose blood group, units, hospital and time needed. The demo covers red cells only.
+2. **Confirm:** hospital staff approve the request. No donor is contacted before this.
+3. **Match:** choose suitable donors and show why others were skipped.
+4. **Alert in waves:** ask a few donors, wait, then widen the distance if too few accept.
+5. **Reply:** a donor opens a link, answers one donation-date question, and says yes or no.
+6. **Stop:** when enough have accepted, stop asking and tell late donors they are not needed.
+7. **Follow live:** the request screen shows who is coming and what happens next.
+8. **Record arrival:** staff mark a donor as donated, and the app rests that donor automatically.
+
+### Add only if all eight work by Saturday noon
+
+Do these in order:
+
+1. Hindi for the donor page
+2. One Firedrill test, fix and retest (optional side track)
+3. Speaking a request in Hindi or Hinglish with Amazon Transcribe, with a read-back before saving
+
+### Not in the hackathon
+
+WhatsApp, the government stock feed, blood camps, organisation sign-up, masked calls, slip photos, forecasts, badges, and platelets or plasma. In the video, mention at most one as a next step.
+
+## The hard part: an honest donor list
+
+Give this the most care, and show it in the video.
+
+| Problem | Rule | What the user sees |
+| --- | --- | --- |
+| Donated recently | Rest for 90 days (men) or 120 days (women) after the last donation | "Resting until March 14" |
+| Donated somewhere else | Ask for the last donation date before accepting a yes, then update the record | "Thank you. You can donate again from..." |
+| Donated through this app | Staff mark "donated", which starts the rest period | Donor leaves the matching list at once |
+| Number does not work | A failed delivery pauses the donor until the number is confirmed | "Number not working" |
+| Never replies | Two missed alerts lower the rank; three pause the donor | "Not confirmed lately" |
+| Asked too often | At most one open request at a time, and a gap between alerts | "Asked recently" |
+
+The missed-alert limits are starting values, not medical rules. The rest periods come from the [2020 blood centre rules](https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadBloodBank/Guidelines_for_blood_bank-merged-with-GSR-166E-dated-11.03.2020.pdf).
+
+A donor must also be 18 to 65 (first-time donors up to 60), weigh at least 45 kg, have agreed to alerts, and be within range. Rank by same blood group, then recent replies, then distance. Use O- donors last unless the patient is O-.
+
+**Red cell matches**
+
+| Patient | Donors who can be asked |
+| --- | --- |
+| O- | O- |
+| O+ | O+, O- |
+| A- | A-, O- |
+| A+ | A+, A-, O+, O- |
+| B- | B-, O- |
+| B+ | B+, B-, O+, O- |
+| AB- | AB-, A-, B-, O- |
+| AB+ | All groups |
+
+This table chooses whom to ask. The blood centre tests the blood and decides what the patient receives.
+
+## AWS design
 
 ```mermaid
-flowchart TB
-  family["Patient family<br/>Mobile website, no install"]
-  staff["Blood centre staff<br/>Dashboard on phone or desktop"]
-  donor["Donor<br/>WhatsApp, with SMS as backup"]
-  subgraph platform["RaktKhoj platform"]
-    api["Website and API<br/>Screens, sign-in, live status"]
-    match["Matching engine<br/>Eligible, compatible, nearby"]
-    worker["Message worker<br/>Alert waves, retries, replies"]
-    db[("Database<br/>Donors, requests, consent, log")]
-  end
-  uhi["Government UHI gateway<br/>Stock from e-RaktKosh"]
-  family -->|search, track| api
-  staff -->|verify, confirm arrival| api
-  api --> match --> worker
-  worker <-->|alert, accept| donor
-  api --> db
-  match --> db
-  worker --> db
-  api <-->|signed stock search| uhi
+flowchart LR
+  family["Family<br/>phone web page"] --> web["Amplify Hosting<br/>React website"]
+  staff["Hospital staff<br/>web page"] --> web
+  donor["Donor<br/>link on phone"] --> web
+  web --> api["API Gateway"]
+  api --> fn["Lambda<br/>requests, replies, staff"]
+  fn <--> db[("DynamoDB<br/>donors, requests, alerts")]
+  fn -->|staff confirm| sf["Step Functions<br/>alert waves"]
+  sf --> match["Lambda<br/>choose next donors"]
+  match <--> db
+  match --> sns["SNS<br/>message to phone"]
+  sns --> donor
 ```
 
-Families and staff use the website, donors stay in WhatsApp, and stock comes from the government gateway.
-
-| Part | Choice | Why |
+| Service | Job | Why it fits |
 | --- | --- | --- |
-| Website and API | Next.js with TypeScript, installable as a web app | One codebase for all screens; matches the “no app” promise |
-| Database | PostgreSQL with PostGIS, hosted in Mumbai | Fast “donors within 10 km” searches; data stays in India |
-| Background jobs | A small Node.js worker using pg-boss | Alert waves need reliable timers; no extra queue server |
-| Donor messages | WhatsApp Cloud API from Meta | Accept and Ignore buttons with instant replies |
-| Backup messages | SMS through an Indian provider | Covers donors without WhatsApp; sender and templates must be registered under telecom rules |
-| Maps | MapLibre or Mapbox | The demo’s request map uses Mapbox |
-| Live updates | Server-sent events | Acceptances appear without a refresh |
-| Languages | next-intl | English and Hindi first, then the pilot region’s language |
-| Monitoring | Sentry and uptime alerts | A silent failure here can cost a life |
+| Amplify Hosting | React and TypeScript website | A public link to share |
+| API Gateway and Lambda | All server actions | No server to manage |
+| DynamoDB | Donors, requests, alerts and replies | A conditional write prevents too many acceptances |
+| Step Functions | Send, wait, check, widen or stop | Its live graph shows AWS doing the work in the video |
+| SNS | A real message to a team phone | Shows the alert reaching a donor |
+| SAM | One file defines the backend | An AWS open-source tool; easy to redeploy |
 
-### Getting blood stock data
+Use the Mumbai region. Do not add a database server, map service or container. The distance rings can be drawn directly on the page.
 
-The [UHI blood bank service](https://docs.abdm.gov.in/docs/uhi/v1/services/blood-bank) is open to search apps, and e-RaktKosh is the registered source today.
+### Wave rules
 
-- **Search by** GPS and radius, or state and district, with blood group and component.
-- **Returns** bank name, type, units, address, map position, phone and email.
-- **Cannot do** bookings. Some banks update in real time and others daily, so every result needs a “call to confirm” note.
-- **Technical needs:** a public callback address, an Ed25519 signature on every call, and a 10 to 15 second wait for results.
-- **Main hurdle:** the app must first complete Milestone 2 of the government’s health-record programme (HIE-CM), then sandbox testing and sign-off.
+1. Donors needed = units + 1 spare. Two units means three acceptances.
+2. Each wave asks about three donors for every acceptance still missing.
+3. Wait 5 minutes, then check. If short, widen the distance: 5, 10, 25, then 50 km.
+4. Stop when the target is reached, the request is cancelled, or no donors remain.
+5. If nobody remains, show the hospital number and next steps, never an empty screen.
 
-If approval is late, start with stock entered by partner blood centres, plus a directory with call buttons. An approved intermediary such as [Eka Care](https://developer.eka.care/api-sdk/uhi/blood-bank/get-blood-banks) also offers this search by API. Several student projects copy data from the e-RaktKosh website; do not depend on that without permission from C-DAC, which runs it.
+Demo mode waits 20 seconds instead of 5 minutes. Say so on screen and in the video.
 
-## Data and matching rules
+**Two people accept the last place at once:** one DynamoDB transaction adds the pledge only if the request is still open, the count is below target, and this donor has not already replied. The other donor sees "Enough donors have said yes. Thank you."
 
-### Main tables
+### Data
 
-| Table | Key fields |
+One table is enough. Every record belongs to a demo run, so judges and testers cannot disturb each other.
+
+| Record | Main fields |
 | --- | --- |
-| users | phone (encrypted), language, role, verified time |
-| donors | blood group and how it was confirmed, birth date, sex, weight band, approximate location, radius, contact choices, next eligible date, paused until |
-| consents | user, purpose, wording version, given time, withdrawn time |
-| blood\_centres | licence number, type, map position, phone, source, last verified |
-| stock | centre, group, component, units, source, updated time |
-| requests | patient group, component, units, hospital, needed by, status, verified by, expiry time |
-| alerts | request, donor, wave, sent, delivered, reply, reply time |
-| pledges | request, donor, blood centre, expected arrival, outcome |
-| camps | organiser, blood centre, place, start, end, approval status |
-| organisations and members | type, verification status, staff roles |
-| reports and audit\_log | who reported or changed what, and when |
+| Donor | first name, group, sex, birth year, weight check, rough position, last donation, rest until, missed alerts, status |
+| Request | group, units, hospital, needed by, status, target, accepted count, current distance |
+| Alert | request, donor, wave, sent time, reply, secret link code |
+| Event | time and plain-language description, for the live timeline |
 
-### Life of a request
+Request status: `waiting for hospital` → `asking donors` → `enough donors` → `closed`, or `cancelled` / `no donors left`.
 
-1. **Draft:** the family enters group, component, hospital, units and time needed.
-2. **Stock search:** nearby centres with stock are shown first.
-3. **Verification:** hospital or blood centre staff confirm the request. In the pilot, a trained volunteer can phone the hospital instead.
-4. **Alerting:** donors are contacted in waves.
-5. **Pledged:** enough donors have accepted, so alerts stop.
-6. **Fulfilled:** the blood centre records arrivals and donations.
-7. **Closed:** the request is met, cancelled or expired, and contact sharing ends.
-
-### Who gets alerted
-
-A donor must pass every check:
-
-- Compatible for the requested component
-- Past the 90 or 120 day gap, aged 18 to 65 (first-time donors up to 60), and at least 45 kg
-- Inside both the request radius and the donor’s own distance limit
-- Opted in, not paused, and not alerted too often recently
-
-Then rank by same blood group first, then distance, then past reliability. Hold O- donors until last unless the patient is O-.
-
-### Alert waves
-
-1. Wave 1 goes to about three donors for each unit still needed.
-2. If too few accept in 5 minutes, widen the radius and alert the next group.
-3. Stop as soon as pledges reach the units needed plus one or two spares.
-4. Tell donors who reply late that the need is met, and thank them.
-5. If all waves fail, show centres farther away and a helpline. Never end on an empty screen.
-
-The wave size and 5-minute wait are starting values. Adjust them with pilot data.
-
-### Main API routes
+### API
 
 | Route | Purpose |
 | --- | --- |
-| POST /auth/otp and /auth/verify | Phone sign-in |
-| GET /blood-centres/search | Stock by group, component, place and radius |
-| POST /requests | Create a request |
-| POST /requests/:id/verify | Staff confirmation |
-| GET /requests/:id/live | Live acceptances |
-| PUT /donors/me | Profile, radius, pause, consent |
-| POST /webhooks/whatsapp | Donor replies and delivery status |
-| POST /webhooks/uhi/on\_search | Stock results from the gateway |
-| POST /pledges/:id/outcome | Arrived, donated, deferred or no-show |
-| GET and POST /camps | List and submit camps |
+| `POST /demo` | Create a private demo run with about 60 sample donors |
+| `POST /requests` | Create a request |
+| `POST /requests/{id}/confirm` | Staff confirm it, which starts the waves |
+| `POST /requests/{id}/cancel` | Cancel it and stop alerts |
+| `GET /requests/{id}` | Live status; the page checks every 2 seconds |
+| `GET /alerts/{code}` | What the donor sees |
+| `POST /alerts/{code}/reply` | Yes or no, with last donation date |
+| `POST /requests/{id}/arrivals` | Staff record a donation or no-show |
 
-## Build phases
+### Messages, cost and safety limits
 
-Each phase ends with a test. Do not start the next phase until it passes. Weeks assume 3 to 4 people: one on screens, one on the server, one on WhatsApp and data, and one on partners and testing.
+- A new AWS account can text only [verified numbers, up to 10](https://docs.aws.amazon.com/sns/latest/dg/sns-sms-sandbox.html). Text team phones only. Other sample donors reply in an on-screen inbox, clearly labelled as simulated.
+- Test one SMS to an Indian number before January 7. If it does not arrive, use an SNS email instead.
+- The public demo never sends real messages. Only the team's private run can.
+- Step Functions includes [4,000 free steps a month](https://aws.amazon.com/step-functions/pricing/). At roughly 20 steps a request, that is about 200 runs.
+- Set an AWS budget alert, limit API traffic, and keep keys out of the repository.
+- For a real launch, staff would need proper sign-in. The demo uses a labelled sample staff role; say so in the writeup.
 
-### Phase 0: Foundations (weeks 1 and 2)
+### Screens
 
-- [ ] Agree name and ownership with the original creators, if you are a separate team
-- [ ] Sign up one partner blood centre and one transfusion doctor as adviser
-- [ ] Register for the government sandbox and start Milestone 2
-- [ ] Start Meta business verification, with billing in rupees
-- [ ] Set up code, database, test site and automatic checks
-- [ ] Test the screens on paper with 5 families and 5 donors
+Rebuild these from scratch. Do not paste HTML or CSS from [`design/`](../design/README.md).
 
-**Exit test:** the partner has agreed in writing, and the adviser has approved the eligibility and compatibility rules.
-
-### Phase 1: Find blood (weeks 3 to 5)
-
-- [ ] Home page, blood group, location and hospital steps
-- [ ] Results map, radius filters, and cards with Call, Directions and Share
-- [ ] Stock from UHI, or the partner-entered fallback
-- [ ] “Last updated” time and “call to confirm” on every result
-- [ ] Compatibility table, eligibility check and Hindi
-
-**Exit test:** a first-time user on a basic Android phone reaches a callable blood centre in under 60 seconds.
-
-### Phase 2: Find donors (weeks 6 to 8)
-
-- [ ] Phone sign-in, donor form, consent, pause and delete
-- [ ] Patient details and automatic message, with listen, voice and photo options
-- [ ] Request verification queue
-- [ ] Matching engine and alert waves
-- [ ] WhatsApp Accept and Ignore, eligibility questions, and contact exchange
-- [ ] Live acceptance screen
-
-**Exit test:** 50 test donors and 20 mock requests run with no wrong-group alert, no duplicate alert, and no contact shared before acceptance.
-
-### Phase 3: Organisations (weeks 9 and 10)
-
-- [ ] Organisation sign-in, staff roles, and blood bank registration with licence check
-- [ ] Stock entry and donor arrival recording
-- [ ] Camp submission, approval, listing and alerts
-- [ ] Admin tools for reports, blocks and the audit log
-- [ ] FAQs, privacy policy, terms, and accessibility fixes
-
-**Exit test:** centre staff complete a full request without help.
-
-### Phase 4: Pilot and growth (from week 11)
-
-- [ ] Security review and a load test
-- [ ] Two-week pilot in one district, with a team member on call
-- [ ] Weekly review of failures with the blood centre
-- [ ] Referral badges and the first extra features below
-
-**Exit test:** at least 20 real verified requests handled, with no safety incident and the partner willing to continue.
-
-### Testing that must not be skipped
-
-- Automatic tests for every blood group and component pair, checked against the adviser’s signed table
-- Date tests for the 90 and 120 day gaps
-- Failure tests: UHI down, WhatsApp down, two donors accepting at once, message delivered twice
-- Tests on slow mobile data, small screens and a screen reader
-
-## Extra features that strengthen the project
-
-Build the first five. They fix the pitch’s weakest points: trust, donor fatigue and repeat need. Effort is a rough guess for the same team.
-
-| Rank | Feature | Why it matters | Effort |
-| --- | --- | --- | --- |
-| 1 | **Verified request badge.** Staff confirm against the hospital’s blood request slip | Fake donors and middlemen [target families who post publicly](https://assamblooddonor.org/resources/blood-donation-scams-india) | Medium |
-| 2 | **Hidden phone numbers.** Calls go through a masked number that expires when the request closes | A [Friends2Support reviewer](https://play.google.com/store/apps/details?id=com.alen&hl=en_IN) reported late-night calls and a number listed without consent | Medium |
-| 3 | **Blood Bridge for thalassemia.** A fixed group of 8 to 10 donors takes turns for one patient | These patients need blood every 15 to 20 days; [Blood Warriors](https://svpindia.org/investees/blood-warriors/) already runs this model and could be a partner | Medium |
-| 4 | **Stock confidence label.** Fresh, Today, Old or Confirmed by phone, improved by “Did they have it?” feedback | Official counts can lag, and a wasted trip costs hours | Small |
-| 5 | **Component choice.** Red cells, platelets, plasma or whole blood, plus the Bombay group | The official feed already supports these codes | Small |
-| 6 | **Plan ahead.** Book donors days before a surgery or delivery | Turns panic into a schedule and leaves time for testing | Small |
-| 7 | **“Your blood was used” message** | In a [trial of 20,365 donors](https://pubmed.ncbi.nlm.nih.gov/31837032), such texts raised later donations by 3.6%; the gain was in plasma donors, not whole-blood donors | Small |
-| 8 | **Ask by WhatsApp or voice.** Speak the need in a local language; the bot fills the form and reads it back | Helps people who struggle with forms | Medium |
-| 9 | **Read the request slip by photo.** AI suggests group, component and units; a person confirms | Faster and fewer typing mistakes | Medium |
-| 10 | **Donor arrival tracking.** On the way, arrived, donated, plus automatic backup for no-shows | Shows how many donors really come | Small |
-| 11 | **Shortage map and forecast** for centres and camp organisers | Puts camps where blood will run short | Large |
-| 12 | **Rare donor link** to the national rare donor registry | Bombay group patients cannot use ordinary matching | Large; needs a partnership |
-| 13 | **College and company donor clubs** with badges and leaderboards | Grows donors without cash rewards | Small |
-| 14 | **UMANG or state health app version** | The team listed the project as “on UMANG”; it would bring wide reach | Large; needs approval |
-
-**Best demo story:** a voice request in Hindi, a verified badge, donors alerted in waves, a masked call, and arrival recorded at the centre.
-
-**Leave out:** selling or delivering blood, cash rewards, blockchain records, and any AI that decides medical eligibility.
-
-## Safety, privacy and law
-
-Have a lawyer and the transfusion adviser review this section before the pilot.
-
-### Medical safety
-
-- RaktKhoj connects people. The blood centre decides who may donate and what blood is given.
-- Pre-screening asks only simple questions: last donation, age, weight, illness, medicines, recent surgery, tattoo, pregnancy or breastfeeding.
-- Give the waiting time where the 2020 rules set one: 12 months after a tattoo, major surgery or delivery, and 6 months after a tooth extraction.
-- Leave sexual history and infection questions to the centre’s private interview. Do not collect or store them.
-- Every screen in the blood search shows the hospital and emergency numbers.
-
-### Privacy
-
-India’s data protection rules were notified in November 2025. The main duties on notice, consent, security and breach reporting [apply from May 2027](https://www.india-briefing.com/news/dpdp-rules-2025-india-data-protection-law-compliance-40769.html). Build for them now.
-
-- Separate consent for matching, WhatsApp messages and sharing contact details
-- Approximate donor location only; never show a donor’s home on the map
-- Patient name and photo hidden from donors until they accept, and shared only with the family’s consent
-- One-tap pause, stop and delete
-- Patient details deleted soon after a request closes, except records the law requires
-- Donors must be 18 or older; patients may be children, so a parent or guardian submits the request
-
-### No payment for blood
-
-The [National Blood Policy](https://cdn.who.int/media/docs/default-source/biologicals/blood-products/document-migration/indianationalbloodpolicy2007.pdf) prohibits buying and selling blood. Show “Never pay a donor” on every contact screen, with a report button and the 1930 cybercrime helpline.
-
-### WhatsApp rules
-
-- [Meta’s policy](https://whatsappbusiness.com/policy/) requires opt-in, and approved templates for messages the business starts.
-- The policy lists “body parts or fluids” among prohibited goods. RaktKhoj sells nothing, but get Meta’s written view early.
-- A new account may start chats with only [250 people in 24 hours](https://developers.facebook.com/docs/whatsapp/messaging-limits). At 30 donors a request, that is about 8 requests a day. Business verification raises it to 2,000 people.
-
-## Costs, measures and risks
-
-### Message cost
-
-Alerting 30 donors costs about ₹4 to ₹31 per request, including 18% GST. The spread depends on how Meta classifies the message, so budget for the higher figure.
-
-| Message type | Rate each, before GST | 30 donors, with GST | 1,000 requests, with GST |
-| --- | --- | --- | --- |
-| Utility | ₹0.115 | ₹4.07 | ₹4,071 |
-| Marketing | ₹0.8631 | ₹30.55 | ₹30,554 |
-
-Rates come from a [vendor guide dated October 2026](https://www.linkubit.com/guides/whatsapp-business-api-pricing-india); check Meta’s own rate card before budgeting. Hosting, maps, SMS and sign-in codes are extra and need quotes.
-
-### Paying for it
-
-Keep it free for families and donors. Realistic sources are company social-responsibility grants, hospital or state subscriptions for the staff dashboard, and health foundations.
-
-### What to measure
-
-| Measure | Pilot target |
+| Screen | Purpose |
 | --- | --- |
-| Time from verified request to first acceptance | Under 10 minutes for half of requests |
-| Requests with enough donors pledged | 60% |
-| Pledged donors who arrive | 60% |
-| Stock results confirmed correct by phone | 80% |
-| Donors who opt out after an alert | Under 2% |
-| Wrong-group alerts, or contacts leaked | Zero |
+| Start | "Try the demo", then choose Family, Hospital or Donor |
+| Request | Group, units, hospital, time |
+| Hospital desk | Confirm a request, record arrivals |
+| Donor list | Who is ready, who is resting, and why |
+| Live request | Accepted count, distance rings, timeline |
+| Donor reply | Need, distance, yes or no, donation date, next steps |
 
-The targets are proposals. Reset them after the first two weeks of real data.
+Every contact screen says "Never pay a donor." Donor positions are approximate, and only a first name is shown after a yes.
 
-### Main risks
+## Before January 7
+
+Learning, planning and practice are allowed. Project code is not.
+
+- [ ] Agree the team, and pick a final name if you want one more distinctive than Rakt Radar
+- [ ] Email the organisers about the mock-ups
+- [ ] Every member: register, check in, verify student status, add profile photo and bio
+- [ ] Join the WeMakeDevs Discord
+- [ ] Open the AWS account, claim credits, set a budget alert and secure the main login
+- [ ] Practise with throwaway samples: a SAM deployment, a Step Functions wait and an SNS message
+- [ ] Install Node.js 22 or later, AWS CLI and SAM CLI
+- [ ] Agree the rules, data fields and API above
+- [ ] Optional: ask a doctor or blood centre worker to check the matching rules
+
+Do not create the project repository, write project code or generate the sample data yet.
+
+## Four-day schedule
+
+All times are IST. The lanes assume four people. A smaller team should drop the extras, not the tests.
+
+| Lane | Owns |
+| --- | --- |
+| A | AWS setup, API, database |
+| B | Matching, waves, stop rule, tests |
+| C | Family and live request screens |
+| D | Donor and hospital screens, sample data, video, writeup |
+
+### Thursday, January 7: one thin path
+
+- [ ] After 8 AM: create the public repository, add a licence, make the first commit
+- [ ] Deploy an empty website and API to AWS
+- [ ] Add sample donors, matching rules and their tests
+- [ ] Create a request and confirm it
+
+**Done when:** on the public link, a confirmed request shows the correct first group of donors.
+
+### Friday, January 8: the full loop
+
+- [ ] Step Functions waves, replies and the stop rule
+- [ ] Donor reply page and live request screen
+- [ ] Send one real message to a team phone
+
+**Done when:** a request goes from "waiting" to "enough donors" on the public link with no manual database changes.
+
+### Saturday, January 9: make it reliable
+
+- [ ] Morning: donor rest periods, dead numbers, arrivals and skip reasons
+- [ ] Noon: decide on extras. If any must-work item fails, build no extras
+- [ ] Afternoon: ask three people outside the team to use it without help, and fix what stops them
+- [ ] Optional: first Firedrill test, fix, and second test
+- [ ] 8 PM: stop adding features. Record a rough video
+
+**Done when:** three people finish the flow without help, and all tests below pass.
+
+### Sunday, January 10: show it and submit
+
+- [ ] 9 AM: fix serious bugs only
+- [ ] 11 AM: record the final video
+- [ ] 2 PM: upload to YouTube and finish the README and writeup
+- [ ] 4 PM: run the submission checklist
+- [ ] **6 PM: submit.** The remaining six hours are for emergencies only
+
+Commit small pieces throughout, so the history shows real work during the event.
+
+### If time runs short, cut in this order
+
+1. Extras
+2. Distance rings; use a simple list
+3. Real SMS; use SNS email
+4. Arrival screen; keep the rest-period rule
+
+Never cut hospital confirmation, the waves, the stop rule or the donor skip reasons.
+
+## Tests
+
+- [ ] All 64 patient and donor blood group pairs
+- [ ] The day before, of and after the 90 and 120 day limits
+- [ ] Two donors accept the last place at the same moment: only one is counted
+- [ ] The same reply sent twice is counted once
+- [ ] No alert before hospital confirmation, or after stopping or cancelling
+- [ ] A failed number pauses that donor
+- [ ] No donors left shows a useful next step
+- [ ] Two demo runs do not affect each other
+- [ ] The flow works on a small phone, on slow data and with a keyboard
+
+## Demo video
+
+Aim for 2 minutes 45 seconds. There is no live demo, so the video is what the judges see.
+
+| Time | Show | Say |
+| --- | --- | --- |
+| 0:00 to 0:20 | One person's problem | A hospital needs two units of B negative tonight, and the family is calling strangers |
+| 0:20 to 0:45 | Request, then hospital confirmation | Nobody is contacted until the hospital confirms |
+| 0:45 to 1:10 | Donor list with skip reasons | This donor gave last month; this number does not work |
+| 1:10 to 1:50 | Real phone message, replies, second wave | Ask a few, wait, then widen the distance |
+| 1:50 to 2:05 | Third yes, and a late donor being thanked | The app stops the moment enough people agree |
+| 2:05 to 2:30 | Step Functions graph and DynamoDB record | Where AWS fits, and how it prevents too many acceptances |
+| 2:30 to 2:45 | Donation recorded; donor now resting | The list stays honest for the next family |
+
+Say that the data is sample data, the waiting time is shortened and the blood centre makes the medical decision. Do not say "blood in minutes": donated blood must be tested first.
+
+## Firedrill side track (optional)
+
+It is judged separately and does not affect the main score. It offers $1,000 in cash prizes and a call with the Firedrill team for the top team.
+
+1. Create one team workspace and claim the event credits through the [organisers' link](https://app.firedrill.run/redeem/WEMAKEDEVS-JAN27).
+2. Start with two or three AI users on a phone screen. Ask: "Can someone in a hurry request blood and see when enough donors are coming?"
+3. Save the replay of a real problem, fix it, and run the same test again.
+4. Add the shared results link to the submission. Check it shows sample data only.
+
+Report the exact result, such as "2 of 3 AI users finished". Do not describe AI users as real people.
+
+## Submission checklist
+
+**Repository**
+
+- [ ] Public, with a first commit after 8 AM IST on January 7
+- [ ] README covers the problem, live link, screenshots, setup, AWS diagram and tests
+- [ ] Credits, licences, inspiration and AI tools listed
+- [ ] No keys, phone numbers or real people's data
+
+**Video**
+
+- [ ] Under 3 minutes, on YouTube, public or unlisted
+- [ ] Shows the working app **and** AWS
+- [ ] Opens in a signed-out browser
+
+**Writeup**
+
+- [ ] The problem and who it is for
+- [ ] What was built during the event, and the hard part
+- [ ] Where AWS fits
+- [ ] Known limits: sample donors, simulated replies, sample staff role
+- [ ] AI tools used
+
+**Form**
+
+- [ ] One submission for the team, on the Health Hacks form
+- [ ] Links tested in a signed-out browser
+- [ ] Every member's registration details correct and student status verified
+- [ ] Confirmation saved
+
+## Main risks
 
 | Risk | Response |
 | --- | --- |
-| Government approval is slow | Launch with partner-entered stock and the directory |
-| Too few donors nearby | One district first; recruit through colleges and camps before opening requests |
-| Fake requests or paid donors | Verification, reports, blocks, and no public phone numbers |
-| WhatsApp suspends the account | SMS backup, and opt-in records kept as proof |
-| Donors tire of alerts | Small waves, a monthly limit, and quiet hours unless critical |
-| Someone relies on wrong stock | Update time and “call to confirm” on every result |
+| Seen as a copy of RaktKhoj or an old project | Follow the Rakt Radar brief; new repository, screens and code; clear credit |
+| Many teams build Rakt Radar | Lead with the honest donor list and the stop rule |
+| SMS does not reach Indian phones | Test early; SNS email as backup |
+| AWS setup takes too long | Practise before the event; deploy on day one |
+| Too many features | Saturday noon decision and 8 PM feature stop |
+| Video left too late | Rough version on Saturday night |
+| Judges read it as medical advice | Blood centre decides; no health claims |
+
+## Prizes, for reference
+
+- $1,000 in AWS credits for each of the top 10 teams
+- Up to 10 fast-track interviews at Amazon, for students graduating in 2027 or 2028. These are decided separately from prizes and are not guaranteed
+- A certificate for everyone who submits
 
 ## Open questions
 
-- Is this the original RaktKhoj team, or a separate project inspired by it?
-- Is the goal a hackathon demo, a college project or a real public launch? A demo can use sample data and skip government sign-off.
-- Which district and blood centre come first?
-- How many people can work on it, and for how many hours a week?
+- Did anyone on the team work on RaktKhoj? If so, ask the organisers before entering.
+- Keep Rakt Radar as the final name, or pick a more distinctive one?
+- How many people are on the team, and is each one an eligible student?
+- Does anyone already have an AWS account with credits left?
 
-## Sources and limits
+## Sources
 
-**Read directly**
+Read on December 30, 2026:
 
-- [Pitch video](https://www.youtube.com/watch?v=okJqVvkQTQ8), transcript and screens from 7:15 to 13:46
-- [RaktKhoj live demo](https://raktkhoj.vercel.app/), public pages only; nothing was submitted
-- [UHI blood bank documentation](https://docs.abdm.gov.in/docs/uhi/v1/services/blood-bank)
-- [Blood centre rules with the 2020 amendment](https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadBloodBank/Guidelines_for_blood_bank-merged-with-GSR-166E-dated-11.03.2020.pdf)
-- [National Blood Policy](https://cdn.who.int/media/docs/default-source/biologicals/blood-products/document-migration/indianationalbloodpolicy2007.pdf)
-- [WhatsApp messaging limits](https://developers.facebook.com/docs/whatsapp/messaging-limits) and [policy](https://whatsappbusiness.com/policy/)
-- [Supply and district figures](https://bharatnama.substack.com/p/160-why-do-10-of-districts-still), [scam patterns](https://assamblooddonor.org/resources/blood-donation-scams-india) and [WhatsApp rates](https://www.linkubit.com/guides/whatsapp-business-api-pricing-india), all secondary sources
+- [Health Hacks overview and FAQ](https://www.wemakedevs.org/aws/health), [rules](https://www.wemakedevs.org/aws/health/rules) (last updated December 16, 2026) and [resources](https://www.wemakedevs.org/aws/health/resources)
+- [Firedrill hackathon guide](https://firedrill.run/hacker-docs)
+- [SNS text message limits](https://docs.aws.amazon.com/sns/latest/dg/sns-sms-sandbox.html) and [Step Functions pricing](https://aws.amazon.com/step-functions/pricing/)
 
-**Seen only as search summaries, so check before quoting**
-
-- The donor text-message trial, Blood Warriors details, the Friends2Support review and the May 2027 privacy date
-- [Rare donor registry](https://www.drishtiias.com/daily-updates/daily-news-analysis/rare-donor-registry-integrated-with-e-rakt-kosh): its link with e-RaktKosh was announced in June 2025; whether it is live was not confirmed
-
-**Not confirmed**
-
-- The pitch’s claim that 12% of districts are over 100 km from a blood bank
-- Compatibility rules for whole blood, plasma and platelets; these need the adviser’s signed table
+Carried over from the earlier plan and not checked again: donor eligibility rules and RaktKhoj's background. SMS delivery to Indian numbers is untested. The submission form was not visible, so check it for extra fields when it opens.
