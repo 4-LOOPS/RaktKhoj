@@ -7,24 +7,27 @@
 @font-face { font-family: "Anek"; src: url("../../web/node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wght-normal.woff2"); font-weight: 100 800; }
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
-body { width: 210mm; height: 297mm; margin: 0; padding: 15mm 16mm 12mm; color: #17181c; background: #fff; font: 400 11.5pt/1.38 "Anek", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { width: 210mm; height: 297mm; margin: 0; padding: 12mm 16mm 10mm; color: #17181c; background: #fff; font: 400 10.5pt/1.32 "Anek", "Segoe UI", sans-serif; display: flex; flex-direction: column; justify-content: space-between; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .brand { display: flex; align-items: center; gap: 2mm; font-size: 14pt; font-weight: 700; }
 .brand svg { width: 6.5mm; }
-h1 { margin: 5mm 0 3mm; font-size: 30pt; line-height: 1.05; letter-spacing: -.5px; font-weight: 700; max-width: 165mm; }
-.lead { margin: 0; font-size: 14pt; line-height: 1.35; color: #4a4d57; max-width: 170mm; }
-.main { display: grid; grid-template-columns: 1fr 62mm; gap: 10mm; align-items: start; }
-h2 { margin: 0 0 1.5mm; font-size: 14pt; line-height: 1.2; }
-p { margin: 0 0 5mm; }
+h1 { margin: 3mm 0 2mm; font-size: 24pt; line-height: 1.05; letter-spacing: -.5px; font-weight: 700; }
+.lead { margin: 0; font-size: 12pt; line-height: 1.35; color: #4a4d57; }
+.main { display: grid; grid-template-columns: 1fr 56mm; gap: 10mm; align-items: start; }
+h2 { margin: 0 0 1mm; font-size: 13pt; line-height: 1.2; }
+p { margin: 0 0 4mm; }
 ol { margin: 0; padding-left: 6mm; }
-li { margin-bottom: 1.8mm; padding-left: 1mm; }
+li { margin-bottom: 1.4mm; padding-left: 1mm; }
 li::marker { font-weight: 700; color: #b80f2a; }
 b { font-weight: 650; }
 figure { margin: 0; }
 figure img { display: block; width: 100%; border: .4mm solid #c9ccd6; border-radius: 4mm; }
 figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; border-top: .3mm solid #c9ccd6; padding-top: 5mm; }
+.more { border-top: .3mm solid #c9ccd6; padding-top: 4mm; }
+.more ul { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 10mm; margin: 0; padding: 0; list-style: none; }
+.more li { margin: 0; padding: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; border-top: .3mm solid #c9ccd6; padding-top: 4mm; }
 .two p { margin: 0; }
-.try { background: #b80f2a; color: #fff; border-radius: 4mm; padding: 5mm 6mm; }
+.try { background: #b80f2a; color: #fff; border-radius: 4mm; padding: 4mm 6mm; }
 .try h2 { font-size: 15pt; }
 .try p { margin: 0; }
 .try a { color: #fff; font-weight: 650; }
@@ -46,7 +49,7 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
     <ol>
       <li><b>The family asks.</b> They choose the blood group, units, time and hospital, or say it in Hindi or English.</li>
       <li><b>The hospital confirms.</b> No donor is contacted before this, which helps stop fake requests.</li>
-      <li><b>A few donors are asked.</b> It starts within 5 km and skips people who are resting or whose number does not work.</li>
+      <li><b>A few donors are asked.</b> It starts within 5 km and skips people who are resting or whose number does not work. A willing donor answers a few short health questions.</li>
       <li><b>It looks farther if needed.</b> If too few say yes, it asks more people at 10, 25, then 50 km.</li>
       <li><b>It stops at enough.</b> That means the units needed, plus one spare donor.</li>
       <li><b>The list stays correct.</b> A person who gives blood is not asked again until their rest time is over.</li>
@@ -58,6 +61,16 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
   </figure>
 </section>
 
+<section class="more">
+  <h2>More than one emergency</h2>
+  <ul>
+    <li><b>Blood Bridge.</b> Up to 10 donors take turns for a patient who needs blood regularly.</li>
+    <li><b>Plan ahead.</b> Ask 3 to 30 days before an operation.</li>
+    <li><b>Donors in control.</b> Join, pause or delete yourself, and get a thank-you certificate.</li>
+    <li><b>Results.</b> See how many people were asked, said yes and gave.</li>
+  </ul>
+</section>
+
 <section class="two">
   <div>
     <h2>Care for donors and patients</h2>
@@ -65,12 +78,12 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
   </div>
   <div>
     <h2>Where it is today</h2>
-    <p>A working demo with invented people, running on AWS. It is not ready for real patients. First, a blood bank doctor must review the matching rules, a fluent Hindi speaker must check the wording, and real families and hospital staff must test it.</p>
+    <p>A working demo with invented people, running on AWS. Our team can get a real message by Telegram. The WhatsApp chat is a simulation. It is not ready for real patients. First, a blood bank doctor must review the matching rules, a fluent Hindi speaker must check the wording, and real families and hospital staff must test it.</p>
   </div>
 </section>
 
 <section class="try">
-  <h2>Try it in three minutes, with no sign-up</h2>
+  <h2>Try it in about four minutes, with no sign-up</h2>
   <p><a href="https://main.d2hrnj0vplm7sv.amplifyapp.com">main.d2hrnj0vplm7sv.amplifyapp.com</a><br>Press “Try the demo”, then play the family, the hospital and the donors yourself.</p>
 </section>
 

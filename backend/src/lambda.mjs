@@ -4,13 +4,16 @@ import { createRouter } from "./http.mjs";
 import { createService } from "./service.mjs";
 import { n8nSender } from "./n8n.mjs";
 import { dynamoStore } from "./store-dynamo.mjs";
+import { createTelegram } from "./telegram.mjs";
 
 const { TABLE, WORKFLOW, TOPIC, WEB_URL = "", TEAM_KEY = "", WAIT_SECONDS = "20", N8N_URL = "", N8N_KEY = "" } = process.env;
 const sfn = new SFNClient({});
 const sns = new SNSClient({});
 
+const store = dynamoStore(TABLE);
+
 const service = createService({
-  store: dynamoStore(TABLE),
+  store,
   waitSeconds: Number(WAIT_SECONDS),
   teamKey: TEAM_KEY,
   startWaves: (input) => sfn.send(new StartExecutionCommand({
@@ -22,15 +25,15 @@ const service = createService({
   notify: N8N_URL ? n8nSender({ url: N8N_URL, key: N8N_KEY, webUrl: WEB_URL }) : ({ code, group, hospital }) => sns.send(new PublishCommand({
     TopicArn: TOPIC,
     Subject: `${group} blood needed`,
-    Message: `Rakt Radar test: ${group} blood needed at ${hospital}. Can you help? ${WEB_URL}/#/a/${code}`,
+    Message: `Rakt Radar test: ${group} blood needed at ${hospital}. Can you help? ${WEB_URL}/#/a/${code}/chat`,
   })),
 });
-const route = createRouter(service);
+const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: WEB_URL }), key: N8N_KEY });
 
 export async function api(event) {
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString() : event.body;
   const res = await route({
-    method: event.requestContext.http.method, path: event.rawPath, query: event.queryStringParameters, body,
+    method: event.requestContext.http.method, path: event.rawPath, query: event.queryStringParameters, body, headers: event.headers,
     claims: event.requestContext.authorizer?.jwt?.claims, // only set after API Gateway checks the sign-in
   });
   return {

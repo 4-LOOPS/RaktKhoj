@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { HOSPITALS } from "./domain.mjs";
 import { UserError } from "./service.mjs";
 
@@ -44,11 +45,22 @@ const routes = (s, staff = staffFirst(s)) => [
   ["POST", `/alerts/${ID}/reply`, ([code], b) => s.reply(code, b)],
 ].map(([method, path, run]) => ({ method, path: new RegExp(`^${path}$`), run }));
 
-/** Returns { status, body } for one web request. */
-export function createRouter(service) {
+const same = (a, b) => timingSafeEqual(...[a, b].map((x) => createHash("sha256").update(String(x)).digest()));
+
+/** Returns { status, body } for one web request. `telegram` answers n8n, which must know the key. */
+export function createRouter(service, { telegram, key } = {}) {
   const table = routes(service);
+  if (telegram && key) {
+    table.push({
+      method: "POST", path: /^\/telegram$/,
+      run: (_, body, __, ___, headers) => {
+        if (!same(headers["x-rakt-key"] ?? "", key)) throw new UserError(403, "That key is not right.");
+        return telegram(body);
+      },
+    });
+  }
   // Signed-in staff use the same paths with /staff in front. Without checked claims, that prefix gives nothing.
-  return async ({ method, path: fullPath, query = {}, body, claims }) => {
+  return async ({ method, path: fullPath, query = {}, body, claims, headers = {} }) => {
     const path = fullPath.replace(/^\/staff(?=\/)/, "");
     const who = viewerFrom(claims);
     try {
@@ -62,7 +74,7 @@ export function createRouter(service) {
         }
         let args;
         try { args = match.slice(1).map(decodeURIComponent); } catch { throw new UserError(404, "Not found."); }
-        return { status: 200, body: (await route.run(args, data, query, who)) ?? { ok: true } };
+        return { status: 200, body: (await route.run(args, data, query, who, headers)) ?? { ok: true } };
       }
       return { status: 404, body: { error: "Not found." } };
     } catch (error) {

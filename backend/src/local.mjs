@@ -4,12 +4,15 @@ import { localSignIn } from "../dev/signin.mjs";
 import { createRouter } from "./http.mjs";
 import { createService } from "./service.mjs";
 import { memoryStore } from "./store-memory.mjs";
+import { createTelegram } from "./telegram.mjs";
 
 const PORT = Number(process.env.PORT ?? 3001);
 const waitSeconds = Number(process.env.WAIT_SECONDS ?? 20);
 
+const store = memoryStore();
+
 const service = createService({
-  store: memoryStore(),
+  store,
   waitSeconds,
   teamKey: "local", // open #/team/local to try the version that needs staff to sign in
   notify: async ({ name }) => console.log(`A real message would go to ${name}.`),
@@ -26,7 +29,7 @@ const service = createService({
     setImmediate(() => step(input).catch(console.error));
   },
 });
-const route = createRouter(service);
+const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: "http://localhost:5173" }), key: "local" });
 const signIn = localSignIn();
 
 createServer(async (req, res) => {
@@ -40,6 +43,6 @@ createServer(async (req, res) => {
   // Stands in for API Gateway, which refuses /staff paths without a valid sign-in.
   const claims = url.pathname.startsWith("/staff/") ? signIn.claims(req.headers.authorization) : undefined;
   if (claims === null) return res.writeHead(401, { "content-type": "application/json" }).end('{"message":"Unauthorized"}');
-  const out = await route({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, claims });
+  const out = await route({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, claims, headers: req.headers });
   res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body));
 }).listen(PORT, "127.0.0.1", () => console.log(`Rakt Radar backend: http://localhost:${PORT}`));

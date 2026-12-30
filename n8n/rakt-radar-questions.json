@@ -1,0 +1,481 @@
+{
+  "name": "Rakt Radar: questions in Telegram",
+  "nodes": [
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0001",
+      "name": "Reply in Telegram",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {
+          "chatIds": "PUT_YOUR_CHAT_ID_HERE"
+        }
+      },
+      "webhookId": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0099"
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0002",
+      "name": "Tap or typed",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        240,
+        -180
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.callback_query ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0003",
+      "name": "Stop the button spinning",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        -180
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $json.callback_query.id }}",
+        "additionalFields": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0004",
+      "name": "Ask Rakt Radar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://b5dobqn4cc.execute-api.ap-southeast-2.amazonaws.com/telegram",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat: ($json.callback_query?.message ?? $json.message).chat.id, text: $json.message?.text, data: $json.callback_query?.data }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0005",
+      "name": "Which buttons",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 6,
+        "output": "={{ $json.layout }}"
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0010",
+      "name": "Send words only",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        -240
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0011",
+      "name": "Send 1 button",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        -80
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0012",
+      "name": "Send 2 buttons",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        80
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0013",
+      "name": "Send 3 buttons",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        240
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0014",
+      "name": "Send blood groups",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        400
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[3].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[4].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[6].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[7].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[8].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0015",
+      "name": "Send a link",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        560
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.buttons[0].url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Reply in Telegram": {
+      "main": [
+        [
+          {
+            "node": "Tap or typed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Ask Rakt Radar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tap or typed": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Stop the button spinning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Rakt Radar": {
+      "main": [
+        [
+          {
+            "node": "Which buttons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which buttons": {
+      "main": [
+        [
+          {
+            "node": "Send words only",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 1 button",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 2 buttons",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 3 buttons",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send blood groups",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

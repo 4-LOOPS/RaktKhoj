@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { call, useAction, useData, type ChatView, type Group } from "./api";
 import { CHAT, answer } from "./chat-text";
-import { saveLang, savedLang, type Lang } from "./donor-text";
+import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
 import { ErrorNote, Loading, dateIn, day, plain, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
-/** The WhatsApp conversation, shown on a web page. The server decides which question comes next. */
+/** The donor's questions as a chat. In the public demo it previews WhatsApp. A real message links here too. The server decides which question comes next. */
 export function Chat({ code }: { code: string }) {
   const path = `/alerts/${encodeURIComponent(code)}/chat`;
   const { data, error, reload } = useData<ChatView>(path, 5000);
@@ -58,8 +58,8 @@ export function Chat({ code }: { code: string }) {
   return (
     <div className="page narrow chat" lang={lang}>
       <button className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>
-      <h1>{t.title}</h1>
-      <p className="quiet">{t.sample}</p>
+      <h1>{c.demo ? t.title : t.realTitle}</h1>
+      <p className="quiet">{c.demo ? t.sample : `${t.realSample} ${TEXT[lang].privacyStaff}`}</p>
       <div className="thread">
         {c.log.map((x) => (
           <div key={x.step} className="turn">

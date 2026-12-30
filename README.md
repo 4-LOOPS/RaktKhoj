@@ -146,7 +146,7 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 **To remove a staff member,** disable the user there. A page they already have open can keep working for up to one hour.
 
-**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo can do this. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
+**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo can do this. The same guide shows how the bot can ask the donor questions inside Telegram. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
 
 **To remove the backend:** `sam delete --stack-name rakt-radar --region ap-southeast-2`. Delete the Amplify app in the console.
 

@@ -139,7 +139,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: lambda.api
-      Environment: { Variables: { WORKFLOW: !Ref Workflow } }
+      Environment: { Variables: { WORKFLOW: !Ref Workflow, N8N_KEY: !Ref N8nKey } } # n8n uses the key to pass on Telegram replies
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - StepFunctionsExecutionPolicy: { StateMachineName: !GetAtt Workflow.Name }

@@ -5,6 +5,7 @@ import { day, plain } from "./ui";
 const en = {
   locale: "en-IN",
   title: "WhatsApp preview", sample: "Simulated. No real message is sent.",
+  realTitle: "Can you help?", realSample: "This is a team test with invented details.",
   hello: (c: ChatView, by: string) => `Hello ${c.name}. ${plain(c.group)} blood is needed about ${c.km} km from you: ${c.units} ${c.units === 1 ? "unit" : "units"} at ${c.hospital.name}, by ${by}. The hospital has confirmed this. Can you help?`,
   yes: "Willing", no: "Not this time",
   group: "Thank you! A few quick questions. What is your blood group?", unsure: "I am not sure",
@@ -39,6 +40,7 @@ const en = {
 const hi: typeof en = {
   locale: "hi-IN",
   title: "WhatsApp का नमूना", sample: "सिर्फ़ डेमो। कोई असली संदेश नहीं जाता।",
+  realTitle: "क्या आप मदद कर सकते हैं?", realSample: "यह हमारी टीम का टेस्ट है और जानकारी काल्पनिक है।",
   hello: (c, by) => `नमस्ते ${c.name}। आपसे करीब ${c.km} किमी दूर ${plain(c.group)} खून चाहिए: ${c.hospital.name} में ${c.units} यूनिट, ${by} तक। अस्पताल ने इसकी पुष्टि की है। क्या आप मदद कर सकते हैं?`,
   yes: "हाँ, मैं तैयार हूँ", no: "इस बार नहीं",
   group: "धन्यवाद! कुछ छोटे सवाल हैं। आपका ब्लड ग्रुप क्या है?", unsure: "मुझे पक्का नहीं पता",

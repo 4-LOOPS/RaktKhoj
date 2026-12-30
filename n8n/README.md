@@ -1,6 +1,6 @@
 # Real messages with n8n
 
-Rakt Radar on AWS chooses the donor and calls n8n. n8n sends one message by Telegram or WhatsApp. The person taps the link and answers on the website.
+Rakt Radar on AWS chooses the donor and calls n8n. n8n sends one message by Telegram or WhatsApp. The person answers inside Telegram, or taps the link and answers on the website.
 
 Only a team demo sends real messages, and only to the chat or number you put in the workflow. The public demo stays simulated. **Never put these in a chat, an email or GitHub:** the Telegram token, the WhatsApp token, or the file `backend/.env.deploy`.
 
@@ -24,6 +24,30 @@ Only a team demo sends real messages, and only to the chat or number you put in 
 
 10. **Test.** Open `https://main.d2hrnj0vplm7sv.amplifyapp.com/#/team/YOUR_TEAM_KEY`, using the `TEAM_KEY` from the same file. Start a demo, ask for B− and confirm as the hospital. The message arrives on your phone.
 
+## Questions inside Telegram
+
+After **Willing**, the bot asks the short questions in the chat: blood group, weight, last donation and any blood illness, then the optional ones. Rakt Radar decides each question. n8n only passes messages on.
+
+**Before you start:** the backend must be deployed with this version, and the Telegram steps above must already work.
+
+1. **Import the second workflow.** In n8n, create a new workflow, open the **⋯** menu, choose **Import from file** and pick `rakt-radar-questions.json`.
+2. **Set your chat ID.** Open **Reply in Telegram**. In **Restrict to Chat IDs**, put the same chat ID as before. Messages from anyone else are ignored.
+3. **Choose the Telegram credential** you already have in every Telegram step: **Reply in Telegram**, **Stop the button spinning** and the six **Send** steps.
+4. **Choose the Header Auth credential** you already have (`x-rakt-key`) in **Ask Rakt Radar**.
+5. **Publish** this workflow.
+6. **Add two buttons to the first message.** In the first workflow, open **Send by Telegram** and add two button rows. For each, add the **Callback Data** field and set it as an expression:
+
+   | Button text | Callback Data |
+   | --- | --- |
+   | `Willing / हाँ, मैं तैयार हूँ` | `{{ $json.body.willing }}` |
+   | `Not this time / इस बार नहीं` | `{{ $json.body.notNow }}` |
+
+   Keep the website button, then publish again.
+
+Telegram allows one trigger for each bot, so do not use this bot in another n8n trigger.
+
+**Privacy:** answers typed or tapped here pass through Telegram and n8n. The workflow tells n8n not to save them, and Rakt Radar does not keep the weight or the illness answer. A typed weight, date or test result stays in the Telegram chat until the person deletes it. Use this only with your own team.
+
 ## WhatsApp
 
 WhatsApp only lets a business start a chat with a message template that Meta has approved.
@@ -46,5 +70,6 @@ The live request shows "The real message could not be sent" if n8n or the channe
 | What you see | Likely cause |
 | --- | --- |
 | No execution in n8n | Wrong address, workflow not published, or a different `x-rakt-key` |
+| Tapping **Willing** does nothing | The second workflow is not published, or its chat ID is wrong |
 | Telegram: "chat not found" | You have not pressed **Start** in the bot's chat, or the chat ID is wrong |
 | Demo page: "That team key is not right" | The key in the link differs from the deployed `TEAM_KEY` |

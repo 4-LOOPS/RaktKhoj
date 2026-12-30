@@ -41,7 +41,31 @@
               "row": {
                 "buttons": [
                   {
-                    "text": "Answer / जवाब दें",
+                    "text": "Willing / हाँ, मैं तैयार हूँ",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.body.willing }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Not this time / इस बार नहीं",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.body.notNow }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Answer on the website / वेबसाइट पर जवाब दें",
                     "additionalFields": {
                       "url": "={{ $json.body.link }}"
                     }
