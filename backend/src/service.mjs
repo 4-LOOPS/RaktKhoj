@@ -134,7 +134,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       counts: {
         asked: alerts.filter((a) => !a.failed).length,
         waiting: alerts.filter((a) => !a.failed && !a.reply).length,
-        cannot: alerts.filter((a) => a.reply === "no" || a.reply === "resting").length,
+        cannot: alerts.filter((a) => a.reply === "no" || a.reply === "resting" || a.outcome === "withdrew").length,
         failed: alerts.filter((a) => a.failed).length,
       },
     };
@@ -438,7 +438,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
           const open = ["asking", "none_left"].includes(r.status);
           return {
             code: a.code, name: a.name, group: a.group, km: Math.max(1, Math.round(a.km)), sentAt: a.sentAt,
-            need: r.group, hospital: r.hospital.name, state: a.reply ?? (open ? "open" : "late"),
+            need: r.group, hospital: r.hospital.name, state: a.outcome === "withdrew" ? "no" : a.reply ?? (open ? "open" : "late"),
           };
         }),
     };
@@ -472,6 +472,25 @@ export function createService({ store, startWaves, notify = async () => {}, now 
 
   async function recordArrival(run, requestId, { donorId, outcome } = {}) {
     if (!["donated", "no-show"].includes(outcome)) throw new UserError(400, "Choose donated or did not come.");
+    await settleYes(run, requestId, donorId, outcome);
+  }
+
+  /** A donor who said yes can no longer come. Pressing it twice counts once. */
+  async function withdraw(code) {
+    const { alert } = await loadAlert(code);
+    if (alert.reply !== "yes") throw new UserError(409, "You have not said yes to this request.");
+    const { run, requestId, donorId } = readCode(code);
+    try {
+      if (!alert.outcome) await settleYes(run, requestId, donorId, "withdrew");
+    } catch (error) {
+      if (error.status !== 409) throw error; // already settled a moment ago, so show how
+    }
+    return getAlert(code);
+  }
+
+  /** Record what became of a yes. If a place is freed and the spares are used up, ask more donors. */
+  async function settleYes(run, requestId, donorId, outcome) {
+    const text = { donated: "donated and is now resting", "no-show": "did not come", withdrew: "can no longer come" }[outcome];
     for (let i = 0; i < TRIES; i++) {
       const data = await load(run);
       const { request, alerts } = pick(data, requestId);
@@ -493,7 +512,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
           ...reqKey(request), when: { status: request.status, accepted: request.accepted, donated: request.donated },
           set: { donated, accepted, ...(closed && { status: "closed", nextCheckAt: null }) },
         },
-        rowEvent(request.pk, requestId, gave ? `${alert.name} donated and is now resting` : `${alert.name} did not come`, gave ? "good" : "info"),
+        rowEvent(request.pk, requestId, `${alert.name} ${text}`, gave ? "good" : "info"),
         ...(closed ? [rowEvent(request.pk, requestId, "All donations recorded. Request closed", "stop")] : []),
       ]);
       if (!ok) { await nap(10 * i); continue; }
@@ -509,6 +528,6 @@ export function createService({ store, startWaves, notify = async () => {}, now 
 
   return {
     checkStaff, createDemo, overview, createRequest, getRequest, confirmRequest, cancelRequest,
-    ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival,
+    ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival, withdraw,
   };
 }

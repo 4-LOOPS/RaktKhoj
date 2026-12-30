@@ -165,7 +165,7 @@ function Rings({ r }: { r: RequestDetail }) {
     const d = 34 + Math.min(km / max, 1) * 88;
     return { x: 195 + d * Math.sin(a), y: 140 - d * Math.cos(a) };
   };
-  const coming = r.coming.filter((c) => c.outcome !== "no-show").map((c) => ({ ...c, ...at(c.km, c.direction) }));
+  const coming = r.coming.filter((c) => !c.outcome || c.outcome === "donated").map((c) => ({ ...c, ...at(c.km, c.direction) }));
   const waiting = r.status === "asking" ? r.waiting.map((w) => at(w.km, w.direction)) : [];
   return (
     <svg className="rings" viewBox="0 0 390 280" role="img"
@@ -191,7 +191,7 @@ export function Live({ run, id }: { run: string; id: string }) {
   const cancel = useAction();
   if (!r) return <Loading error={error} />;
 
-  const coming = r.coming.filter((c) => c.outcome !== "no-show");
+  const coming = r.coming.filter((c) => !c.outcome || c.outcome === "donated");
   const base = `#/d/${run}`;
   const title = {
     waiting: `${r.hospital.name} is checking the request`,

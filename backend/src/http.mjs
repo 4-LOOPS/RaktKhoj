@@ -27,6 +27,7 @@ const routes = (s, staff = staffFirst(s)) => [
   ["POST", `/runs/${ID}/requests/${ID}/cancel`, staff(([run, id]) => s.cancelRequest(run, id))],
   ["POST", `/runs/${ID}/requests/${ID}/arrivals`, staff(([run, id], b) => s.recordArrival(run, id, b))],
   ["GET", `/alerts/${ID}`, ([code]) => s.getAlert(code)],
+  ["POST", `/alerts/${ID}/withdraw`, ([code]) => s.withdraw(code)],
   ["POST", `/alerts/${ID}/reply`, ([code], b) => s.reply(code, b)],
 ].map(([method, path, run]) => ({ method, path: new RegExp(`^${path}$`), run }));
 

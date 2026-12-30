@@ -12,13 +12,13 @@ export interface RequestSummary {
   counts: { asked: number; waiting: number; cannot: number; failed: number };
 }
 export interface Spot { km: number; direction: number }
-export interface Coming extends Spot { donorId: string; name: string | null; group: Group; outcome: "donated" | "no-show" | null }
+export interface Coming extends Spot { donorId: string; name: string | null; group: Group; outcome: "donated" | "no-show" | "withdrew" | null }
 export interface RequestDetail extends RequestSummary {
   coming: Coming[]; waiting: Spot[]; events: { at: string; text: string; kind: "info" | "good" | "stop" }[];
   staffOnly: boolean; canManage: boolean;
 }
 export interface Overview { hospitals: { id: string; name: string; phone: string }[]; requests: RequestSummary[]; staffOnly: boolean; staffAt: string[] | null }
-export type AlertState = "open" | "yes" | "no" | "resting" | "late" | "ended" | "donated" | "no-show";
+export type AlertState = "open" | "yes" | "no" | "resting" | "late" | "ended" | "donated" | "no-show" | "withdrew";
 export interface AlertView {
   demo: boolean; state: AlertState; name: string; donorGroup: Group; group: Group; units: number;
   hospital: { name: string; phone: string }; km: number; neededBy: string; requestStatus: Status;

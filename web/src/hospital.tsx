@@ -85,7 +85,7 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
         {r.coming.map((c) => (
           <div className="row arrival" key={c.donorId}>
             <span className="badge"><Blood group={c.group} /></span>
-            <span><b>{c.name}</b><br />{c.outcome === "donated" ? "Donated. Now resting" : c.outcome === "no-show" ? "Did not come" : `About ${c.km} km away`}</span>
+            <span><b>{c.name}</b><br />{c.outcome === "donated" ? "Donated. Now resting" : c.outcome === "no-show" ? "Did not come" : c.outcome === "withdrew" ? "Can no longer come" : `About ${c.km} km away`}</span>
             {!c.outcome && canRecord && <span className="pair">
               <button disabled={act.busy} aria-label={`${c.name} donated`} onClick={() => post("arrivals", { donorId: c.donorId, outcome: "donated" })}>Donated</button>
               <button disabled={act.busy} aria-label={`${c.name} did not come`} onClick={() => post("arrivals", { donorId: c.donorId, outcome: "no-show" })}>Did not come</button>

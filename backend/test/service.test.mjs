@@ -243,6 +243,48 @@ for (const [name, open] of Object.entries(stores)) describe(name, () => {
     assert.doesNotMatch((await own.view()).events[0].text, /kept until last/);
   });
 
+  test("a donor who said yes can withdraw: the place is freed, and asking restarts only when needed", async () => {
+    const { s, run, id, started, view, open } = await setup();
+    let state = await s.ask(started[0]);
+    const yes = [];
+    while ((await view()).status === "asking") {
+      const [m] = await open();
+      if (m) { await s.reply(m.code, { answer: "yes" }); yes.push(m); } else state = await s.ask(await s.check(state));
+    }
+    assert.equal((await view()).accepted, 3);
+
+    // The spare covers the first one. Pressing several times at once counts once.
+    const results = await Promise.all([1, 2, 3].map(() => s.withdraw(yes[0].code)));
+    assert.deepEqual(results.map((r) => r.state), ["withdrew", "withdrew", "withdrew"]);
+    let v = await view();
+    assert.deepEqual([v.status, v.accepted, started.length], ["enough", 2, 1]);
+    assert.equal(v.events.filter((e) => e.text === `${yes[0].name} can no longer come`).length, 1);
+
+    // Two donors for two units: losing one means asking again, but never the same person.
+    await s.withdraw(yes[1].code);
+    v = await view();
+    assert.deepEqual([v.status, v.accepted, started.length], ["asking", 1, 2]);
+    await s.ask(started[1]);
+    assert.ok(!(await open()).some((m) => [yes[0].code, yes[1].code].includes(m.code) || m.name === yes[0].name));
+    await assert.rejects(s.recordArrival(run, id, { donorId: yes[0].code.split("~")[2], outcome: "donated" }), { status: 409 });
+  });
+
+  test("only a yes can be withdrawn, and not after giving blood or the request ending", async () => {
+    const { s, run, id, started, open } = await setup();
+    await s.ask(started[0]);
+    const [a, b, c] = await open();
+    await assert.rejects(s.withdraw(a.code), { status: 409 });
+    await s.reply(a.code, { answer: "no" });
+    await assert.rejects(s.withdraw(a.code), { status: 409 });
+    await assert.rejects(s.withdraw(`${b.code}x`), { status: 404 });
+    await s.reply(b.code, { answer: "yes" });
+    await s.recordArrival(run, id, { donorId: b.code.split("~")[2], outcome: "donated" });
+    assert.equal((await s.withdraw(b.code)).state, "donated");
+    await s.reply(c.code, { answer: "yes" });
+    await s.cancelRequest(run, id);
+    assert.equal((await s.withdraw(c.code)).state, "ended");
+  });
+
   test("a confirmed number makes a paused donor ready", async () => {
     const { s, run, donor } = await setup();
     const kavita = await donor("Kavita");

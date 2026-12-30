@@ -29,6 +29,8 @@ const en = {
   back: "Back",
   tips: ["Eat a meal and drink water first.", "Bring a photo ID.", "The centre does a health check and decides if you can donate."],
   directions: "Get directions",
+  withdraw: "I can no longer come",
+  withdrawSure: "Tell the hospital you can no longer come? You cannot undo this.",
   allDonors: "Back to all donors (demo)",
   error: (message: string) => message,
   today: "today",
@@ -40,6 +42,7 @@ const en = {
     late: ["Thank you. You are not needed this time", "Enough donors have said yes, or the request has ended. We may ask you another time."],
     ended: ["Thank you. You no longer need to come", "This request has ended. We may ask you another time."],
     donated: [`Thank you for giving blood, ${name}`, `You can give again from ${rest}. We will not ask you before then.`],
+    withdrew: ["Thank you for telling us", "The hospital knows you cannot come, and more donors will be asked if needed. We may ask you another time."],
     "no-show": ["We are sorry you could not come", "Thank you for offering. We may ask you another time."],
   } as Record<Settled, [string, string]>)[s],
 };
@@ -65,6 +68,8 @@ const hi: typeof en = {
   back: "वापस",
   tips: ["पहले खाना खाएँ और पानी पिएँ।", "फ़ोटो वाला पहचान पत्र साथ लाएँ।", "सेंटर आपकी सेहत जाँचेगा और तय करेगा कि आप रक्तदान कर सकते हैं या नहीं।"],
   directions: "रास्ता देखें",
+  withdraw: "अब मेरा आना नहीं हो पाएगा",
+  withdrawSure: "अस्पताल को बता दें कि अब आपका आना नहीं हो पाएगा? इसे बदला नहीं जा सकेगा।",
   allDonors: "सभी रक्तदाताओं पर वापस (डेमो)",
   error: () => "कुछ गड़बड़ हुई। इंटरनेट और तारीख जाँचें, फिर कोशिश करें।",
   today: "आज",
@@ -76,6 +81,7 @@ const hi: typeof en = {
     late: ["धन्यवाद। इस बार आपकी ज़रूरत नहीं है", "काफ़ी लोग हाँ कह चुके हैं, या यह ज़रूरत अब नहीं रही। हम आपसे फिर कभी पूछ सकते हैं।"],
     ended: ["धन्यवाद। अब आपको आने की ज़रूरत नहीं है", "यह ज़रूरत अब नहीं रही। हम आपसे फिर कभी पूछ सकते हैं।"],
     donated: [`रक्तदान के लिए धन्यवाद, ${name}`, `आप ${rest} से फिर रक्तदान कर सकते हैं। उससे पहले हम आपसे नहीं पूछेंगे।`],
+    withdrew: ["बताने के लिए धन्यवाद", "अस्पताल को पता चल गया है कि आपका आना नहीं हो पाएगा। ज़रूरत हुई तो और रक्तदाताओं से पूछा जाएगा। हम आपसे फिर कभी पूछ सकते हैं।"],
     "no-show": ["कोई बात नहीं कि आप नहीं आ सके", "मदद की पेशकश के लिए धन्यवाद। हम आपसे फिर कभी पूछ सकते हैं।"],
   } as Record<Settled, [string, string]>)[s],
 };

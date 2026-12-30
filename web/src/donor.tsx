@@ -63,6 +63,9 @@ export function DonorReply({ code }: { code: string }) {
         <ul className="tips">{t.tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
         <a className="btn main" href={maps} target="_blank" rel="noreferrer">{t.directions}</a>
         {neverPay}
+        <button className="btn" disabled={act.busy} onClick={() => confirm(t.withdrawSure) &&
+          act.run(async () => { await call(`${path}/withdraw`, {}); reload(); })}>{act.busy ? t.sending : t.withdraw}</button>
+        {failed}
       </>}
       {a.demo && <a className="btn" href={`#/d/${run}/donors`}>{t.allDonors}</a>}
     </>;
