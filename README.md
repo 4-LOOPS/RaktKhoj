@@ -50,11 +50,11 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 | Records | DynamoDB | Memory |
 | Ask, wait, check, repeat (`workflow.asl.json`) | Step Functions | A timer |
 | Staff sign-in | Amazon Cognito, checked by API Gateway | A practice page with no passwords |
-| Messages | n8n (Telegram or WhatsApp), for the team only | Simulated phones |
+| Messages | n8n and Telegram, for the team only | Simulated phones |
 
 **Who needs to sign in:** the public demo is open to everyone and uses only invented people. A demo that sends a real message is protected. Only signed-in staff of the right hospital can confirm or cancel its requests, record arrivals, or see donors. Families and donors never sign in. To try it on your computer, open <http://localhost:5173/#/team/local> and start a demo.
 
-**The WhatsApp questions:** a donor who is willing is asked for their blood group, weight, last donation and any blood illness, one question at a time. Their place is saved after that. Haemoglobin, platelets, WBC and an old donation certificate are optional. The weight and the illness answer are not saved, and a chosen certificate stays on the donor's phone. **This is a simulated chat:** no real WhatsApp message is sent. A real one needs a Meta business account, and the server already decides the questions, so it can use the same steps.
+**The WhatsApp questions:** a donor who is willing is asked for their blood group, weight, last donation and any blood illness, one question at a time. Their place is saved after that. Haemoglobin, platelets, WBC and an old donation certificate are optional. The weight and the illness answer are not saved, and a chosen certificate stays on the donor's phone. **This is a simulated chat:** no real WhatsApp message is sent. We made a Meta test account on 30 December 2026, but Meta locked sending until a business is verified (error 131031). Real messages go by Telegram for now.
 
 **Plan ahead:** a family can choose a treatment date 3 to 30 days away. Donors give at least 2 days before, and people whose rest ends in time can be asked too.
 
@@ -146,7 +146,7 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 **To remove a staff member,** disable the user there. A page they already have open can keep working for up to one hour.
 
-**To send one real message** by Telegram or WhatsApp, follow [n8n/README.md](n8n/README.md). Only a team demo can do this.
+**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo can do this. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
 
 **To remove the backend:** `sam delete --stack-name rakt-radar --region ap-southeast-2`. Delete the Amplify app in the console.
 

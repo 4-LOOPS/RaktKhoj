@@ -109,7 +109,7 @@ By blood group, distance, how long since they last gave, whether their number wo
 Donors' phone numbers and addresses are never shown. When a real message is used, only signed-in staff of that hospital see first names.
 
 **Does it send real messages?**
-The public demo does not. Our team version can send a Telegram message to our own phone. The WhatsApp chat is a simulation. Real WhatsApp messages need a Meta business account, which we have not set up yet.
+The public demo does not. Our team version can send a Telegram message to our own phone. The WhatsApp chat is a simulation. We made a Meta test account, but Meta will not let it send until a real organisation is verified. So our real messages go by Telegram today.
 
 **Which AWS services does it use?**
 Amplify for the website, API Gateway and Lambda for actions, DynamoDB for records, Step Functions for asking and waiting, and Cognito for staff sign-in.
