@@ -94,6 +94,8 @@ $env:DYNAMO_ENDPOINT = "http://127.0.0.1:8123"; npm --prefix backend test
 docker stop rakt-radar-test-db
 ```
 
+GitHub also runs every test after each push. Open the **Actions** tab to see the result. It never publishes the website.
+
 ## Put it on AWS
 
 This creates resources in your AWS account and can cost money. Set a budget alert first.
@@ -139,6 +141,12 @@ This creates resources in your AWS account and can cost money. Set a budget aler
    ```
 
 4. In the AWS console, open **Amplify**, create an app, choose **Deploy without Git**, and drag in the `web/dist` folder. To update the website later, build it again and drag the new folder into the same app.
+
+5. Turn on the browser protections. First put your own backend and sign-in addresses in `web/headers.yml`, or the website cannot reach them:
+
+   ```powershell
+   aws amplify update-app --app-id YOUR-APP-ID --region ap-southeast-2 --custom-headers file://web/headers.yml
+   ```
 
 **To add a staff member,** open **Amazon Cognito** in the AWS console, Sydney region, and choose the user pool whose ID matches `StaffPoolId`. Create a user with their email address and let Cognito send the invitation. Then add the user to the group `city` or `lakeside`. Without a group, they can sign in but see nothing. Nobody can create their own account.
 

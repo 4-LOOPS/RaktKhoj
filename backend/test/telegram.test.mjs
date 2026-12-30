@@ -85,6 +85,7 @@ test("Telegram: strangers, wrong keys and wrong codes get nothing", async () => 
   const { code, post, type, press } = await start();
   assert.equal((await post("{}", "wrong")).status, 403);
   assert.equal((await post("{}")).status, 400);
+  assert.equal((await post(JSON.stringify({ chat: 77, text: "x".repeat(10_000) }))).status, 413);
   assert.match((await type("hello")).text, /no request for you/);
   assert.match((await press("s:yes:nothing")).text, /no request for you/);
   assert.match((await press("bad")).text, /no request for you/);

@@ -15,6 +15,7 @@ const staffFirst = (s) => (action, isRequest = true) => async (args, body, query
   return action(args, body);
 };
 
+const MAX_BODY = 10_000; // every real request is far smaller
 const ID = "([^/]+)";
 const routes = (s, staff = staffFirst(s)) => [
   ["POST", "/demo", (_, b) => s.createDemo(b)],
@@ -68,6 +69,7 @@ export function createRouter(service, { telegram, key } = {}) {
         const match = route.method === method && route.path.exec(path);
         if (!match) continue;
         let data = {};
+        if (body?.length > MAX_BODY) throw new UserError(413, "The request is too long.");
         if (body) {
           try { data = JSON.parse(body); } catch { throw new UserError(400, "The request could not be read."); }
           if (!data || typeof data !== "object") throw new UserError(400, "The request could not be read.");
