@@ -60,7 +60,7 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 **Blood Bridge:** up to 10 donors take turns for one patient who needs blood regularly. The plan respects rest times and names a backup. If the whole group is out, an ordinary request asks others. Members with a turn soon are not used for emergencies.
 
-**Joining as a donor:** works in the public demo, with a made-up name and no phone number or address. Donors can pause or delete themselves. Deleting removes their name and details everywhere in that demo.
+**Joining as a donor:** works in every demo, with a made-up name and no phone number or address. In a team demo, a donor can also connect their own Telegram. If they are chosen, the message goes to their phone and only their chat can answer it. Donors can pause or delete themselves. Deleting removes their name and details everywhere in that demo.
 
 **Results:** counted only from what happened in that demo.
 
@@ -154,7 +154,7 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 **To remove a staff member,** disable the user there. A page they already have open can keep working for up to one hour.
 
-**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo can do this. The same guide shows how the bot can ask the donor questions inside Telegram, and how teammates can connect their own Telegram to get their own message. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
+**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo can do this. The same guide shows how the bot can ask the donor questions inside Telegram, and how teammates can connect their own Telegram to get their own message. We tested both with our real bot on 31 December 2026. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
 
 **To remove the backend:** `sam delete --stack-name rakt-radar --region ap-southeast-2`. Delete the Amplify app in the console.
 

@@ -71,13 +71,21 @@ async function telegramPairs() {
     { state: "no", end: "weight" }, { state: "no" }, { state: "late" }, { state: "donated" }, { state: "ended" },
   ];
   const out = [];
-  for (const c of cases) {
-    const view = async () => ({ ...base, step: "end", ...c });
-    const service = { getChat: view, chat: view };
-    const say = createTelegram({ service, store: { get: async () => ({ code: "x" }), putMany: async () => {} } });
-    const { text, buttons } = await say({ chat: 1, data: "", text: "" });
+  const split = (text) => {
     const parts = text.split("\n\n"), first = parts.findIndex((p) => /[\u0900-\u097F]/.test(p));
     out.push([parts.slice(0, first).join("\n\n"), parts.slice(first).join("\n\n")]);
+  };
+  // Connecting and stopping, when it works and when it does not.
+  for (const works of [true, false]) {
+    const say = createTelegram({ service: { linkChat: async () => works && "Tara", unlinkChat: async () => works }, store: {} });
+    for (const text of ["/start sample-link", "/stop"]) split((await say({ chat: 1, text })).text);
+  }
+  for (const c of cases) {
+    const view = async () => ({ ...base, step: "end", ...c });
+    const service = { getChat: view, chat: view, mayAnswer: async () => true };
+    const say = createTelegram({ service, store: { get: async () => ({ code: "x" }), putMany: async () => {} } });
+    const { text, buttons } = await say({ chat: 1, data: "", text: "" });
+    split(text);
     for (const b of buttons) if (b.text.includes(" / ")) out.push(b.text.split(" / "));
   }
   return out;

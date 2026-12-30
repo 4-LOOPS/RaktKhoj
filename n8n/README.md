@@ -48,7 +48,7 @@ Telegram allows one trigger for each bot, so do not use this bot in another n8n 
 
 ## Each teammate gets their own message
 
-In a team demo, a teammate joins on the website, presses **Connect Telegram** and presses **Start** in the bot. If Rakt Radar chooses them, the message goes to their phone, and only their chat can answer it.
+In a team demo, a teammate joins on the website, presses **Connect Telegram** and presses **Start** in the bot. If Rakt Radar chooses them, the message goes to their phone, and only their chat can answer it. This worked with our real bot on 31 December 2026.
 
 **Before you start:** the steps above must work.
 
