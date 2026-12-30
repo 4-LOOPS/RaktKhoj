@@ -21,7 +21,7 @@
     },
     {
       "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0020",
-      "name": "Only my chat",
+      "name": "Private chats only",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
@@ -39,8 +39,8 @@
           "conditions": [
             {
               "id": "c2f0a6a2-6c1e-4d0b-9a57-0f5a3c1e0021",
-              "leftValue": "={{ String(($json.callback_query?.message ?? $json.message)?.chat?.id) }}",
-              "rightValue": "PUT_YOUR_CHAT_ID_HERE",
+              "leftValue": "={{ ($json.callback_query?.message ?? $json.message)?.chat?.type }}",
+              "rightValue": "private",
               "operator": {
                 "type": "string",
                 "operation": "equals"
@@ -420,14 +420,14 @@
       "main": [
         [
           {
-            "node": "Only my chat",
+            "node": "Private chats only",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Only my chat": {
+    "Private chats only": {
       "main": [
         [
           {

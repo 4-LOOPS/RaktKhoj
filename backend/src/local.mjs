@@ -15,7 +15,8 @@ const service = createService({
   store,
   waitSeconds,
   teamKey: "local", // open #/team/local to try the version that needs staff to sign in
-  notify: async ({ name }) => console.log(`A real message would go to ${name}.`),
+  botUrl: `http://localhost:${PORT}/telegram-test`, // stands in for the bot
+  notify: async ({ name, chat }) => console.log(`A real message would go to ${chat ? `${name}'s own Telegram` : `the team's chat, for ${name}`}.`),
   // Stands in for Step Functions: ask, wait, check, repeat.
   startWaves: async (input) => {
     const step = async (state) => {
@@ -29,7 +30,8 @@ const service = createService({
     setImmediate(() => step(input).catch(console.error));
   },
 });
-const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: "http://localhost:5173" }), key: "local" });
+const telegram = createTelegram({ service, store, webUrl: "http://localhost:5173" });
+const route = createRouter(service, { telegram, key: "local" });
 const signIn = localSignIn();
 
 createServer(async (req, res) => {
@@ -40,6 +42,10 @@ createServer(async (req, res) => {
   }
   const url = new URL(req.url, "http://localhost");
   if (signIn.handle(req, url, body, res)) return;
+  if (url.pathname === "/telegram-test") { // the same as pressing Start in Telegram, from chat 1001
+    const { text } = await telegram({ chat: "1001", text: `/start ${url.searchParams.get("start")}` });
+    return res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Test page. Nothing was sent.\n\n${text}`);
+  }
   // Stands in for API Gateway, which refuses /staff paths without a valid sign-in.
   const claims = url.pathname.startsWith("/staff/") ? signIn.claims(req.headers.authorization) : undefined;
   if (claims === null) return res.writeHead(401, { "content-type": "application/json" }).end('{"message":"Unauthorized"}');

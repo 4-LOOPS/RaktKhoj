@@ -6,7 +6,7 @@ import { n8nSender } from "./n8n.mjs";
 import { dynamoStore } from "./store-dynamo.mjs";
 import { createTelegram } from "./telegram.mjs";
 
-const { TABLE, WORKFLOW, TOPIC, WEB_URL = "", TEAM_KEY = "", WAIT_SECONDS = "20", N8N_URL = "", N8N_KEY = "" } = process.env;
+const { TABLE, WORKFLOW, TOPIC, WEB_URL = "", TEAM_KEY = "", WAIT_SECONDS = "20", N8N_URL = "", N8N_KEY = "", TELEGRAM_BOT = "" } = process.env;
 const sfn = new SFNClient({});
 const sns = new SNSClient({});
 
@@ -16,6 +16,7 @@ const service = createService({
   store,
   waitSeconds: Number(WAIT_SECONDS),
   teamKey: TEAM_KEY,
+  botUrl: TELEGRAM_BOT && `https://t.me/${TELEGRAM_BOT}`,
   startWaves: (input) => sfn.send(new StartExecutionCommand({
     stateMachineArn: WORKFLOW,
     name: `${input.run}-${input.requestId}-${input.starts}`,

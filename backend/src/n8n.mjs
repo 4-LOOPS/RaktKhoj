@@ -6,11 +6,12 @@ const time = new Intl.DateTimeFormat("en-IN", {
 });
 
 export const n8nSender = ({ url, key, webUrl, timeoutMs = 10_000 }) => async (message) => {
-  const { code, name, group, units, hospital, km, neededBy } = message;
+  const { chat = "", code, name, group, units, hospital, km, neededBy } = message;
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", "x-rakt-key": key },
     body: JSON.stringify({
+      chat, // the donor's own chat, or empty for the team's chat set in n8n
       name, group, units, hospital, km, neededBy: time.format(new Date(neededBy)), link: `${webUrl}/#/a/${code}/chat`,
       willing: tap("start", "yes", code), notNow: tap("start", "no", code), // for buttons inside Telegram
     }),

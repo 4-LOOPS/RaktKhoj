@@ -17,8 +17,11 @@ const MAX_JOINED = 10;
 const MAX_BRIDGES = 3;
 const GONE = "Former donor";
 const TRIES = 12;
+const CONNECT_SECONDS = 15 * 60;
 const secret = (bytes) => randomBytes(bytes).toString("base64url");
 const runKey = (run) => `RUN#${run}`;
+/** Rows about one Telegram chat are found by a scrambled form of its number. */
+export const chatKey = (chat) => `TELEGRAM#${createHash("sha256").update(String(chat)).digest("base64url")}`;
 // The website sends one key each time a form is opened. If the answer is lost and the person sends again,
 // the same key and details give the same id, so nothing is made twice. Changed details give a new id.
 const idFor = (key, ...details) => (typeof key === "string" && /^[\w-]{16,64}$/.test(key)
@@ -27,7 +30,7 @@ const idFor = (key, ...details) => (typeof key === "string" && /^[\w-]{16,64}$/.
 const dayText = (date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date));
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createService({ store, startWaves, notify = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "" }) {
+export function createService({ store, startWaves, notify = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "" }) {
   const expires = () => Math.floor(now() / 1000) + KEEP_SECONDS;
 
   let sequence = 0; // keeps events from the same moment in order
@@ -262,7 +265,9 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     const want = (request.target - request.accepted) * ASKS_PER_MISSING;
     const tried = new Set(alerts.map((a) => a.donorId));
     let sent = 0, failed = 0, unsent = 0, radius = null, keptForLast = false;
-    let real = data.meta.real && wave === 1; // one real message per request, to the first donor
+    // Donors who connected Telegram each get their own message. If nobody has, the first donor's goes to the team's chat.
+    const connected = data.donors.some((d) => d.telegram);
+    let toTeam = data.meta.real && wave === 1 && !connected;
 
     while (sent === 0) {
       const next = nextDonors(data.donors, request, tried, wave, now());
@@ -271,8 +276,8 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       for (const { donor, km } of next.list) {
         if (sent >= want) break;
         tried.add(donor.id);
-        const outcome = await askOne({ run, request, donor, km, wave, starts, real });
-        if (outcome !== "skipped") real = false;
+        const outcome = await askOne({ run, request, donor, km, wave, starts, real: toTeam || (data.meta.real && Boolean(donor.telegram)) });
+        if (outcome !== "skipped") toTeam = false;
         if (outcome === "stopped") return { ...result, done: true };
         if (outcome === "sent") sent++;
         if (outcome === "failed") failed++;
@@ -334,9 +339,12 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     }
     if (donor.numberWorks && !real) return "sent";
     if (donor.numberWorks) {
+      // They may have disconnected a moment ago. Then no message goes out, and it waits on their page.
+      const chat = donor.telegram ? (await store.get(pk, `DONOR#${donor.id}`)).telegram : "";
+      if (donor.telegram && !chat) return "sent";
       try {
         await notify({
-          code, name: donor.name, group: request.group, units: request.units, hospital: request.hospital.name,
+          chat, code, name: donor.name, group: request.group, units: request.units, hospital: request.hospital.name,
           km: Math.max(1, Math.round(km)), neededBy: request.neededBy,
         });
         return "sent";
@@ -471,7 +479,8 @@ export function createService({ store, startWaves, notify = async () => {}, now 
   async function inbox(run, viewer = null) {
     const { meta, alerts, requests, donors } = await load(run);
     mustBeStaff(meta, viewer);
-    const gone = new Set(donors.filter((d) => d.deleted).map((d) => d.id));
+    // In a team demo, people who joined answer for themselves. Staff cannot open their messages.
+    const gone = new Set(donors.filter((d) => d.deleted || (meta.real && d.joined)).map((d) => d.id));
     const byId = new Map(requests.map((r) => [r.id, r]));
     return {
       messages: alerts.filter((a) => !a.failed && !gone.has(a.donorId) && (!meta.real || worksAt(viewer, byId.get(a.requestId).hospital.id)))
@@ -686,12 +695,11 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     throw new UserError(503, "Please try again.");
   }
 
-  // ---- Joining as a donor (public demo only) ----
+  // ---- Joining as a donor ----
 
   /** Asks for as little as possible: no phone number and no address. */
   async function join(run, body = {}) {
     const data = await load(run);
-    if (data.meta.real) throw new UserError(403, "Joining works only in the public demo.");
     const { group, sex, birthYear, km, maxKm, lastDonation = null, weightOk, consent, regular = false, key } = body;
     const name = typeof body.name === "string" ? body.name.normalize("NFC").replace(/\s+/g, " ").trim() : "";
     const today = indiaDate(now());
@@ -739,6 +747,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     const alerts = data.alerts.filter((a) => a.donorId === donor.id && !a.failed);
     return {
       run, name: donor.name, group: donor.group, maxKm: donor.maxKm, paused: Boolean(donor.paused), regular: donor.regular,
+      telegram: data.meta.real && botUrl ? (donor.telegram ? "on" : "off") : null,
       reason: whyNotReady(donor, now()), restUntil: isResting(donor, indiaDate(now())) ? restUntil(donor) : null,
       messages: alerts.filter((a) => !a.outcome && ["asking", "enough", "none_left"].includes(requests.get(a.requestId).status))
         .filter((a) => a.reply === "yes" || (!a.reply && requests.get(a.requestId).status !== "enough"))
@@ -778,13 +787,73 @@ export function createService({ store, startWaves, notify = async () => {}, now 
         pk: donor.pk, sk: donor.sk, when: { openRequest: null },
         set: {
           deleted: true, name: GONE, consent: false, secret: null, sex: null, birthYear: null, lastDonation: null,
-          weightOk: null, regular: null, lat: null, lon: null, maxKm: null, paused: null,
+          weightOk: null, regular: null, lat: null, lon: null, maxKm: null, paused: null, telegram: null,
         },
       }]);
-      if (ok) return { deleted: true };
+      if (ok) {
+        if (donor.telegram) await forgetChat(donor.telegram, code);
+        return { deleted: true };
+      }
       await nap(10 * i);
     }
     throw new UserError(503, "Please try again.");
+  }
+
+  // ---- Telegram: each donor who joined a team demo can connect their own chat ----
+
+  /** A link that works once, for 15 minutes. Pressing Start in the bot sends its last part back to us. */
+  async function connectTelegram(code) {
+    const { data } = await loadMe(code);
+    if (!data.meta.real || !botUrl) throw new UserError(403, "Telegram works only in the team demo.");
+    const token = secret(18);
+    await store.putMany([{ pk: `CONNECT#${token}`, sk: "LINK", code, expires: Math.floor(now() / 1000) + CONNECT_SECONDS }]);
+    return { url: `${botUrl}?start=${token}` };
+  }
+
+  /** The donor pressed Start. Returns their name, or null if the link is used, old or wrong. */
+  async function linkChat(token, chat) {
+    const link = await store.get(`CONNECT#${token}`, "LINK");
+    if (!link || link.used || link.expires <= now() / 1000) return null;
+    let me;
+    try { me = await loadMe(link.code); } catch (error) { if (error instanceof UserError) return null; throw error; }
+    const { donor } = me;
+    const before = await store.get(chatKey(chat), "ME");
+    if (before?.code && before.code !== link.code) await unlinkChat(chat); // one chat speaks for one donor
+    const ok = await store.transact([
+      { pk: link.pk, sk: link.sk, when: { used: null }, set: { used: true } },
+      { pk: donor.pk, sk: donor.sk, when: { deleted: null, secret: donor.secret }, set: { telegram: String(chat) } },
+    ]);
+    if (!ok) return null;
+    await store.putMany([{ pk: chatKey(chat), sk: "ME", code: link.code, expires: expires() }]);
+    return donor.name;
+  }
+
+  const forgetChat = (chat, code) => store.transact([{ pk: chatKey(chat), sk: "ME", when: { code }, set: { code: null } }]);
+
+  /** Stop messages to this chat. Returns whether it was connected. */
+  async function unlinkChat(chat) {
+    const { code } = await store.get(chatKey(chat), "ME") ?? {};
+    if (!code) return false;
+    const [run, id] = code.split("~");
+    const ok = await store.transact([{ ...donorKey(runKey(run), id), when: { telegram: String(chat) }, set: { telegram: null } }]);
+    await forgetChat(chat, code);
+    return ok;
+  }
+
+  async function disconnectTelegram(code) {
+    const { donor } = await loadMe(code);
+    if (donor.telegram) {
+      await store.transact([{ pk: donor.pk, sk: donor.sk, when: { telegram: donor.telegram }, set: { telegram: null } }]);
+      await forgetChat(donor.telegram, code);
+    }
+    return getMe(code);
+  }
+
+  /** For someone who joined, only their own connected chat may answer. Invented donors have no chat of their own. */
+  async function mayAnswer(code, chat) {
+    const { donorId, pk } = readCode(code);
+    const donor = await store.get(pk, `DONOR#${donorId}`);
+    return !donor?.joined || donor.telegram === String(chat);
   }
 
   // ---- Blood Bridge: a group of donors who take turns for one regular patient ----
@@ -935,6 +1004,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
   }
 
   return {
+    connectTelegram, disconnectTelegram, linkChat, unlinkChat, mayAnswer,
     getChat, chat, onWay, join, getMe, changeMe, deleteMe, skipMyTurn, createBridge, getBridge, changeTurn, addMember, results,
     checkStaff, createDemo, overview, createRequest, getRequest, confirmRequest, cancelRequest,
     ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival, withdraw,

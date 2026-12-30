@@ -16,6 +16,8 @@ N8N_URL=
 N8N_KEY=${key()}
 # Opens a team demo that sends one real message: WEB_URL/#/team/TEAM_KEY
 TEAM_KEY=${key()}
+# Your bot's username without @, such as my_rakt_bot. Needed for Connect Telegram:
+TELEGRAM_BOT=
 WEB_URL=https://main.d2hrnj0vplm7sv.amplifyapp.com
 `);
   console.log("Created backend/.env.deploy. Add your n8n address there, then run this again.");
@@ -28,6 +30,7 @@ const stop = (text) => { console.error(text); process.exit(1); };
 if (!/^https:\/\/[\w.:/-]+$/.test(env.N8N_URL ?? "")) stop("N8N_URL must be your n8n address, starting with https://");
 if (env.N8N_URL.includes("/webhook-test/")) stop("That is n8n's Test URL. Use the Production URL.");
 if (!/^https:\/\/[\w.-]+$/.test(env.WEB_URL ?? "")) stop("WEB_URL must be the website address, with no slash at the end.");
+if (env.TELEGRAM_BOT && !/^\w{5,32}$/.test(env.TELEGRAM_BOT)) stop("TELEGRAM_BOT must be the bot's username, without @ or https://t.me/");
 for (const k of ["N8N_KEY", "TEAM_KEY"]) if (!/^\w{24,}$/.test(env[k] ?? "")) stop(`${k} must be at least 24 letters and numbers.`);
 
 const sam = (...args) => {
@@ -38,4 +41,5 @@ sam("build");
 sam("deploy", "--stack-name", "rakt-radar", "--region", "ap-southeast-2", "--capabilities", "CAPABILITY_IAM",
   "--resolve-s3", "--s3-prefix", "rakt-radar", "--no-confirm-changeset", "--no-fail-on-empty-changeset", "--no-progressbar",
   "--parameter-overrides", `N8nUrl=${env.N8N_URL}`, `N8nKey=${env.N8N_KEY}`, `TeamKey=${env.TEAM_KEY}`, `WebUrl=${env.WEB_URL}`,
+  ...(env.TELEGRAM_BOT ? [`TelegramBot=${env.TELEGRAM_BOT}`] : []),
   ...process.argv.slice(2)); // for example --no-execute-changeset, to look before applying

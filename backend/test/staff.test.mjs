@@ -94,8 +94,8 @@ test("the /staff address gives nothing without checked claims", async () => {
   assert.equal((await route({ method: "POST", path: `/staff${req}/confirm` })).status, 401);
 });
 
-test("a protected run keeps Blood Bridge and results for its own staff, and nobody can join it", async () => {
-  const { go, base } = await setup("k");
+test("a protected run keeps Blood Bridge and results for its own staff, and staff cannot open the messages of people who joined", async () => {
+  const { go, base, req, service, started } = await setup("k");
   const firstDate = addDays(indiaDate(Date.now()), 7);
   const body = { group: "B+", hospitalId: "city", everyDays: 20, firstDate };
   for (const [claims, status] of [[null, 401], [NONE, 403], [LAKESIDE, 403]]) assert.equal((await go("POST", `${base}/bridges`, claims, body)).status, status);
@@ -112,7 +112,14 @@ test("a protected run keeps Blood Bridge and results for its own staff, and nobo
   assert.equal((await go("GET", `${base}/results`, LAKESIDE)).body.bridges, 0);
   assert.equal((await go("GET", `${base}/results`, CITY)).body.bridges, 1);
   assert.equal((await go("GET", base, LAKESIDE)).body.bridges.length, 0);
-  assert.equal((await go("POST", `${base}/join`, null, { name: "Tara" })).status, 403);
+
+  const me = { name: "Tara", group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true };
+  const { code } = (await go("POST", `${base}/join`, null, me)).body;
+  await go("POST", `${req}/confirm`, CITY);
+  await service.ask(started[0]);
+  assert.equal((await go("GET", `/me/${code}`)).body.messages.length, 1);
+  const { messages } = (await go("GET", `${base}/inbox`, CITY)).body;
+  assert.ok(messages.length && !messages.some((m) => m.name === "Tara"));
 });
 
 test("the public demo needs no sign-in", async () => {

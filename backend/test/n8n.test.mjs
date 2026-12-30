@@ -29,7 +29,7 @@ test("n8n gets the key, the link and Indian time", () => withServer((res) => res
   assert.equal(seen[0].headers["x-rakt-key"], "k");
   const { neededBy, ...rest } = seen[0].body;
   assert.deepEqual(rest, {
-    name: "Asha", group: "B-", units: 2, hospital: "City Hospital", km: 2, link: "https://web.test/#/a/run~req~d01~secret/chat",
+    chat: "", name: "Asha", group: "B-", units: 2, hospital: "City Hospital", km: 2, link: "https://web.test/#/a/run~req~d01~secret/chat",
     willing: "s:yes:run~req~d01~secret", notNow: "s:no:run~req~d01~secret",
   });
   assert.match(neededBy, /Wednesday.*11:59/);

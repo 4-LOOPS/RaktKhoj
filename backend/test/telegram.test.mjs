@@ -16,12 +16,12 @@ const field = (value, $json) => {
 };
 
 /** The trigger must not use its own chat filter: before version 1.4 that filter drops every button tap. */
-function letsIn(update, myChat) {
+function letsIn(update) {
   assert.deepEqual(node("Reply in Telegram").parameters.additionalFields, {});
-  assert.deepEqual(flow.connections["Reply in Telegram"].main[0].map((c) => c.node), ["Only my chat"]);
-  const [rule, ...more] = node("Only my chat").parameters.conditions.conditions;
-  assert.deepEqual([more.length, rule.operator.operation, rule.rightValue], [0, "equals", "PUT_YOUR_CHAT_ID_HERE"]);
-  return field(rule.leftValue, update) === String(myChat);
+  assert.deepEqual(flow.connections["Reply in Telegram"].main[0].map((c) => c.node), ["Private chats only"]);
+  const [rule, ...more] = node("Private chats only").parameters.conditions.conditions;
+  assert.deepEqual([more.length, rule.operator.operation, rule.rightValue], [0, "equals", "private"]);
+  return field(rule.leftValue, update) === rule.rightValue;
 }
 
 async function start() {
@@ -36,7 +36,7 @@ async function start() {
 
   /** Does what n8n does with one Telegram update, and returns the message it would send. */
   async function n8n(update) {
-    assert.ok(letsIn(update, (update.callback_query?.message ?? update.message).chat.id), "taps and typed words both get in");
+    assert.ok(letsIn(update), "taps and typed words both get in");
     const out = await post(field(node("Ask Rakt Radar").parameters.jsonBody, update));
     assert.equal(out.status, 200, JSON.stringify(out.body));
     const next = field(node("Which buttons").parameters.output, out.body);
@@ -48,8 +48,8 @@ async function start() {
     for (const b of buttons) assert.ok(b.text && (b.url || Buffer.byteLength(b.data) <= 64), JSON.stringify(b));
     return { chat: field(send.chatId, out.body), text: field(send.text, out.body), buttons };
   }
-  const type = (text, chat = 77) => n8n({ message: { chat: { id: chat }, text } });
-  const press = (data, chat = 77) => n8n({ callback_query: { id: "1", data, message: { chat: { id: chat } } } });
+  const type = (text, chat = 77) => n8n({ message: { chat: { id: chat, type: "private" }, text } });
+  const press = (data, chat = 77) => n8n({ callback_query: { id: "1", data, message: { chat: { id: chat, type: "private" } } } });
   const view = () => service.getRequest(run, id, { hospitals: ["city"] });
   return { store, service, run, post, type, press, view, code: sent[0].code, sent };
 }
@@ -118,10 +118,99 @@ test("n8n is told not to keep answers", () => {
   assert.equal(flow.settings.saveDataErrorExecution, "none");
 });
 
-test("only the team's own chat gets in, for taps and typed words", () => {
-  for (const [chat, allowed] of [[77, true], [78, false]]) {
-    assert.equal(letsIn({ message: { chat: { id: chat }, text: "62" } }, 77), allowed);
-    assert.equal(letsIn({ callback_query: { id: "1", data: "s:yes:x", message: { chat: { id: chat } } } }, 77), allowed);
+test("only private chats get in, for taps and typed words", () => {
+  for (const [type, allowed] of [["private", true], ["group", false], ["supergroup", false]]) {
+    assert.equal(letsIn({ message: { chat: { id: 7, type }, text: "62" } }), allowed);
+    assert.equal(letsIn({ callback_query: { id: "1", data: "s:yes:x", message: { chat: { id: 7, type } } } }), allowed);
   }
-  assert.equal(letsIn({ callback_query: { id: "1", data: "s:yes:x" } }, 77), false);
+  assert.equal(letsIn({ callback_query: { id: "1", data: "s:yes:x" } }), false);
+});
+
+/** A team demo where some people joined. Nobody has been asked yet. */
+async function team(...names) {
+  const store = memoryStore(), sent = [];
+  let time = Date.now();
+  const service = createService({ store, teamKey: "k", botUrl: "https://t.me/test_bot", now: () => time, startWaves: async () => {}, notify: async (m) => { sent.push(m); } });
+  const telegram = createTelegram({ service, store, webUrl: "https://web.test", now: () => time });
+  const { run } = await service.createDemo({ key: "k" });
+  const me = {};
+  for (const name of names) {
+    me[name] = (await service.join(run, { name, group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true })).code;
+  }
+  const link = async (name) => new URL((await service.connectTelegram(me[name])).url).searchParams.get("start");
+  const press = (token, chat) => telegram({ chat, text: `/start ${token}` });
+  const connect = async (name, chat) => press(await link(name), chat);
+  const ask = async () => {
+    const { id } = await service.createRequest(run, { group: "B-", units: 2, hospitalId: "city", hours: 12 });
+    await service.confirmRequest(run, id);
+    await service.ask({ run, requestId: id, wave: 1, starts: 1 });
+    return id;
+  };
+  const status = async (name) => (await service.getMe(me[name])).telegram;
+  return { store, service, telegram, run, me, sent, link, press, connect, ask, status, later: (ms) => { time += ms; } };
+}
+
+test("Connect Telegram: each chosen donor gets their own message, and only their chat can answer it", async () => {
+  const { service, telegram, run, sent, connect, ask, status } = await team("Tara", "Ravina");
+  assert.equal(await status("Tara"), "off");
+  assert.match((await connect("Tara", 501)).text, /You are connected, Tara/);
+  await connect("Ravina", 502);
+  assert.equal(await status("Tara"), "on");
+  const id = await ask();
+  assert.deepEqual(sent.map((m) => [m.name, m.chat]).sort(), [["Ravina", "502"], ["Tara", "501"]], "invented donors send nothing");
+  const { code } = sent.find((m) => m.name === "Tara");
+  assert.match((await telegram({ chat: 502, data: tap("start", "yes", code) })).text, /no request for you/);
+  assert.match((await telegram({ chat: 501, data: tap("start", "yes", code) })).text, /blood group/);
+  await telegram({ chat: 501, data: tap("group", "B-", code) });
+  await telegram({ chat: 501, text: "60" });
+  await telegram({ chat: 501, data: tap("recent", "no", code) });
+  await telegram({ chat: 501, data: tap("illness", "no", code) });
+  assert.deepEqual((await service.getRequest(run, id, { hospitals: ["city"] })).coming.map((c) => c.name), ["Tara"]);
+});
+
+test("Connect Telegram: a link works once, for 15 minutes, and not in a group", async () => {
+  const { link, press, status, later } = await team("Tara");
+  const used = await link("Tara");
+  assert.match((await press(used, -900)).text, /old or already used/);
+  assert.equal(await status("Tara"), "off");
+  const both = await Promise.all([press(used, 501), press(used, 502)]);
+  assert.equal(both.filter((m) => /You are connected/.test(m.text)).length, 1);
+  assert.match((await press(used, 503)).text, /old or already used/);
+  const old = await link("Tara");
+  later(16 * 60_000);
+  assert.match((await press(old, 501)).text, /old or already used/);
+  assert.match((await press("x".repeat(24), 501)).text, /old or already used/);
+});
+
+test("Connect Telegram: stopping, disconnecting and deleting all end the messages", async () => {
+  const { store, service, telegram, run, me, sent, connect, ask, status } = await team("Tara", "Ravina", "Mina");
+  await connect("Tara", 501);
+  assert.match((await telegram({ chat: 501, text: "/stop" })).text, /disconnected/);
+  assert.match((await telegram({ chat: 501, text: "/stop" })).text, /not connected/);
+  assert.equal(await status("Tara"), "off");
+  await connect("Ravina", 502);
+  assert.equal((await service.disconnectTelegram(me.Ravina)).telegram, "off");
+  await connect("Mina", 9876501230);
+  await service.deleteMe(me.Mina);
+  assert.ok(!JSON.stringify(await store.list(`RUN#${run}`)).includes("9876501230"), "the chat number is gone");
+  await ask();
+  assert.deepEqual(sent.map((m) => m.chat), [""], "only the team's own chat is used again");
+});
+
+test("Connect Telegram: one chat speaks for one donor, and the public demo has none of this", async () => {
+  const { service, connect, status } = await team("Tara", "Ravina");
+  await connect("Tara", 501);
+  await connect("Ravina", 501);
+  assert.deepEqual([await status("Tara"), await status("Ravina")], ["off", "on"]);
+  const { run } = await service.createDemo();
+  const { code } = await service.join(run, { name: "Tara", group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true });
+  assert.equal((await service.getMe(code)).telegram, null);
+  await assert.rejects(service.connectTelegram(code), { status: 403 });
+});
+
+test("the first message goes to the donor's own chat, or to the team's", () => {
+  const messages = JSON.parse(readFileSync(new URL("../../n8n/rakt-radar-messages.json", import.meta.url)));
+  const { chatId } = messages.nodes.find((n) => n.name === "Send by Telegram").parameters;
+  assert.equal(field(chatId, { body: { chat: "501" } }), "501");
+  assert.equal(field(chatId, { body: { chat: "" } }), "PUT_YOUR_CHAT_ID_HERE");
 });

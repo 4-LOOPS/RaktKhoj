@@ -32,7 +32,7 @@
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
-        "chatId": "PUT_YOUR_CHAT_ID_HERE",
+        "chatId": "={{ $json.body.chat || 'PUT_YOUR_CHAT_ID_HERE' }}",
         "text": "={{ 'TEST MESSAGE, sample data\\n\\n' + $json.body.name + ', ' + $json.body.group + ' blood is needed about ' + $json.body.km + ' km away.\\n' + $json.body.units + ' unit(s) at ' + $json.body.hospital + ', by ' + $json.body.neededBy + '.\\n\\nकरीब ' + $json.body.km + ' किमी दूर ' + $json.body.group + ' खून चाहिए। क्या आप मदद कर सकते हैं?\\n\\nNever pay a donor. / रक्तदाता को कभी पैसे न दें।' }}",
         "replyMarkup": "inlineKeyboard",
         "inlineKeyboard": {

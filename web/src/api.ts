@@ -41,7 +41,7 @@ export interface DonorRow {
 export interface DonorList { group: Group | null; donors: DonorRow[] }
 
 export interface Me {
-  run: string; name: string; group: Group; maxKm: number; paused: boolean; regular: boolean;
+  run: string; name: string; group: Group; maxKm: number; paused: boolean; regular: boolean; telegram: "on" | "off" | null;
   reason: { code: string; text: string } | null; restUntil: string | null;
   messages: { code: string; group: Group; hospital: string; said: "yes" | null }[];
   turns: { bridgeId: string; date: string; giveBy: string; hospital: string }[];

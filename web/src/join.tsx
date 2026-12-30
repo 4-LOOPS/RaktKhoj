@@ -83,6 +83,7 @@ export function MyPage({ code }: { code: string }) {
   const path = `/me/${encodeURIComponent(code)}`;
   const { data: me, error, reload } = useData<Me>(path, 3000);
   const [gone, setGone] = useState(false);
+  const [chat, setChat] = useState<string | null>(null); // a link to the bot that works once
   const act = useAction();
   useStep(gone ? "gone" : me && `${me.paused} ${me.turns.map((x) => x.date).join()}`);
   const run = code.split("~")[0];
@@ -112,6 +113,15 @@ export function MyPage({ code }: { code: string }) {
             <button className="small" disabled={act.busy} onClick={() => change("/skip", { bridgeId: x.bridgeId, date: x.date })}>{t.cannot}</button>
           </div>
         ))}
+      </section>}
+      {me.telegram && <section>
+        <h2>Telegram</h2>
+        <p role="status">{me.telegram === "on" ? <b>{t.connected}</b> : t.connectHelp}</p>
+        {me.telegram === "on"
+          ? <button className="btn" disabled={act.busy} onClick={() => { setChat(null); change("/telegram/off", {}); }}>{t.disconnect}</button>
+          : chat
+            ? <><a className="btn main" href={chat} target="_blank" rel="noreferrer">{t.openTelegram}</a><p className="quiet">{t.openHelp}</p></>
+            : <button className="btn main" disabled={act.busy} onClick={() => act.run(async () => setChat((await call<{ url: string }>(`${path}/telegram`, {})).url))}>{t.connect}</button>}
       </section>}
       <section>
         <h2>{t.settings}</h2>

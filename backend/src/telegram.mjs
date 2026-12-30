@@ -1,8 +1,7 @@
 // The donor questions inside a Telegram chat. n8n passes on each tap or typed message, and sends back what we return.
 // Every message has English first, then Hindi.
-import { createHash } from "node:crypto";
 import { GROUPS } from "./domain.mjs";
-import { UserError } from "./service.mjs";
+import { UserError, chatKey } from "./service.mjs";
 
 const SHORT = { start: "s", group: "g", recent: "r", illness: "i", levels: "l", certificate: "c" };
 const STEP = Object.fromEntries(Object.entries(SHORT).map(([step, letter]) => [letter, step]));
@@ -92,8 +91,8 @@ export function typed(step, raw) {
 }
 
 export function createTelegram({ service, store, webUrl = "", now = Date.now }) {
-  // Typed words carry no code, so remember which request this chat is answering. The chat number is not kept as it is.
-  const place = (chat) => ({ pk: `TELEGRAM#${createHash("sha256").update(String(chat)).digest("base64url")}`, sk: "CHAT" });
+  // Typed words carry no code, so remember which request this chat is answering.
+  const place = (chat) => ({ pk: chatKey(chat), sk: "CHAT" });
 
   const show = (c, code, before = "") => {
     const url = `${webUrl}/#/a/${code}`;
@@ -103,6 +102,21 @@ export function createTelegram({ service, store, webUrl = "", now = Date.now }) 
 
   async function answer({ chat, text, data }) {
     const quiet = { text: both("There is no request for you now. We will write if someone needs you.", "अभी आपके लिए कोई ज़रूरत नहीं है। ज़रूरत होने पर हम लिखेंगे।"), buttons: [] };
+    const start = /^\/start(?:@\w+)?\s+([\w-]{10,64})$/.exec(text ?? "");
+    if (start) {
+      // Only a private chat: in a group, everyone would see that person's questions.
+      const name = String(chat).startsWith("-") ? null : await service.linkChat(start[1], chat);
+      return { buttons: [], text: name
+        ? both(`You are connected, ${name}. If you are chosen for a request, we will ask you here. To stop, send /stop.`,
+          `${name}, आप जुड़ गए हैं। किसी ज़रूरत के लिए आपको चुना गया, तो हम यहीं पूछेंगे। बंद करने के लिए /stop भेजें।`)
+        : both("This link is old or already used. Open your donor page and press Connect Telegram again.",
+          "यह लिंक पुराना है या इस्तेमाल हो चुका है। अपना रक्तदाता पेज खोलकर फिर से Telegram जोड़ें दबाएँ।") };
+    }
+    if (/^\/stop(@\w+)?$/i.test(String(text ?? "").trim())) {
+      return { buttons: [], text: await service.unlinkChat(chat)
+        ? both("You are disconnected. We will not write to you here again.", "Telegram हटा दिया गया है। अब हम आपको यहाँ नहीं लिखेंगे।")
+        : both("This chat is not connected.", "यह चैट जुड़ी हुई नहीं है।") };
+    }
     const [, letter, value, tapped] = /^([a-z]):([^:]+):(.+)$/.exec(data ?? "") ?? [];
     if (data && !STEP[letter]) return quiet;
     const key = place(chat);
@@ -110,6 +124,7 @@ export function createTelegram({ service, store, webUrl = "", now = Date.now }) 
     if (!code) return quiet;
     let c;
     try {
+      if (!await service.mayAnswer(code, chat)) return quiet;
       c = await service.getChat(code);
     } catch (error) {
       if (error instanceof UserError) return quiet;

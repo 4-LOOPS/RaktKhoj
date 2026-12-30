@@ -2,7 +2,7 @@
 
 Rakt Radar on AWS chooses the donor and calls n8n. n8n sends one message by Telegram or WhatsApp. The person answers inside Telegram, or taps the link and answers on the website.
 
-Only a team demo sends real messages, and only to the chat or number you put in the workflow. The public demo stays simulated. **Never put these in a chat, an email or GitHub:** the Telegram token, the WhatsApp token, or the file `backend/.env.deploy`.
+Only a team demo sends real messages: to the chat or number you put in the workflow, or to teammates who connected their own Telegram. The public demo stays simulated. **Never put these in a chat, an email or GitHub:** the Telegram token, the WhatsApp token, or the file `backend/.env.deploy`.
 
 ## Telegram
 
@@ -13,7 +13,7 @@ Only a team demo sends real messages, and only to the chat or number you put in 
 5. **Set the webhook key.** Open **Message from Rakt Radar**. Under **Credential for Header Auth**, create a credential:
    - Name: `x-rakt-key`
    - Value: the `N8N_KEY` from `backend/.env.deploy`
-6. **Set up Telegram.** Open **Send by Telegram**. Create a Telegram credential with your bot token, and put your chat ID in **Chat ID**.
+6. **Set up Telegram.** Open **Send by Telegram**. Create a Telegram credential with your bot token, and replace `PUT_YOUR_CHAT_ID_HERE` in **Chat ID** with your chat ID. Keep the quotes and the rest of the line.
 7. **Turn the workflow on** with **Publish** (called **Active** in older versions).
 8. **Copy the Production URL** from **Message from Rakt Radar** into `backend/.env.deploy`, after `N8N_URL=`.
 9. **Deploy.** From the main folder:
@@ -31,7 +31,7 @@ After **Willing**, the bot asks the short questions in the chat: blood group, we
 **Before you start:** the backend must be deployed with this version, and the Telegram steps above must already work.
 
 1. **Import the second workflow.** In n8n, create a new workflow, open the **⋯** menu, choose **Import from file** and pick `rakt-radar-questions.json`.
-2. **Set your chat ID.** Open **Only my chat** and replace `PUT_YOUR_CHAT_ID_HERE` with the same chat ID as before. Messages from anyone else are ignored. Leave **Restrict to Chat IDs** in **Reply in Telegram** unused: in this version of the step it also blocks button taps.
+2. **Leave Private chats only as it is.** It lets in private chats and ignores groups. Rakt Radar then checks who may answer. Leave **Restrict to Chat IDs** in **Reply in Telegram** unused: in this version of the step it also blocks button taps.
 3. **Choose the Telegram credential** you already have in every Telegram step: **Reply in Telegram**, **Stop the button spinning** and the six **Send** steps.
 4. **Choose the Header Auth credential** you already have (`x-rakt-key`) in **Ask Rakt Radar**.
 5. **Publish** this workflow.
@@ -45,6 +45,34 @@ After **Willing**, the bot asks the short questions in the chat: blood group, we
    Keep the website button, then publish again.
 
 Telegram allows one trigger for each bot, so do not use this bot in another n8n trigger.
+
+## Each teammate gets their own message
+
+In a team demo, a teammate joins on the website, presses **Connect Telegram** and presses **Start** in the bot. If Rakt Radar chooses them, the message goes to their phone, and only their chat can answer it.
+
+**Before you start:** the steps above must work.
+
+1. Add your bot's username, without @, to `backend/.env.deploy`:
+
+   ```text
+   TELEGRAM_BOT=your_bot_name
+   ```
+
+2. Deploy the backend and the website.
+3. **If you set up n8n before this feature,** change two fields and publish both workflows:
+
+   | Workflow and step | Field | New value, as an expression |
+   | --- | --- | --- |
+   | Send a donor message, **Send by Telegram** | **Chat ID** | `{{ $json.body.chat \|\| 'YOUR_CHAT_ID' }}` |
+   | Questions in Telegram, **Only my chat** | first field | `{{ ($json.callback_query?.message ?? $json.message)?.chat?.type }}` |
+
+   In **Only my chat**, also change the last field from your chat ID to `private`.
+4. **Test.** Start a team demo and send its page to your teammate, **not** the link with the team key. They choose **Become a donor**, with a made-up name, **B−** and **About 2 km**, then connect. Now ask for B− blood and confirm as the hospital.
+
+- Once anyone has connected, your own chat gets a message only if you joined and connected too.
+- To stop, a teammate sends `/stop` to the bot, presses **Disconnect Telegram**, or deletes themselves.
+- Rakt Radar saves the chat number with the demo, for about 24 hours.
+- Each new demo needs a new connection.
 
 **Privacy:** answers typed or tapped here pass through Telegram and n8n. The workflow tells n8n not to save them, and Rakt Radar does not keep the weight or the illness answer. A typed weight, date or test result stays in the Telegram chat until the person deletes it. Use this only with your own team.
 
@@ -70,6 +98,7 @@ The live request shows "The real message could not be sent" if n8n or the channe
 | What you see | Likely cause |
 | --- | --- |
 | No execution in n8n | Wrong address, workflow not published, or a different `x-rakt-key` |
-| Tapping **Willing** does nothing | The second workflow is not published, or its chat ID is wrong |
+| Tapping **Willing** does nothing | The second workflow is not published, or **Private chats only** was changed |
+| "This link is old or already used" | Press **Connect Telegram** again. A link works once, for 15 minutes |
 | Telegram: "chat not found" | You have not pressed **Start** in the bot's chat, or the chat ID is wrong |
 | Demo page: "That team key is not right" | The key in the link differs from the deployed `TEAM_KEY` |

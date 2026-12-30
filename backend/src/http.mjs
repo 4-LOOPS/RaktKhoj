@@ -37,6 +37,8 @@ const routes = (s, staff = staffFirst(s)) => [
   ["GET", `/me/${ID}`, ([code]) => s.getMe(code)],
   ["POST", `/me/${ID}`, ([code], b) => s.changeMe(code, b)],
   ["POST", `/me/${ID}/skip`, ([code], b) => s.skipMyTurn(code, b)],
+  ["POST", `/me/${ID}/telegram`, ([code]) => s.connectTelegram(code)],
+  ["POST", `/me/${ID}/telegram/off`, ([code]) => s.disconnectTelegram(code)],
   ["POST", `/me/${ID}/delete`, ([code]) => s.deleteMe(code)],
   ["GET", `/alerts/${ID}`, ([code]) => s.getAlert(code)],
   ["GET", `/alerts/${ID}/chat`, ([code]) => s.getChat(code)],

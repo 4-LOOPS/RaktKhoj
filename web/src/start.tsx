@@ -65,7 +65,7 @@ export function Hub({ run }: { run: string }) {
         </a>
       )}
       <h2>{t.moreToTry}</h2>
-      {!data.staffOnly && <a className="card" href={`${base}/join`}><span><b>{t.join}</b><br />{t.joinMore}</span></a>}
+      <a className="card" href={`${base}/join`}><span><b>{t.join}</b><br />{t.joinMore}</span></a>
       <a className="card" href={`${base}/bridge`}><span><b>{t.bridge}</b><br />{t.bridgeMore}</span></a>
       <a className="card" href={`${base}/results`}><span><b>{t.results}</b><br />{t.resultsMore}</span></a>
     </div>
