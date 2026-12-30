@@ -24,6 +24,7 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
         {data.staffOnly && <p className="note">You are signed in for {data.staffAt?.join(" and ")}. Requests for other hospitals are not shown.</p>}
         <a className="btn main" href={`${base}/ask`}>Ask for blood as a family</a>
         <a className="btn" href={`${base}/list`}>See the donor list</a>
+        <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
       </div>
     );
   }
@@ -43,6 +44,8 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
       <DeskRequest key={current.id} run={run} id={current.id} onChange={reload} />
       <section>
         <a className="btn" href={`${base}/list/${current.id}`}>See the donor list</a>
+        <a className="btn" href={`${base}/results`}>See the results</a>
+        <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
         <p className="quiet">{data.staffOnly
           ? `Signed in for ${data.staffAt?.join(" and ")}. Sign out when you leave a shared computer.`
           : "Public demo with invented people, so no sign-in is needed here."}</p>
@@ -50,6 +53,14 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
     </div>
   );
 }
+
+/** What the donor chose to share. The blood centre tests everything again. */
+const shared = (c: RequestDetail["coming"][number]) => [
+  c.levels?.haemoglobin && `haemoglobin ${c.levels.haemoglobin} g/dL`,
+  c.levels?.platelets && `platelets ${c.levels.platelets.toLocaleString("en-IN")} per µL`,
+  c.levels?.wbc && `WBC ${c.levels.wbc.toLocaleString("en-IN")} per µL`,
+  c.certificate && "has a donation certificate", c.groupUnsure && "not sure of blood group",
+].filter(Boolean).join(", ");
 
 function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange: () => void }) {
   const path = `/runs/${run}/requests/${id}`;
@@ -69,7 +80,8 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
         <div><dt>Blood group</dt><dd><Blood group={r.group} /></dd></div>
         <div><dt>Component</dt><dd>Red cells</dd></div>
         <div><dt>Units</dt><dd>{r.units}</dd></div>
-        <div><dt>Needed by</dt><dd>{when(r.neededBy)}</dd></div>
+        <div><dt>{r.giveBy ? "Treatment on" : "Needed by"}</dt><dd>{r.giveBy ? day(r.neededBy.slice(0, 10)) : when(r.neededBy)}</dd></div>
+        {r.giveBy && <div><dt>Donors give by</dt><dd>{day(r.giveBy)}</dd></div>}
         <div><dt>Hospital</dt><dd>{r.hospital.name}</dd></div>
         <div><dt>Donors to find</dt><dd>{r.target} ({r.units} plus 1 spare)</dd></div>
       </dl>
@@ -85,7 +97,8 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
         {r.coming.map((c) => (
           <div className="row arrival" key={c.donorId}>
             <span className="badge"><Blood group={c.group} /></span>
-            <span><b>{c.name}</b><br />{c.outcome === "donated" ? "Donated. Now resting" : c.outcome === "no-show" ? "Did not come" : c.outcome === "withdrew" ? "Can no longer come" : `About ${c.km} km away`}</span>
+            <span><b>{c.name}</b><br />{c.outcome === "donated" ? "Donated. Now resting" : c.outcome === "no-show" ? "Did not come" : c.outcome === "withdrew" ? "Can no longer come" : c.onWay ? "On the way" : `About ${c.km} km away`}
+              {shared(c) && <small>Donor said, not checked: {shared(c)}</small>}</span>
             {!c.outcome && canRecord && <span className="pair">
               <button disabled={act.busy} aria-label={`${c.name} donated`} onClick={() => post("arrivals", { donorId: c.donorId, outcome: "donated" })}>Donated</button>
               <button disabled={act.busy} aria-label={`${c.name} did not come`} onClick={() => post("arrivals", { donorId: c.donorId, outcome: "no-show" })}>Did not come</button>
@@ -124,7 +137,7 @@ export function DonorListPage({ run, requestId }: { run: string; requestId?: str
       {list.map((d) => (
         <div className="row" key={d.id}>
           <span className="badge"><Blood group={d.group} /></span>
-          <span><b>{d.name}</b>, about {d.km} km<br />{reason(d)}</span>
+          <span><b>{d.name}</b>, about {d.km} km{d.joined && " (just joined)"}<br />{reason(d)}</span>
           {fixable(d) && <button className="small" disabled={act.busy} aria-label={`${d.name}'s number works`}
             onClick={() => act.run(async () => { await call(`/runs/${run}/donors/${d.id}/confirm`, {}); reload(); })}>Number works</button>}
         </div>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRouter, viewerFrom } from "../src/http.mjs";
+import { addDays, indiaDate } from "../src/domain.mjs";
 import { createService } from "../src/service.mjs";
 import { memoryStore } from "../src/store-memory.mjs";
 
@@ -91,6 +92,27 @@ test("only that hospital's staff see who the donors are", async () => {
 test("the /staff address gives nothing without checked claims", async () => {
   const { route, req } = await setup("k");
   assert.equal((await route({ method: "POST", path: `/staff${req}/confirm` })).status, 401);
+});
+
+test("a protected run keeps Blood Bridge and results for its own staff, and nobody can join it", async () => {
+  const { go, base } = await setup("k");
+  const firstDate = addDays(indiaDate(Date.now()), 7);
+  const body = { group: "B+", hospitalId: "city", everyDays: 20, firstDate };
+  for (const [claims, status] of [[null, 401], [NONE, 403], [LAKESIDE, 403]]) assert.equal((await go("POST", `${base}/bridges`, claims, body)).status, status);
+  const { id } = (await go("POST", `${base}/bridges`, CITY, body)).body;
+  const path = `${base}/bridges/${id}`;
+  const turn = (await go("GET", path, CITY)).body.turns[0];
+  const skip = { action: "skip", date: turn.date, donorId: turn.donor.id };
+  for (const [claims, status] of [[null, 401], [NONE, 403], [LAKESIDE, 403], [CITY, 200]]) {
+    assert.equal((await go("GET", path, claims)).status, status);
+    assert.equal((await go("POST", `${path}/members`, claims, { donorId: turn.donor.id })).status, status);
+    assert.equal((await go("POST", `${path}/turns`, claims, skip)).status, status);
+  }
+  assert.equal((await go("GET", `${base}/results`)).status, 401);
+  assert.equal((await go("GET", `${base}/results`, LAKESIDE)).body.bridges, 0);
+  assert.equal((await go("GET", `${base}/results`, CITY)).body.bridges, 1);
+  assert.equal((await go("GET", base, LAKESIDE)).body.bridges.length, 0);
+  assert.equal((await go("POST", `${base}/join`, null, { name: "Tara" })).status, 403);
 });
 
 test("the public demo needs no sign-in", async () => {

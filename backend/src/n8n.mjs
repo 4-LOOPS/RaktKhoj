@@ -1,6 +1,6 @@
 // Hands one message to n8n, which sends it by Telegram.
 const time = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit",
+  timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit",
 });
 
 export const n8nSender = ({ url, key, webUrl, timeoutMs = 10_000 }) => async (message) => {

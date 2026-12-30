@@ -1,8 +1,9 @@
 // Everything the website can do. Works with either store.
 import { createHash, randomBytes } from "node:crypto";
 import {
-  ASKS_PER_MISSING, CAN_ASK, GROUPS, HOSPITALS, distanceKm, indiaDate, isDate, isResting,
-  nextDonors, restUntil, roughDirection, targetFor, whyNotAsked, whyNotReady,
+  ASKS_PER_MISSING, BRIDGE_MAX, BRIDGE_MIN, CAN_ASK, GROUPS, HOSPITALS, LAB_DAYS, PLAN_FROM, PLAN_TO,
+  addDays, bridgeCandidates, distanceKm, indiaDate, isDate, isResting, nextDonors, placeAt, planTurns,
+  restDays, restUntil, roughDirection, targetFor, whyNotAble, whyNotAsked, whyNotReady,
 } from "./domain.mjs";
 import { sampleDonors } from "./seed.mjs";
 
@@ -12,19 +13,28 @@ export class UserError extends Error {
 
 const KEEP_SECONDS = 24 * 3600;
 const MAX_REQUESTS = 20;
+const MAX_JOINED = 10;
+const MAX_BRIDGES = 3;
+const GONE = "Former donor";
 const TRIES = 12;
 const secret = (bytes) => randomBytes(bytes).toString("base64url");
 const runKey = (run) => `RUN#${run}`;
+// The website sends one key each time a form is opened. If the answer is lost and the person sends again,
+// the same key and details give the same id, so nothing is made twice. Changed details give a new id.
+const idFor = (key, ...details) => (typeof key === "string" && /^[\w-]{16,64}$/.test(key)
+  ? createHash("sha256").update([key, ...details].join("|")).digest() : randomBytes(6))
+  .toString("base64url").slice(0, 8).replace(/[^A-Za-z0-9]/g, "x");
+const dayText = (date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date));
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createService({ store, startWaves, notify = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "" }) {
   const expires = () => Math.floor(now() / 1000) + KEEP_SECONDS;
 
   let sequence = 0; // keeps events from the same moment in order
-  const rowEvent = (pk, requestId, text, kind = "info") => ({
+  const rowEvent = (pk, requestId, text, kind = "info", donorId = null) => ({
     put: {
       pk, sk: `EVENT#${requestId}#${new Date(now()).toISOString()}#${String(sequence++).padStart(6, "0")}${secret(3)}`,
-      at: new Date(now()).toISOString(), text, kind, expires: expires(),
+      at: new Date(now()).toISOString(), text, kind, donorId, expires: expires(),
     },
   });
 
@@ -34,7 +44,16 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     const meta = rows.find((r) => r.sk === "META");
     if (!meta) throw new UserError(404, "This demo has ended. Please start a new one.");
     const of = (prefix) => rows.filter((r) => r.sk.startsWith(prefix));
-    return { meta, donors: of("DONOR#"), requests: of("REQ#"), alerts: of("ALERT#"), events: of("EVENT#") };
+    const data = { meta, donors: of("DONOR#"), requests: of("REQ#"), alerts: of("ALERT#"), events: of("EVENT#"), bridges: of("BRIDGE#") };
+    for (const bridge of data.bridges) {
+      bridge.turns = planTurns(bridge, data.donors, data.requests, now());
+      // Note each donor's next turn, so an emergency request does not use them just before it.
+      for (const t of bridge.turns) {
+        const d = !t.done && data.donors.find((x) => x.id === t.donorId);
+        if (d && (!d.turnOn || t.giveBy < d.turnOn)) d.turnOn = t.giveBy;
+      }
+    }
+    return data;
   }
 
   function pick(data, requestId) {
@@ -111,8 +130,10 @@ export function createService({ store, startWaves, notify = async () => {}, now 
   }
 
   async function overview(run, viewer = null) {
-    const { meta, requests, alerts } = await load(run);
+    const { meta, requests, alerts, bridges } = await load(run);
     return {
+      bridges: bridges.filter((b) => !meta.real || worksAt(viewer, b.hospital.id))
+        .map((b) => ({ id: b.id, group: b.group, hospital: b.hospital.name })),
       staffOnly: meta.real,
       staffAt: viewer && HOSPITALS.filter((h) => worksAt(viewer, h.id)).map((h) => h.name),
       hospitals: HOSPITALS.map(({ id, name, phone }) => ({ id, name, phone })),
@@ -129,7 +150,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     return {
       id: r.id, group: r.group, units: r.units, target: r.target, accepted: r.accepted, donated: r.donated,
       status: r.status, wave: r.wave, radius: r.radius ?? null, nextCheckAt: r.nextCheckAt ?? null,
-      neededBy: r.neededBy, createdAt: r.createdAt, waitSeconds,
+      neededBy: r.neededBy, giveBy: r.giveBy ?? null, createdAt: r.createdAt, waitSeconds,
       hospital: { id: r.hospital.id, name: r.hospital.name, phone: r.hospital.phone },
       counts: {
         asked: alerts.filter((a) => !a.failed).length,
@@ -140,19 +161,24 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     };
   }
 
-  async function createRequest(run, body = {}) {
+  function mustBePlannable(date) {
+    const today = indiaDate(now());
+    if (!isDate(date) || date < addDays(today, PLAN_FROM) || date > addDays(today, PLAN_TO)) {
+      throw new UserError(400, `Choose a date from ${PLAN_FROM} to ${PLAN_TO} days ahead.`);
+    }
+  }
+
+  /** `exclude`: donors who already said they cannot come. Only Blood Bridge uses it. */
+  async function createRequest(run, body = {}, exclude = null) {
     const { requests } = await load(run);
-    const { group, units, hospitalId, hours, key } = body;
+    const { group, units, hospitalId, hours, date = null, key } = body;
     const hospital = HOSPITALS.find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!Number.isInteger(units) || units < 1 || units > 6) throw new UserError(400, "Choose between 1 and 6 units.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
-    if (![6, 12, 24, 48].includes(hours)) throw new UserError(400, "Choose when the blood is needed.");
-    // The form sends one key each time it is opened. If the answer is lost and the family sends again,
-    // the same key and details give the same id, so no second request is made. Changed details do.
-    const sameAgain = typeof key === "string" && /^[\w-]{16,64}$/.test(key);
-    const seed = sameAgain ? createHash("sha256").update([run, key, group, units, hospitalId, hours].join("|")).digest() : randomBytes(6);
-    const id = seed.toString("base64url").slice(0, 8).replace(/[^A-Za-z0-9]/g, "x");
+    if (date !== null) mustBePlannable(date);
+    else if (![6, 12, 24, 48].includes(hours)) throw new UserError(400, "Choose when the blood is needed.");
+    const id = idFor(key, run, group, units, hospitalId, date ?? hours);
     if (requests.some((r) => r.id === id)) return { id };
     if (requests.length >= MAX_REQUESTS) throw new UserError(429, "This demo is full. Please start a new one.");
     const pk = runKey(run);
@@ -161,7 +187,8 @@ export function createService({ store, startWaves, notify = async () => {}, now 
         put: {
           pk, sk: `REQ#${id}`, id, group, units, hospital, target: targetFor(units), accepted: 0, donated: 0,
           status: "waiting", wave: 0, starts: 0,
-          neededBy: new Date(now() + hours * 3600 * 1000).toISOString(),
+          neededBy: new Date(date ? Date.parse(`${date}T10:00:00+05:30`) : now() + hours * 3600 * 1000).toISOString(),
+          giveBy: date && addDays(date, -LAB_DAYS), exclude, // only for a planned treatment
           createdAt: new Date(now()).toISOString(), expires: expires(),
         },
       },
@@ -180,11 +207,11 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     const donor = new Map(data.donors.map((d) => [d.id, d]));
     const spot = (a) => ({
       km: Math.max(1, Math.round(a.km)),
-      direction: roughDirection(request.hospital, donor.get(a.donorId)),
+      direction: donor.get(a.donorId).deleted ? 0 : roughDirection(request.hospital, donor.get(a.donorId)),
     });
     // In a protected run, only that hospital's staff see who the donors are.
     const canManage = !data.meta.real || worksAt(viewer, request.hospital.id);
-    const names = alerts.map((a) => a.name);
+    const names = alerts.map((a) => a.name).sort((a, b) => b.length - a.length); // "Asha K" before "Asha"
     const hideName = (text) => {
       const name = names.find((n) => text.startsWith(`${n} `));
       return name ? `A donor${text.slice(name.length)}` : text;
@@ -194,7 +221,9 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       staffOnly: data.meta.real,
       canManage,
       coming: alerts.filter((a) => a.reply === "yes").map((a, i) => ({
-        donorId: canManage ? a.donorId : `donor-${i + 1}`, name: canManage ? a.name : null, group: a.group, ...spot(a), outcome: a.outcome ?? null,
+        donorId: canManage ? a.donorId : `donor-${i + 1}`, name: canManage ? a.name : null, group: a.group, ...spot(a), outcome: a.outcome ?? null, onWay: Boolean(a.onWayAt),
+        // Health details are for this hospital's staff only.
+        ...(canManage && { levels: a.levels ?? null, certificate: Boolean(a.certificate), groupUnsure: Boolean(a.groupUnsure) }),
       })),
       waiting: alerts.filter((a) => !a.failed && !a.reply).map(spot), // no names before a yes
       events: events.map(({ at, text, kind }) => ({ at, text: canManage ? text : hideName(text), kind })).reverse(),
@@ -203,7 +232,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
 
   async function confirmRequest(run, requestId) {
     const { request } = pick(await load(run), requestId);
-    const ok = await begin(request, run, "waiting", {}, `${request.hospital.name} confirmed this request`);
+    const ok = await begin(request, run, "waiting", { confirmedAt: new Date(now()).toISOString() }, `${request.hospital.name} confirmed this request`);
     if (!ok) throw new UserError(409, "This request has already been checked.");
   }
 
@@ -293,14 +322,14 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       const ok = await store.transact([
         { ...reqKey(request), when: { status: "asking", starts } },
         { put: alert },
-        { ...donorKey(pk, donor.id), when: { openRequest: null }, set: { openRequest: request.id, lastAskedAt: now() } },
+        { ...donorKey(pk, donor.id), when: { openRequest: null, paused: null, deleted: null }, set: { openRequest: request.id, lastAskedAt: now() } },
       ]);
       if (ok) break;
       const [r, d, a] = await Promise.all([
         store.get(pk, request.sk), store.get(pk, `DONOR#${donor.id}`), store.get(pk, sk),
       ]);
       if (r.status !== "asking" || r.starts !== starts) return "stopped";
-      if (a || d.openRequest || i === TRIES - 1) return "skipped";
+      if (a || d.openRequest || d.paused || d.deleted || i === TRIES - 1) return "skipped";
       await nap(10 * i);
     }
     if (donor.numberWorks && !real) return "sent";
@@ -361,7 +390,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       store.get(pk, `ALERT#${requestId}#${donorId}`), store.get(pk, `REQ#${requestId}`), store.get(pk, `DONOR#${donorId}`),
       store.get(pk, "META"),
     ]);
-    if (!alert || alert.code !== code || alert.failed) throw new UserError(404, "This link is not right, or it has expired.");
+    if (!alert || alert.code !== code || alert.failed || donor.deleted) throw new UserError(404, "This link is not right, or it has expired.");
     return { alert, request, donor, demo: !meta?.real };
   }
 
@@ -376,6 +405,10 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       hospital: { name: request.hospital.name, phone: request.hospital.phone },
       km: Math.max(1, Math.round(alert.km)), neededBy: request.neededBy, requestStatus: request.status,
       restUntil: ["resting", "donated"].includes(state) ? restUntil(donor) : null,
+      giveBy: request.giveBy ?? null,
+      // For a planned treatment, a donor may still be resting today.
+      giveFrom: request.giveBy && isResting(donor, indiaDate(now())) ? restUntil(donor) : null,
+      onWay: Boolean(alert.onWayAt), settledOn: alert.settledOn ?? null,
       today: indiaDate(now()),
     };
   }
@@ -394,7 +427,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       if (alert.reply) return getAlert(code); // the same reply sent twice counts once
       const dk = donorKey(alert.pk, donor.id);
       const settle = (value, set = {}) => [
-        { pk: alert.pk, sk: alert.sk, when: { reply: null }, set: { reply: value } },
+        { pk: alert.pk, sk: alert.sk, when: { reply: null }, set: { reply: value, repliedAt: new Date(now()).toISOString() } },
         { ...dk, when: { openRequest: donor.openRequest ?? null }, set: { missed: 0, openRequest: null, ...set } },
       ];
       if (donor.openRequest && donor.openRequest !== request.id) {
@@ -407,7 +440,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       } else {
         // Trust the later of what the donor says and what a hospital recorded.
         const last = [lastDonation, donor.lastDonation].filter(Boolean).sort().at(-1) ?? null;
-        if (isResting({ ...donor, lastDonation: last }, today)) {
+        if (isResting({ ...donor, lastDonation: last }, request.giveBy ?? today)) {
           ops = settle("resting", { lastDonation: last });
         } else if (!["asking", "none_left"].includes(request.status) || request.accepted >= request.target) {
           ops = settle("late", { lastDonation: last });
@@ -419,9 +452,9 @@ export function createService({ store, startWaves, notify = async () => {}, now 
             // Only counts if nobody else took this place first.
             {
               ...reqKey(request), when: { accepted: request.accepted, status: request.status },
-              set: { accepted, ...(full && { status: "enough", nextCheckAt: null }) },
+              set: { accepted, ...(full && { status: "enough", nextCheckAt: null, enoughAt: request.enoughAt ?? new Date(now()).toISOString() }) },
             },
-            rowEvent(alert.pk, request.id, `${donor.name} said yes (${accepted} of ${request.target})`, "good"),
+            rowEvent(alert.pk, request.id, `${donor.name} said yes (${accepted} of ${request.target})`, "good", donor.id),
             ...(full ? [rowEvent(alert.pk, request.id, "Enough donors. Asking has stopped", "stop")] : []),
           ];
         }
@@ -436,11 +469,12 @@ export function createService({ store, startWaves, notify = async () => {}, now 
   }
 
   async function inbox(run, viewer = null) {
-    const { meta, alerts, requests } = await load(run);
+    const { meta, alerts, requests, donors } = await load(run);
     mustBeStaff(meta, viewer);
+    const gone = new Set(donors.filter((d) => d.deleted).map((d) => d.id));
     const byId = new Map(requests.map((r) => [r.id, r]));
     return {
-      messages: alerts.filter((a) => !a.failed && (!meta.real || worksAt(viewer, byId.get(a.requestId).hospital.id)))
+      messages: alerts.filter((a) => !a.failed && !gone.has(a.donorId) && (!meta.real || worksAt(viewer, byId.get(a.requestId).hospital.id)))
         .sort((a, b) => b.sentAt.localeCompare(a.sentAt) || a.km - b.km)
         .map((a) => {
           const r = byId.get(a.requestId);
@@ -463,9 +497,9 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     return {
       group: request?.group ?? null,
       donors: data.donors
-        .filter((d) => !request || CAN_ASK[request.group].includes(d.group))
+        .filter((d) => !d.deleted && (!request || CAN_ASK[request.group].includes(d.group)))
         .map((d) => ({
-          id: d.id, name: d.name, group: d.group, km: Math.max(1, Math.round(distanceKm(from, d))),
+          id: d.id, name: d.name, group: d.group, joined: Boolean(d.joined), km: Math.max(1, Math.round(distanceKm(from, d))),
           missed: d.missed, reason: request ? whyNotAsked(d, request, now()) : whyNotReady(d, now()),
         }))
         .sort((a, b) => Boolean(a.reason) - Boolean(b.reason) || a.km - b.km),
@@ -508,11 +542,15 @@ export function createService({ store, startWaves, notify = async () => {}, now 
       if (alert.outcome) throw new UserError(409, "This has already been recorded.");
       if (!["asking", "enough", "none_left"].includes(request.status)) throw new UserError(409, "This request has ended.");
       const gave = outcome === "donated";
+      const giver = data.donors.find((d) => d.id === donorId);
+      if (gave && isResting(giver, indiaDate(now()))) {
+        throw new UserError(409, `${giver.name} is still resting and can give from ${dayText(restUntil(giver))}.`);
+      }
       const donated = request.donated + (gave ? 1 : 0);
       const closed = donated >= request.units;
       const accepted = request.accepted - (gave ? 0 : 1);
       const ok = await store.transact([
-        { pk: alert.pk, sk: alert.sk, when: { outcome: null }, set: { outcome } },
+        { pk: alert.pk, sk: alert.sk, when: { outcome: null }, set: { outcome, settledOn: indiaDate(now()), ...(!gave && { levels: null, certificate: null }) } },
         {
           ...donorKey(alert.pk, donorId),
           set: { openRequest: null, ...(gave && { lastDonation: indiaDate(now()) }) },
@@ -521,7 +559,7 @@ export function createService({ store, startWaves, notify = async () => {}, now 
           ...reqKey(request), when: { status: request.status, accepted: request.accepted, donated: request.donated },
           set: { donated, accepted, ...(closed && { status: "closed", nextCheckAt: null }) },
         },
-        rowEvent(request.pk, requestId, `${alert.name} ${text}`, gave ? "good" : "info"),
+        rowEvent(request.pk, requestId, `${alert.name} ${text}`, gave ? "good" : "info", donorId),
         ...(closed ? [rowEvent(request.pk, requestId, "All donations recorded. Request closed", "stop")] : []),
       ]);
       if (!ok) { await nap(10 * i); continue; }
@@ -535,7 +573,369 @@ export function createService({ store, startWaves, notify = async () => {}, now 
     throw new UserError(503, "Please try again.");
   }
 
+  /** The donor has left home. Pressing it twice counts once. */
+  async function onWay(code) {
+    for (let i = 0; i < TRIES; i++) {
+      const { alert, request, donor } = await loadAlert(code);
+      if (alert.onWayAt) break;
+      if (alert.reply !== "yes" || alert.outcome || ["closed", "cancelled"].includes(request.status)) {
+        throw new UserError(409, "You are not expected for this request.");
+      }
+      if (isResting(donor, indiaDate(now()))) throw new UserError(409, "Your body still needs rest. Please come after your rest ends.");
+      const ok = await store.transact([
+        { pk: alert.pk, sk: alert.sk, when: { onWayAt: null, outcome: null }, set: { onWayAt: new Date(now()).toISOString() } },
+        rowEvent(alert.pk, request.id, `${donor.name} is on the way`, "good", donor.id),
+      ]);
+      if (ok) break;
+      await nap(10 * i);
+    }
+    return getAlert(code);
+  }
+
+  // ---- The WhatsApp conversation ----
+  // One question at a time. The website shows it as a simulated chat. A real WhatsApp number would use the same steps.
+  // The place is saved as soon as the needed questions are answered. The optional ones come after.
+
+  const LEVELS = { haemoglobin: [3, 25], platelets: [5_000, 2_000_000], wbc: [100, 500_000] };
+
+  const chatStep = ({ alert, request }) => {
+    if (!alert.reply) return ["asking", "none_left"].includes(request.status) ? alert.chatStep ?? "start" : "end";
+    const expected = alert.reply === "yes" && !alert.outcome && !["closed", "cancelled"].includes(request.status);
+    return expected && ["levels", "certificate"].includes(alert.chatStep) ? alert.chatStep : "end";
+  };
+
+  async function getChat(code) {
+    const found = await loadAlert(code);
+    const { alert, donor } = found;
+    return {
+      ...await getAlert(code), step: chatStep(found), log: alert.chatLog ?? [], end: alert.chatEnd ?? null,
+      restDays: restDays(donor.sex), haemoglobin: alert.levels?.haemoglobin ?? null,
+    };
+  }
+
+  async function chat(code, { step: asked, value = null } = {}) {
+    for (let i = 0; i < TRIES; i++) {
+      const found = await loadAlert(code);
+      const { alert, request, donor } = found;
+      const step = chatStep(found);
+      if (asked !== step || step === "end") return getChat(code); // an old button, or pressed twice
+      const key = { pk: alert.pk, sk: alert.sk };
+      const dk = donorKey(alert.pk, donor.id);
+      const log = (said) => [...(alert.chatLog ?? []), { step, said }];
+      const next = (chatStep, said, set = {}, more = []) => store.transact([
+        { ...key, when: { chatStep: alert.chatStep ?? null, reply: alert.reply ?? null }, set: { chatStep, chatLog: log(said), ...set } }, ...more,
+      ]);
+      const stop = async (why, said, donorSet) => {
+        await reply(code, { answer: "no" });
+        await store.transact([{ ...key, set: { chatStep: "end", chatEnd: why, chatLog: log(said) } }]);
+        if (donorSet) await store.transact([{ ...dk, when: { deleted: null }, set: donorSet }]);
+        return getChat(code);
+      };
+
+      let ok;
+      if (step === "start") {
+        if (!["yes", "no"].includes(value)) throw new UserError(400, "Choose yes or no.");
+        if (value === "no") return stop("no", "no");
+        ok = await next("group", "yes");
+      } else if (step === "group") {
+        if (value !== "unsure" && !GROUPS.includes(value)) throw new UserError(400, "Choose a blood group.");
+        const changed = value !== "unsure" && value !== donor.group; // correct our record
+        if (changed && !CAN_ASK[request.group].includes(value)) return stop("group", value, { group: value });
+        ok = await next("weight", value, { groupUnsure: value === "unsure" || null, ...(changed && { group: value }) },
+          changed ? [{ ...dk, set: { group: value } }] : []);
+      } else if (step === "weight") {
+        if (typeof value !== "number" || !(value >= 20 && value <= 300)) throw new UserError(400, "Enter your weight in kg.");
+        if (value < 45) return stop("weight", "low", { weightOk: false });
+        ok = await next("recent", "ok"); // the number itself is not kept
+      } else if (step === "recent") {
+        const today = indiaDate(now());
+        if (value !== "no" && (!isDate(value) || value > today)) throw new UserError(400, "Enter the date you last gave blood. It cannot be in the future.");
+        if (value !== "no" && isResting({ ...donor, lastDonation: value }, request.giveBy ?? today)) {
+          await reply(code, { answer: "yes", lastDonation: value }); // settles as resting
+          await store.transact([{ ...key, set: { chatStep: "end", chatLog: log(value) } }]);
+          return getChat(code);
+        }
+        ok = await next("illness", value, { chatLast: value === "no" ? null : value });
+      } else if (step === "illness") {
+        if (!["yes", "no", "centre"].includes(value)) throw new UserError(400, "Choose an answer.");
+        if (value === "yes") {
+          // Nothing about this answer is written down: only "no", and a pause, which can have many reasons.
+          await reply(code, { answer: "no" });
+          await store.transact([{ ...dk, when: { deleted: null }, set: { paused: true } }]);
+          return { ...await getChat(code), end: "private" };
+        }
+        await reply(code, { answer: "yes", lastDonation: alert.chatLast ?? null });
+        await store.transact([{ ...key, when: { chatStep: "illness" }, set: { chatStep: "levels", chatLog: log("private") } }]);
+        return getChat(code);
+      } else if (step === "levels") {
+        const levels = {};
+        for (const [name, [low, high]] of Object.entries(LEVELS)) {
+          const n = value?.[name] ?? null;
+          if (n === null) continue;
+          if (typeof n !== "number" || !(n >= low && n <= high)) throw new UserError(400, "Check the numbers and units, or leave them empty.");
+          levels[name] = n;
+        }
+        const given = Object.keys(levels).length > 0;
+        ok = await next("certificate", given ? "given" : "skip", { levels: given ? levels : null });
+      } else {
+        ok = await next("end", value === true ? "given" : "skip", { certificate: value === true || null });
+      }
+      if (ok) return getChat(code);
+      await nap(10 * i);
+    }
+    throw new UserError(503, "Please try again.");
+  }
+
+  // ---- Joining as a donor (public demo only) ----
+
+  /** Asks for as little as possible: no phone number and no address. */
+  async function join(run, body = {}) {
+    const data = await load(run);
+    if (data.meta.real) throw new UserError(403, "Joining works only in the public demo.");
+    const { group, sex, birthYear, km, maxKm, lastDonation = null, weightOk, consent, regular = false, key } = body;
+    const name = typeof body.name === "string" ? body.name.normalize("NFC").replace(/\s+/g, " ").trim() : "";
+    const today = indiaDate(now());
+    if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,19}$/u.test(name)) throw new UserError(400, "Enter a first name of up to 20 letters.");
+    if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
+    if (!["M", "F", "X"].includes(sex)) throw new UserError(400, "Choose an answer for the rest time.");
+    if (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > Number(today.slice(0, 4))) throw new UserError(400, "Enter the year you were born.");
+    if (![2, 5, 10, 20].includes(km)) throw new UserError(400, "Choose how far you live from the hospital.");
+    if (![5, 10, 25, 50].includes(maxKm)) throw new UserError(400, "Choose how far you can travel.");
+    if (lastDonation !== null && (!isDate(lastDonation) || lastDonation > today)) {
+      throw new UserError(400, "Enter the date you last gave blood. It cannot be in the future.");
+    }
+    if (consent !== true) throw new UserError(400, "We can add you only if you agree to be asked.");
+    const donor = {
+      name, group, sex, birthYear, maxKm, lastDonation, weightOk: weightOk === true, consent: true, regular: regular === true,
+      joined: true, numberStatus: "ok", numberWorks: true, missed: 0, openRequest: null, lastAskedAt: null,
+    };
+    const unable = whyNotAble(donor, now());
+    if (unable) throw new UserError(400, unable.code === "weight" ? "Donors must weigh at least 45 kg. Thank you for wanting to help." : "Donors must be 18 to 65, or up to 60 the first time. Thank you for wanting to help.");
+
+    const id = `j${idFor(key, run, name, group, sex, birthYear, km, maxKm, lastDonation, regular)}`;
+    const code = (d) => ({ code: [run, id, d.secret].join("~") });
+    const again = data.donors.find((d) => d.id === id && !d.deleted);
+    if (again) return code(again);
+    if (data.donors.filter((d) => d.joined).length >= MAX_JOINED) throw new UserError(429, "This demo has enough new donors. Please start a new one.");
+    // Only a rough place is kept: the distance they chose, in a random direction.
+    const row = { pk: runKey(run), sk: `DONOR#${id}`, id, ...donor, secret: secret(12), ...placeAt(HOSPITALS[0], km, Math.random() * 360), expires: expires() };
+    if (await store.transact([{ put: row }])) return code(row);
+    return code(await store.get(row.pk, row.sk)); // the same form arrived twice at once
+  }
+
+  async function loadMe(code) {
+    const [run, id, pass, extra] = String(code).split("~");
+    const wrong = new UserError(404, "This link is not right, or this donor has been deleted.");
+    if (!pass || extra !== undefined) throw wrong;
+    const data = await load(run);
+    const donor = data.donors.find((d) => d.id === id);
+    if (!donor?.joined || donor.deleted || donor.secret !== pass) throw wrong;
+    return { run, data, donor };
+  }
+
+  async function getMe(code) {
+    const { run, data, donor } = await loadMe(code);
+    const requests = new Map(data.requests.map((r) => [r.id, r]));
+    const alerts = data.alerts.filter((a) => a.donorId === donor.id && !a.failed);
+    return {
+      run, name: donor.name, group: donor.group, maxKm: donor.maxKm, paused: Boolean(donor.paused), regular: donor.regular,
+      reason: whyNotReady(donor, now()), restUntil: isResting(donor, indiaDate(now())) ? restUntil(donor) : null,
+      messages: alerts.filter((a) => !a.outcome && ["asking", "enough", "none_left"].includes(requests.get(a.requestId).status))
+        .filter((a) => a.reply === "yes" || (!a.reply && requests.get(a.requestId).status !== "enough"))
+        .map((a) => ({ code: a.code, group: requests.get(a.requestId).group, hospital: requests.get(a.requestId).hospital.name, said: a.reply ?? null })),
+      turns: data.bridges.flatMap((b) => b.turns.filter((t) => !t.done && t.donorId === donor.id)
+        .map((t) => ({ bridgeId: b.id, date: t.date, giveBy: t.giveBy, hospital: b.hospital.name }))),
+    };
+  }
+
+  async function changeMe(code, { paused, maxKm } = {}) {
+    const { donor } = await loadMe(code);
+    const set = {};
+    if (typeof paused === "boolean") set.paused = paused || null;
+    if ([5, 10, 25, 50].includes(maxKm)) set.maxKm = maxKm;
+    if (!Object.keys(set).length) throw new UserError(400, "Choose what to change.");
+    if (!await store.transact([{ pk: donor.pk, sk: donor.sk, when: { deleted: null }, set }])) throw new UserError(404, "This donor has been deleted.");
+    return getMe(code);
+  }
+
+  /** Free any place they hold, then remove everything that describes them. */
+  async function deleteMe(code) {
+    for (let i = 0; i < TRIES; i++) {
+      const { run, data, donor } = await loadMe(code);
+      const mine = data.alerts.filter((a) => a.donorId === donor.id);
+      const open = mine.find((a) => a.requestId === donor.openRequest);
+      if (open?.reply === "yes" && !open.outcome) {
+        try { await settleYes(run, open.requestId, donor.id, "withdrew"); } catch (error) { if (![404, 409].includes(error.status)) throw error; }
+        continue;
+      }
+      if (open && !open.reply && !open.failed) { await reply(open.code, { answer: "no" }); continue; }
+      await Promise.all([
+        ...mine.map((a) => store.transact([{ pk: a.pk, sk: a.sk, set: { name: GONE, levels: null, certificate: null, chatLog: null, chatLast: null, chatEnd: null } }])),
+        ...data.events.filter((e) => e.donorId === donor.id && e.text.startsWith(donor.name))
+          .map((e) => store.transact([{ pk: e.pk, sk: e.sk, set: { text: GONE + e.text.slice(donor.name.length) } }])),
+      ]);
+      const ok = await store.transact([{
+        pk: donor.pk, sk: donor.sk, when: { openRequest: null },
+        set: {
+          deleted: true, name: GONE, consent: false, secret: null, sex: null, birthYear: null, lastDonation: null,
+          weightOk: null, regular: null, lat: null, lon: null, maxKm: null, paused: null,
+        },
+      }]);
+      if (ok) return { deleted: true };
+      await nap(10 * i);
+    }
+    throw new UserError(503, "Please try again.");
+  }
+
+  // ---- Blood Bridge: a group of donors who take turns for one regular patient ----
+
+  async function loadBridge(run, bridgeId, viewer) {
+    const data = await load(run);
+    const bridge = data.bridges.find((b) => b.id === bridgeId);
+    if (!bridge) throw new UserError(404, "This Blood Bridge was not found.");
+    mustBeStaff(data.meta, viewer, bridge);
+    return { data, bridge };
+  }
+
+  async function createBridge(run, body = {}, viewer = null) {
+    const { group, hospitalId, everyDays, firstDate, key } = body;
+    const data = await load(run);
+    const hospital = HOSPITALS.find((h) => h.id === hospitalId);
+    if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
+    if (!hospital) throw new UserError(400, "Choose a hospital.");
+    mustBeStaff(data.meta, viewer, { hospital });
+    if (![15, 20, 30].includes(everyDays)) throw new UserError(400, "Choose how often blood is needed.");
+    mustBePlannable(firstDate);
+    const id = idFor(key, run, group, hospitalId, everyDays, firstDate);
+    if (data.bridges.some((b) => b.id === id)) return { id };
+    if (data.bridges.length >= MAX_BRIDGES) throw new UserError(429, "This demo has enough groups. Please start a new one.");
+    const bridge = { id, group, hospital, everyDays, firstDate, members: [], marks: {}, version: 0 };
+    const taken = new Set(data.bridges.flatMap((b) => b.members));
+    bridge.members = bridgeCandidates(bridge, data.donors.filter((d) => !taken.has(d.id)), now()).slice(0, BRIDGE_MAX).map((d) => d.id);
+    if (!bridge.members.length) throw new UserError(409, "No suitable donors were found for this group.");
+    const pk = runKey(run);
+    await store.transact([{ put: { pk, sk: `BRIDGE#${id}`, ...bridge, expires: expires() } }]);
+    return { id };
+  }
+
+  async function getBridge(run, bridgeId, viewer = null) {
+    const { data, bridge } = await loadBridge(run, bridgeId, viewer);
+    const donor = new Map(data.donors.map((d) => [d.id, d]));
+    const requests = new Map(data.requests.map((r) => [r.id, r]));
+    const person = (id) => id && { id, name: donor.get(id).name };
+    const next = bridge.turns.find((t) => !t.done)?.date;
+    const members = bridge.members.map((id) => donor.get(id)).filter((d) => !d.deleted);
+    const taken = new Set(data.bridges.flatMap((b) => b.members));
+    return {
+      id: bridge.id, group: bridge.group, hospital: bridge.hospital.name, everyDays: bridge.everyDays, atLeast: BRIDGE_MIN,
+      turns: bridge.turns.map((t) => ({
+        date: t.date, giveBy: t.giveBy, done: t.done, next: t.date === next, donor: person(t.donorId), backup: person(t.backupId),
+        request: t.requestId && { id: t.requestId, status: requests.get(t.requestId).status },
+        canAsk: !t.done && !t.donorId && !t.requestId && t.date <= addDays(indiaDate(now()), PLAN_TO),
+      })),
+      members: members.map((d) => ({
+        id: d.id, name: d.name, km: Math.max(1, Math.round(distanceKm(bridge.hospital, d))), joined: Boolean(d.joined),
+        turnOn: d.turnOn ?? null, away: whyNotAble(d, now())?.text ?? null,
+        restUntil: isResting(d, indiaDate(now())) ? restUntil(d) : null,
+      })),
+      canAdd: members.filter((d) => !whyNotAble(d, now())).length >= BRIDGE_MAX ? []
+        : bridgeCandidates(bridge, data.donors.filter((d) => !taken.has(d.id)), now()).slice(0, 3).map((d) => person(d.id)),
+    };
+  }
+
+  /** Save a change to the group, unless someone else changed it first. */
+  const saveBridge = (bridge, set, more = []) => store.transact([
+    { ...reqKey(bridge), when: { version: bridge.version }, set: { ...set, version: bridge.version + 1 } }, ...more,
+  ]);
+
+  async function changeTurn(run, bridgeId, { date, action, donorId } = {}, viewer = null) {
+    if (!["skip", "donated", "ask"].includes(action)) throw new UserError(400, "Choose what happened.");
+    for (let i = 0; i < TRIES; i++) {
+      const { data, bridge } = await loadBridge(run, bridgeId, viewer);
+      const turn = bridge.turns.find((t) => t.date === date);
+      if (!turn) throw new UserError(404, "This turn was not found.");
+      const mark = bridge.marks[date] ?? {};
+      const mine = turn.donorId === donorId && Boolean(donorId);
+      const view = () => getBridge(run, bridgeId, viewer);
+      const save = (change, more) => saveBridge(bridge, { marks: { ...bridge.marks, [date]: { ...mark, ...change } } }, more);
+      let ok;
+      if (action === "skip") {
+        if (mark.skip?.includes(donorId)) return view(); // pressed twice
+        if (turn.done || !mine) throw new UserError(409, "This turn has changed. Please look again.");
+        ok = await save({ skip: [...(mark.skip ?? []), donorId] });
+      } else if (action === "donated") {
+        if (turn.done && mine) return view();
+        if (turn.done || !mine) throw new UserError(409, "This turn has changed. Please look again.");
+        if (bridge.turns.find((t) => !t.done).date !== date) throw new UserError(409, "Record the earlier turn first.");
+        const { lastDonation = null } = data.donors.find((d) => d.id === donorId);
+        ok = await save({ donorId }, [{ ...donorKey(runKey(run), donorId), when: { lastDonation }, set: { lastDonation: turn.giveBy, missed: 0 } }]);
+      } else {
+        if (turn.requestId) return view();
+        if (turn.done || turn.donorId) throw new UserError(409, "This turn has changed. Please look again.");
+        // Someone outside the group: an ordinary planned request, which the hospital still confirms.
+        const { id } = await createRequest(run, {
+          group: bridge.group, units: 1, hospitalId: bridge.hospital.id, date, key: `${bridge.id}-${date}-${bridge.version}`,
+        }, mark.skip ?? []);
+        ok = await save({ requestId: id });
+      }
+      if (ok) return view();
+      await nap(10 * i);
+    }
+    throw new UserError(503, "Please try again.");
+  }
+
+  async function addMember(run, bridgeId, { donorId } = {}, viewer = null) {
+    for (let i = 0; i < TRIES; i++) {
+      const { data, bridge } = await loadBridge(run, bridgeId, viewer);
+      if (bridge.members.includes(donorId)) break;
+      const { canAdd } = await getBridge(run, bridgeId, viewer);
+      if (!canAdd.some((d) => d.id === donorId)) throw new UserError(409, "This donor cannot be added now.");
+      if (await saveBridge(bridge, { members: [...bridge.members, donorId] })) break;
+      await nap(10 * i);
+    }
+    return getBridge(run, bridgeId, viewer);
+  }
+
+  /** A donor who joined can give up their own turn. */
+  async function skipMyTurn(code, { bridgeId, date } = {}) {
+    const { run, data, donor } = await loadMe(code);
+    const turn = data.bridges.find((b) => b.id === bridgeId)?.turns.find((t) => t.date === date);
+    if (turn?.donorId === donor.id && !turn.done) await changeTurn(run, bridgeId, { date, action: "skip", donorId: donor.id });
+    return getMe(code);
+  }
+
+  // ---- Results ----
+
+  /** What happened, counted from this demo's own records. Nothing here is estimated. */
+  async function results(run, viewer = null) {
+    const data = await load(run);
+    mustBeStaff(data.meta, viewer);
+    const mayRead = (hospital) => !data.meta.real || worksAt(viewer, hospital.id);
+    const seconds = (from, to) => from && to ? Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000)) : null;
+    const requests = data.requests.filter((r) => r.confirmedAt && mayRead(r.hospital))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((r) => {
+        const alerts = data.alerts.filter((a) => a.requestId === r.id && !a.failed);
+        const yes = alerts.filter((a) => a.reply === "yes");
+        return {
+          id: r.id, group: r.group, units: r.units, hospital: r.hospital.name, status: r.status,
+          asked: alerts.length, saidYes: yes.length, came: yes.filter((a) => a.outcome === "donated").length,
+          didNotCome: yes.filter((a) => ["no-show", "withdrew"].includes(a.outcome)).length,
+          firstYes: seconds(r.confirmedAt, yes.map((a) => a.repliedAt).filter(Boolean).sort()[0]),
+          enough: seconds(r.confirmedAt, r.enoughAt),
+        };
+      });
+    const total = (field) => requests.reduce((sum, r) => sum + r[field], 0);
+    const bridges = data.bridges.filter((b) => mayRead(b.hospital));
+    return {
+      waitSeconds, requests,
+      totals: { asked: total("asked"), saidYes: total("saidYes"), came: total("came"), didNotCome: total("didNotCome") },
+      bridgeTurnsDone: bridges.flatMap((b) => b.turns).filter((t) => t.done).length, bridges: bridges.length,
+    };
+  }
+
   return {
+    getChat, chat, onWay, join, getMe, changeMe, deleteMe, skipMyTurn, createBridge, getBridge, changeTurn, addMember, results,
     checkStaff, createDemo, overview, createRequest, getRequest, confirmRequest, cancelRequest,
     ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival, withdraw,
   };

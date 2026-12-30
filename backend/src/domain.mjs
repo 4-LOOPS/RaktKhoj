@@ -20,6 +20,14 @@ export const ASKS_PER_MISSING = 3;
 export const SPARE_DONORS = 1;
 export const MISSED_LOWER = 2;
 export const MISSED_PAUSE = 3;
+// Planned treatment: blood is given this many days before, which leaves time for testing.
+export const LAB_DAYS = 2;
+export const PLAN_FROM = 3;
+export const PLAN_TO = 30;
+// Blood Bridge: a group of donors who take turns for one regular patient.
+export const BRIDGE_MIN = 8;
+export const BRIDGE_MAX = 10;
+export const BRIDGE_TURNS = 6;
 const ASK_GAP_MS = 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -61,6 +69,12 @@ export function distanceKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
+/** The place this many km from a point, in this direction. */
+export function placeAt({ lat, lon }, km, degrees) {
+  const a = rad(degrees);
+  return { lat: lat + (km * Math.cos(a)) / 111.2, lon: lon + (km * Math.sin(a)) / (111.2 * Math.cos(rad(lat))) };
+}
+
 /** Compass direction rounded to 45 degrees, so a home cannot be pinpointed. */
 export function roughDirection(from, to) {
   const y = (to.lon - from.lon) * Math.cos(rad(from.lat));
@@ -68,27 +82,37 @@ export function roughDirection(from, to) {
   return ((Math.round(deg / 45) * 45) + 360) % 360;
 }
 
-/** Why this donor cannot be asked for anything right now, or null if ready. */
-export function whyNotReady(donor, now) {
-  const today = indiaDate(now);
-  const year = Number(today.slice(0, 4));
+/** Why this donor cannot be on the list at all for now, whatever the date of giving. */
+export function whyNotAble(donor, now) {
+  const year = Number(indiaDate(now).slice(0, 4));
   const oldestAge = year - donor.birthYear;
   if (!donor.consent) return { code: "no-consent", text: "Has not agreed to alerts" };
+  if (donor.paused) return { code: "paused", text: "Paused by the donor" };
   if (donor.numberStatus === "bad") return { code: "bad-number", text: "Number not working" };
   if (oldestAge - 1 < 18) return { code: "age", text: "Must be 18 or older" };
   if (oldestAge > (donor.lastDonation ? 65 : 60)) return { code: "age", text: "Above the donor age limit" };
   if (!donor.weightOk) return { code: "weight", text: "Below 45 kg" };
-  if (isResting(donor, today)) return { code: "resting", text: "Resting", until: restUntil(donor) };
+  return null;
+}
+
+/** Why this donor cannot be asked right now, or null if ready. `on` is the day they would give blood. */
+export function whyNotReady(donor, now, on = indiaDate(now)) {
+  const unable = whyNotAble(donor, now);
+  if (unable) return unable;
+  if (isResting(donor, on)) return { code: "resting", text: "Resting", until: restUntil(donor) };
   if (donor.openRequest) return { code: "busy", text: "Already helping or being asked" };
+  // Giving now would leave them resting on their turn for a regular patient.
+  if (donor.turnOn && addDays(on, restDays(donor.sex)) > donor.turnOn) return { code: "bridge", text: "Saved for a regular patient" };
   if (donor.missed >= MISSED_PAUSE) return { code: "unconfirmed", text: "Not confirmed lately" };
   if (donor.lastAskedAt && now - donor.lastAskedAt < ASK_GAP_MS) return { code: "asked", text: "Asked recently" };
   return null;
 }
 
 /** Same check, plus group and distance for one request. */
-export function whyNotAsked(donor, { group, hospital }, now) {
+export function whyNotAsked(donor, { group, hospital, giveBy, exclude }, now) {
   if (!CAN_ASK[group].includes(donor.group)) return { code: "group", text: "Different blood group" };
-  const reason = whyNotReady(donor, now);
+  if (exclude?.includes(donor.id)) return { code: "turn", text: "Already said they cannot come that day" };
+  const reason = whyNotReady(donor, now, giveBy ?? undefined);
   if (reason) return reason;
   const km = distanceKm(hospital, donor);
   if (km > donor.maxKm) return { code: "travel", text: `Travels up to ${donor.maxKm} km` };
@@ -125,4 +149,45 @@ export function nextDonors(donors, request, alreadyAsked, wave, now) {
     }
   }
   return { radius: null, list: [] };
+}
+
+// ---- Blood Bridge ----
+
+/** Donors who could join this group, nearest first. Same blood group only. */
+export const bridgeCandidates = (bridge, donors, now) => donors
+  .filter((d) => d.group === bridge.group && d.regular !== false && !bridge.members.includes(d.id) &&
+    !whyNotAble(d, now) && d.missed < MISSED_PAUSE && distanceKm(bridge.hospital, d) <= Math.min(d.maxKm, RADII.at(-1)))
+  .sort((a, b) => distanceKm(bridge.hospital, a) - distanceKm(bridge.hospital, b));
+
+/**
+ * Who gives on each date. Worked out again every time from what is known, so it is never out of date.
+ * Each turn goes to the member who has been ready longest. Changing one turn never changes an earlier one.
+ */
+export function planTurns(bridge, donors, requests, now) {
+  const members = donors.filter((d) => bridge.members.includes(d.id) && d.group === bridge.group && !whyNotAble(d, now));
+  const last = new Map(members.map((d) => [d.id, d.lastDonation ?? null]));
+  const turns = [];
+  for (let i = 0, open = 0; open < BRIDGE_TURNS; i++) {
+    const date = addDays(bridge.firstDate, i * bridge.everyDays);
+    const giveBy = addDays(date, -LAB_DAYS);
+    const mark = bridge.marks[date] ?? {};
+    const outside = mark.requestId ? requests.find((r) => r.id === mark.requestId && r.status !== "cancelled") : null;
+    const turn = { date, giveBy, donorId: null, backupId: null, requestId: outside?.id ?? null, done: false };
+    if (mark.donorId || outside?.status === "closed") {
+      turns.push({ ...turn, donorId: mark.donorId ?? null, done: true });
+      continue;
+    }
+    open++;
+    if (!outside) {
+      const until = (d) => restUntil({ sex: d.sex, lastDonation: last.get(d.id) }) ?? "";
+      const [first, second] = members
+        .filter((d) => !mark.skip?.includes(d.id) && until(d) <= giveBy)
+        .sort((a, b) => until(a).localeCompare(until(b)) || distanceKm(bridge.hospital, a) - distanceKm(bridge.hospital, b));
+      if (first) last.set(first.id, giveBy);
+      turn.donorId = first?.id ?? null;
+      turn.backupId = second?.id ?? null;
+    }
+    turns.push(turn);
+  }
+  return turns;
 }

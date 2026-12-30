@@ -46,10 +46,12 @@ export const clock = (iso: string, locale = "en-IN") =>
   new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 export const day = (date: string, locale = "en-IN") =>
   new Date(`${date}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+/** Today in India plus some days, as YYYY-MM-DD. */
+export const dateIn = (days: number) => new Date(Date.now() + 5.5 * 36e5 + days * 864e5).toISOString().slice(0, 10);
 export function when(iso: string, words = { locale: "en-IN", today: "today", tomorrow: "tomorrow" }) {
   const d = new Date(iso);
   const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
-  const name = days === 0 ? words.today : days === 1 ? words.tomorrow : d.toLocaleDateString(words.locale, { weekday: "long" });
+  const name = days === 0 ? words.today : days === 1 ? words.tomorrow : d.toLocaleDateString(words.locale, days > 6 ? { day: "numeric", month: "long" } : { weekday: "long" });
   return words.locale === "hi-IN" ? `${name} ${clock(iso, words.locale)}` : `${clock(iso)} ${name}`;
 }
 

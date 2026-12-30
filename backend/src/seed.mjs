@@ -1,14 +1,5 @@
 // Invented people only. Positions are around a made-up city centre.
-import { GROUPS, HOSPITALS, addDays, indiaDate } from "./domain.mjs";
-
-const place = (km, degrees) => {
-  const { lat, lon } = HOSPITALS[0];
-  const a = (degrees * Math.PI) / 180;
-  return {
-    lat: lat + (km * Math.cos(a)) / 111.2,
-    lon: lon + (km * Math.sin(a)) / (111.2 * Math.cos((lat * Math.PI) / 180)),
-  };
-};
+import { GROUPS, HOSPITALS, addDays, indiaDate, placeAt } from "./domain.mjs";
 
 // name, group, sex, birth year, km, direction, days since last donation (null = never), extras
 const STORY = [
@@ -32,6 +23,12 @@ const STORY = [
   ["Grace", "O-", "F", 1989, 16, 190, 45],
 ];
 
+// Extra B+ donors, so that a Blood Bridge group has enough people.
+const REGULAR = [
+  ["Kunal", "B+", "M", 1990, 3.2, 75, 160], ["Sana", "B+", "F", 1996, 4.1, 190, 210],
+  ["Dev", "B+", "M", 1986, 6.7, 330, null], ["Ritu", "B+", "F", 1993, 8.8, 120, 155],
+];
+
 const MORE = `Aarav Bhavna Chetan Divya Eshan Fatima Gopal Heena Ishaan Jaya Kabir Leela Manoj Neha
 Omkar Pooja Qasim Rekha Sameer Sneha Tarun Uma Varun Wasim Yamini Zubin Amrit Bela Charu Dinesh
 Ekta Firoz Gita Hari Indu Jatin Kiran Lokesh Maya Naveen Parul Rohit`.split(/\s+/);
@@ -43,10 +40,11 @@ export function sampleDonors(now) {
     name, GROUPS.filter((g) => g !== "B-" && g !== "O-")[i % 6], i % 2 ? "F" : "M", 1970 + ((i * 7) % 34),
     1 + ((i * 37) % 240) / 10, (i * 67) % 360, i % 5 === 0 ? 20 + i : i % 4 === 0 ? null : 130 + i * 5,
   ]));
+  rows.push(...REGULAR);
   return rows.map(([name, group, sex, birthYear, km, dir, days, extra], i) => ({
     id: `d${String(i + 1).padStart(2, "0")}`,
     name, group, sex, birthYear,
-    ...place(km, dir),
+    ...placeAt(HOSPITALS[0], km, dir),
     maxKm: 50,
     weightOk: true,
     consent: true,

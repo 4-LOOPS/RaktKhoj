@@ -1,6 +1,6 @@
 # Demo script
 
-Just over 3 minutes. One person can do it all, but two is easier: one speaks, one presses.
+About 4 minutes. One person can do it all, but two is easier: one speaks, one presses.
 
 **Website:** <https://main.d2hrnj0vplm7sv.amplifyapp.com>
 
@@ -35,17 +35,17 @@ Say the words in your own way. Names in **bold** are what you press.
 
 **Press:** **See the live request**.
 
-### 4. Donors answer (45 seconds)
+### 4. Donors answer on WhatsApp (75 seconds)
 
 **Show:** the live page, with "Asked 3 donors within 5 km. 1 number did not work".
 
 > It asked only three suitable donors, all within five kilometres. A fourth number did not work, so it skipped that one by itself. In this demo it waits twenty seconds for answers. Real use would wait about five minutes.
 
-**Press:** **Next: answer as the donors**, then **Asha**, then **Yes, I can go**, then **I have never given**, then **Send my yes**.
+**Press:** **Next: answer as the donors**, then **Asha**, then **Willing**. Answer: **B−**, weight 60 and **Send**, **No, not in 120 days**, **No**.
 
-> This is what Asha sees on her phone. She can read it in Hindi too. We ask when she last gave blood, because she may have donated somewhere else.
+> This is a preview of what Asha would get on WhatsApp. She can read it in Hindi too. If she is willing, we ask a few quick questions: her blood group, her weight, when she last gave, and any blood illness. That last answer is never saved. Now her place is saved, and test results or an old certificate are optional.
 
-**Press:** **Back to all donors (demo)**. Do the same for **Ravi**, then go back again.
+**Press:** **Skip** twice, then **Back to all donors (demo)**. Do the same for **Ravi**, but go back as soon as it says "Your place is saved". His question says 90 days instead of 120, because men need less rest.
 
 ### 5. It looks farther away (25 seconds)
 
@@ -53,7 +53,7 @@ Say the words in your own way. Names in **bold** are what you press.
 
 > We have two yeses, but we want three: two units, plus one spare in case someone can't come. The time ran out, so it asked three more people, now within ten kilometres. Nobody pressed anything.
 
-**Press:** any donor marked "Waiting for an answer". Say yes for them in the same way, then go back.
+**Press:** any donor marked "Waiting for an answer". Answer in the same way until "Your place is saved", then go back.
 
 ### 6. It stops (15 seconds)
 
@@ -83,8 +83,13 @@ Say the words in your own way. Names in **bold** are what you press.
 
 ## Extra things to show, if asked
 
-- **A donor changes their mind.** Open a donor who said yes and press **I can no longer come**. With a spare donor, nobody else is asked. Without enough donors, asking starts again.
-- **Hindi.** On a donor's message, press **हिंदी** at the top. Press **English** before you finish, because the browser remembers it.
+- **A donor changes their mind.** Open a donor who said yes, press **Directions, on the way, or cannot come**, then **I can no longer come**. With a spare donor, nobody else is asked. Without enough donors, asking starts again.
+- **Blood Bridge.** On the first demo page, press **Blood Bridge**, then **Find the group**. Press **Cannot come** and the backup takes the turn. Say: "Some patients need blood every few weeks. Ten donors take turns, so the family does not search each time."
+- **Become a donor.** On the first demo page, press **Become a donor**. Use a made-up name. Show that donors can pause or delete themselves.
+- **Plan ahead.** On the family page, choose **On a planned date** for an operation or delivery.
+- **Certificate.** After pressing **Donated**, open that donor again and press **See my thank-you certificate**.
+- **Results.** On the hospital page, press **See the results**. These are only this demo's own numbers.
+- **Hindi.** On a donor's chat, press **हिंदी** at the top. Press **English** before you finish, because the browser remembers it.
 - **Speaking.** On the family page, press **हिंदी में बोलें** and say: "City Hospital mein do unit B negative, kal tak." Try this in the room first, because noise can confuse it.
 
 Do not show the team link. It contains a private key, sends a real message and needs a staff sign-in.
@@ -104,7 +109,7 @@ By blood group, distance, how long since they last gave, whether their number wo
 Donors' phone numbers and addresses are never shown. When a real message is used, only signed-in staff of that hospital see first names.
 
 **Does it send real messages?**
-The public demo does not. Our team version can send a Telegram message to our own phone. WhatsApp is prepared but not switched on.
+The public demo does not. Our team version can send a Telegram message to our own phone. The WhatsApp chat is a simulation. Real WhatsApp messages need a Meta business account, which we have not set up yet.
 
 **Which AWS services does it use?**
 Amplify for the website, API Gateway and Lambda for actions, DynamoDB for records, Step Functions for asking and waiting, and Cognito for staff sign-in.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { call, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
+import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
-import { Blood, ErrorNote, Icon, Loading, NeverPay, STATUS, clock, plain, plural, useStep, when } from "./ui";
+import { Blood, ErrorNote, Icon, Loading, NeverPay, STATUS, clock, dateIn, day, plain, plural, useStep, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 const TIMES = [[6, "In 6 hours"], [12, "In 12 hours"], [24, "In 1 day"], [48, "In 2 days"]] as const;
@@ -10,12 +10,12 @@ export function NewRequest({ run }: { run: string }) {
   const { data, error } = useData<Overview>(`/runs/${run}`);
   const [group, setGroup] = useState<Group | null>(null);
   const [units, setUnits] = useState<number | null>(2);
-  const [hours, setHours] = useState<number | null>(12);
+  const [hours, setHours] = useState<number | "date" | null>(12);
+  const [date, setDate] = useState("");
   const [hospital, setHospital] = useState("");
   const [heard, setHeard] = useState<string | null>(null);
   const send = useAction();
-  // Sent with the request, so trying again after a lost connection does not make a second one.
-  const [key] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""));
+  const [key] = useState(newKey);
   const fill = (speech: string, h: Heard) => {
     setHeard(speech);
     setGroup(h.group as Group | null);
@@ -54,9 +54,11 @@ export function NewRequest({ run }: { run: string }) {
 
   // After speaking, nothing is filled in unless it was heard.
   const chosen = hospital || (heard === null ? data.hospitals[0].id : "");
-  const missing = [!units && "units", !hours && "time", !chosen && "hospital"].filter(Boolean);
+  const missing = [!units && "units", (!hours || (hours === "date" && !date)) && (hours ? "date" : "time"), !chosen && "hospital"].filter(Boolean);
   const submit = () => send.run(async () => {
-    const { id } = await call<{ id: string }>(`/runs/${run}/requests`, { group, units, hours, hospitalId: chosen, key });
+    const { id } = await call<{ id: string }>(`/runs/${run}/requests`, {
+      group, units, hospitalId: chosen, key, ...(hours === "date" ? { date } : { hours }),
+    });
     location.hash = `/d/${run}/live/${id}`;
   });
   return (
@@ -80,7 +82,13 @@ export function NewRequest({ run }: { run: string }) {
           {TIMES.map(([h, label]) => (
             <label key={h}><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} /><span>{label}</span></label>
           ))}
+          <label className="wide"><input type="radio" name="hours" checked={hours === "date"} onChange={() => setHours("date")} /><span>On a planned date</span></label>
         </div>
+        {hours === "date" && <>
+          <label className="field">Date of the treatment
+            <input type="date" required min={dateIn(3)} max={dateIn(30)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <p className="quiet">For an operation, a delivery or a regular treatment, 3 to 30 days ahead. Donors give blood at least 2 days before, which leaves time for testing.</p>
+        </>}
       </fieldset>
       <fieldset>
         <legend>Which hospital?</legend>
@@ -90,7 +98,9 @@ export function NewRequest({ run }: { run: string }) {
           ))}
         </div>
       </fieldset>
-      {missing.length > 0 && <p className="error" role="status">We did not hear this clearly: {missing.join(", ")}. Please choose.</p>}
+      {missing.length > 0 && (heard === null || hours === "date"
+        ? <p className="quiet" role="status">Still to choose: {missing.join(", ")}.</p>
+        : <p className="error" role="status">We did not hear this clearly: {missing.join(", ")}. Please choose.</p>)}
       <button className="btn main" onClick={submit} disabled={send.busy || missing.length > 0}>
         {send.busy ? "Sending…" : heard === null ? "Send to the hospital" : "This is right. Send to the hospital"}</button>
       <ErrorNote>{send.error}</ErrorNote>
@@ -211,7 +221,7 @@ export function Live({ run, id }: { run: string; id: string }) {
         <p className="state">{r.status !== "waiting" && r.status !== "cancelled" && <Icon name="check" size={20} />}
           {r.status === "waiting" || r.status === "cancelled" ? STATUS[r.status] : `Confirmed by ${r.hospital.name}`}</p>
         <h1 role="status">{title}</h1>
-        <p><Blood group={r.group} /> red cells, {plural(r.units, "unit")}, by {when(r.neededBy)}</p>
+        <p><Blood group={r.group} /> red cells, {plural(r.units, "unit")}, {r.giveBy ? `for ${day(r.neededBy.slice(0, 10))}. Donors give by ${day(r.giveBy)}` : `by ${when(r.neededBy)}`}</p>
         {r.status !== "waiting" && r.status !== "cancelled" && <Rings r={r} />}
       </section>
       <div className="page narrow">
@@ -238,7 +248,7 @@ export function Live({ run, id }: { run: string; id: string }) {
           {coming.map((c) => (
             <div className="row" key={c.donorId}>
               <span className="badge"><Blood group={c.group} /></span>
-              <span><b>{c.name ?? "Donor"}</b><br />{c.outcome === "donated" ? "Donated. Thank you" : `About ${c.km} km away`}</span>
+              <span><b>{c.name ?? "Donor"}</b><br />{c.outcome === "donated" ? "Donated. Thank you" : c.onWay ? "On the way" : `About ${c.km} km away`}</span>
             </div>
           ))}
         </section>}

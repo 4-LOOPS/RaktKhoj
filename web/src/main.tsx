@@ -2,9 +2,13 @@ import "@fontsource-variable/anek-devanagari";
 import "@fontsource-variable/anek-latin";
 import { StrictMode, useEffect, useRef, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { DonorInbox, DonorReply } from "./donor";
+import { BridgePage, Bridges } from "./bridge";
+import { Chat } from "./chat";
+import { Certificate, DonorInbox, DonorReply } from "./donor";
 import { Live, NewRequest } from "./family";
 import { DonorListPage, Desk } from "./hospital";
+import { Join, MyPage } from "./join";
+import { ResultsPage } from "./results";
 import { Hub, Start } from "./start";
 import { finishSignIn, signOut, useSignedIn } from "./signin";
 import { ErrorNote, Icon } from "./ui";
@@ -29,18 +33,24 @@ function App({ problem }: { problem: string }) {
 
   const [, area, run, view, id] = path.split("/");
   let screen;
-  if (area === "a" && run) screen = <DonorReply key={run} code={run} />;
+  if (area === "a" && run && view === "certificate") screen = <Certificate key={run} code={run} />;
+  else if (area === "a" && run && view === "chat") screen = <Chat key={run} code={run} />;
+  else if (area === "me" && run) screen = <MyPage key={run} code={run} />;
+  else if (area === "a" && run) screen = <DonorReply key={run} code={run} />;
   else if (area === "d" && run) {
     if (view === "ask") screen = <NewRequest run={run} />;
     else if (view === "live" && id) screen = <Live key={id} run={run} id={id} />;
     else if (view === "hospital") screen = <Desk run={run} selected={id} />;
     else if (view === "list") screen = <DonorListPage run={run} requestId={id} />;
+    else if (view === "join") screen = <Join run={run} />;
+    else if (view === "bridge") screen = id ? <BridgePage key={id} run={run} id={id} /> : <Bridges run={run} />;
+    else if (view === "results") screen = <ResultsPage run={run} />;
     else if (view === "donors") screen = <DonorInbox run={run} />;
     else screen = <Hub run={run} />;
   } else screen = <Start />;
 
   const inDemo = area === "d" && run;
-  const tab = view === "list" ? "hospital" : view === "live" ? "ask" : view;
+  const tab = ["list", "bridge", "results"].includes(view) ? "hospital" : view === "join" ? "donors" : view === "live" ? "ask" : view;
   const tabs = [["ask", "Family"], ["hospital", "Hospital"], ["donors", "Donors"]];
   return (
     <>

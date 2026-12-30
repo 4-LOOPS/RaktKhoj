@@ -36,8 +36,8 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 1. Press **Try the demo**, then **Family**. Choose B−, 2 units, City Hospital.
 2. As **Hospital**, confirm the request. Three donors within 5 km are asked, and one phone number fails.
-3. As **Donors**, answer yes for two of them within 20 seconds.
-4. Wait. Three more donors are asked, now within 10 km. Answer yes for one.
+3. As **Donors**, open two of them, press **Willing** and answer the short WhatsApp questions. More donors may be asked after 20 seconds. That is fine.
+4. Wait. Three more donors are asked, now within 10 km. Do the same for one.
 5. Asking stops at three: two units plus one spare donor.
 6. As **Hospital**, mark a donor as **Donated**, then open the donor list. That donor is now resting.
 
@@ -53,6 +53,16 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 | Messages | n8n (Telegram or WhatsApp), for the team only | Simulated phones |
 
 **Who needs to sign in:** the public demo is open to everyone and uses only invented people. A demo that sends a real message is protected. Only signed-in staff of the right hospital can confirm or cancel its requests, record arrivals, or see donors. Families and donors never sign in. To try it on your computer, open <http://localhost:5173/#/team/local> and start a demo.
+
+**The WhatsApp questions:** a donor who is willing is asked for their blood group, weight, last donation and any blood illness, one question at a time. Their place is saved after that. Haemoglobin, platelets, WBC and an old donation certificate are optional. The weight and the illness answer are not saved, and a chosen certificate stays on the donor's phone. **This is a simulated chat:** no real WhatsApp message is sent. A real one needs a Meta business account, and the server already decides the questions, so it can use the same steps.
+
+**Plan ahead:** a family can choose a treatment date 3 to 30 days away. Donors give at least 2 days before, and people whose rest ends in time can be asked too.
+
+**Blood Bridge:** up to 10 donors take turns for one patient who needs blood regularly. The plan respects rest times and names a backup. If the whole group is out, an ordinary request asks others. Members with a turn soon are not used for emergencies.
+
+**Joining as a donor:** works in the public demo, with a made-up name and no phone number or address. Donors can pause or delete themselves. Deleting removes their name and details everywhere in that demo.
+
+**Results:** counted only from what happened in that demo.
 
 **Speaking a request:** a family can say the request in Hindi, Hinglish or English. The browser turns the speech into text, and fixed rules in [web/src/heard.ts](web/src/heard.ts) pick out the details. Anything unclear is left empty, never guessed, and the family checks every detail before sending. The button is hidden in browsers without speech recognition.
 
@@ -144,7 +154,9 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 - In a protected demo, only staff see donors' first names. Anyone with the link to a request can still see its blood group, hospital and progress, and each donor's blood group and rough distance.
 - Red cells only.
-- Only the donor's page and speaking a request have Hindi. A Hindi speaker still needs to check the wording.
+- The donors in a Blood Bridge group agree at once, because they are invented. A doctor must decide who suits a regular patient.
+- The 2 days for testing and the haemoglobin warning below 12.5 g/dL are demo settings for a blood centre to check.
+- Only the donor pages, the WhatsApp questions and speaking a request have Hindi. A Hindi speaker still needs to check the wording.
 - Speech can be misheard, and some browsers send the sound to their maker, such as Google, to turn it into text.
 - Each demo's link works for about a day. Anyone with the link can use that demo.
 - A doctor or blood centre has not reviewed the matching rules.

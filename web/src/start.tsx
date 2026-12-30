@@ -56,6 +56,10 @@ export function Hub({ run }: { run: string }) {
           <span>See the <Blood group={latest.group} /> request: {STATUS[latest.status].toLowerCase()}, {latest.accepted} of {latest.target} said yes</span>
         </a>
       )}
+      <h2>More to try</h2>
+      {!data.staffOnly && <a className="card" href={`${base}/join`}><span><b>Become a donor</b><br />Join, pause or delete yourself</span></a>}
+      <a className="card" href={`${base}/bridge`}><span><b>Blood Bridge</b><br />Donors take turns for a regular patient</span></a>
+      <a className="card" href={`${base}/results`}><span><b>Results</b><br />See what happened in this demo</span></a>
     </div>
   );
 }
