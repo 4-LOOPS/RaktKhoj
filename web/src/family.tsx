@@ -14,6 +14,8 @@ export function NewRequest({ run }: { run: string }) {
   const [hospital, setHospital] = useState("");
   const [heard, setHeard] = useState<string | null>(null);
   const send = useAction();
+  // Sent with the request, so trying again after a lost connection does not make a second one.
+  const [key] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""));
   const fill = (speech: string, h: Heard) => {
     setHeard(speech);
     setGroup(h.group as Group | null);
@@ -54,7 +56,7 @@ export function NewRequest({ run }: { run: string }) {
   const chosen = hospital || (heard === null ? data.hospitals[0].id : "");
   const missing = [!units && "units", !hours && "time", !chosen && "hospital"].filter(Boolean);
   const submit = () => send.run(async () => {
-    const { id } = await call<{ id: string }>(`/runs/${run}/requests`, { group, units, hours, hospitalId: chosen });
+    const { id } = await call<{ id: string }>(`/runs/${run}/requests`, { group, units, hours, hospitalId: chosen, key });
     location.hash = `/d/${run}/live/${id}`;
   });
   return (

@@ -36,6 +36,8 @@ export interface DonorList { group: Group | null; donors: DonorRow[] }
 
 const BASE = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
+const WAIT_MS = 20_000;
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
@@ -48,14 +50,20 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   if (pass) headers.authorization = `Bearer ${pass}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), WAIT_MS);
   try {
     res = await fetch(BASE + (pass ? "/staff" : "") + path, {
-      headers, ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
+      headers, signal: stop.signal, ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
     });
   } catch {
-    throw new Error("Cannot connect. Check your internet and try again.");
+    clearTimeout(timer);
+    throw new Error(stop.signal.aborted
+      ? "The internet is very slow, so we stopped waiting. Please try again."
+      : "Cannot connect. Check your internet and try again.");
   }
   const data = await res.json().catch(() => null);
+  clearTimeout(timer);
   if (res.status === 401 && pass) {
     forget();
     throw new ApiError(401, "Your sign-in has ended. Please sign in again.");

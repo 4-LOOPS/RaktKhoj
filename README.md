@@ -56,6 +56,8 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 **Speaking a request:** a family can say the request in Hindi, Hinglish or English. The browser turns the speech into text, and fixed rules in [web/src/heard.ts](web/src/heard.ts) pick out the details. Anything unclear is left empty, never guessed, and the family checks every detail before sending. The button is hidden in browsers without speech recognition.
 
+**On weak internet:** the website stops waiting after 20 seconds and lets people try again. Sending the same request twice from one form makes only one request. The whole story also works with only a keyboard.
+
 The matching rules are in [backend/src/domain.mjs](backend/src/domain.mjs). DynamoDB transactions make sure that two people cannot take the last place, and that nobody is asked after the request stops.
 
 ## Test

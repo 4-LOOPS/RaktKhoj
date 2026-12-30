@@ -1,5 +1,5 @@
 // Everything the website can do. Works with either store.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   ASKS_PER_MISSING, CAN_ASK, GROUPS, HOSPITALS, distanceKm, indiaDate, isDate, isResting,
   nextDonors, restUntil, roughDirection, targetFor, whyNotAsked, whyNotReady,
@@ -142,16 +142,21 @@ export function createService({ store, startWaves, notify = async () => {}, now 
 
   async function createRequest(run, body = {}) {
     const { requests } = await load(run);
-    if (requests.length >= MAX_REQUESTS) throw new UserError(429, "This demo is full. Please start a new one.");
-    const { group, units, hospitalId, hours } = body;
+    const { group, units, hospitalId, hours, key } = body;
     const hospital = HOSPITALS.find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!Number.isInteger(units) || units < 1 || units > 6) throw new UserError(400, "Choose between 1 and 6 units.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
     if (![6, 12, 24, 48].includes(hours)) throw new UserError(400, "Choose when the blood is needed.");
-    const id = secret(6).replace(/[^A-Za-z0-9]/g, "x");
+    // The form sends one key each time it is opened. If the answer is lost and the family sends again,
+    // the same key and details give the same id, so no second request is made. Changed details do.
+    const sameAgain = typeof key === "string" && /^[\w-]{16,64}$/.test(key);
+    const seed = sameAgain ? createHash("sha256").update([run, key, group, units, hospitalId, hours].join("|")).digest() : randomBytes(6);
+    const id = seed.toString("base64url").slice(0, 8).replace(/[^A-Za-z0-9]/g, "x");
+    if (requests.some((r) => r.id === id)) return { id };
+    if (requests.length >= MAX_REQUESTS) throw new UserError(429, "This demo is full. Please start a new one.");
     const pk = runKey(run);
-    await store.transact([
+    const ops = [
       {
         put: {
           pk, sk: `REQ#${id}`, id, group, units, hospital, target: targetFor(units), accepted: 0, donated: 0,
@@ -161,8 +166,12 @@ export function createService({ store, startWaves, notify = async () => {}, now 
         },
       },
       rowEvent(pk, id, `Request sent to ${hospital.name} to check`),
-    ]);
-    return { id };
+    ];
+    for (let i = 0; i < TRIES; i++) {
+      if (await store.transact(ops) || await store.get(pk, `REQ#${id}`)) return { id };
+      await nap(10 * i);
+    }
+    throw new UserError(503, "Please try again.");
   }
 
   async function getRequest(run, requestId, viewer = null) {

@@ -41,7 +41,7 @@ export function DonorReply({ code }: { code: string }) {
   const [last, setLast] = useState<"never" | "date" | null>(null);
   const [date, setDate] = useState("");
   const act = useAction();
-  useStep(a && (a.state === "open" ? step : "settled"));
+  useStep(a && (a.state === "open" ? step : a.state));
   if (!a) return <Loading error={error} />;
 
   const t = TEXT[lang];

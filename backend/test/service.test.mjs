@@ -285,6 +285,21 @@ for (const [name, open] of Object.entries(stores)) describe(name, () => {
     assert.equal((await s.withdraw(c.code)).state, "ended");
   });
 
+  test("sending the same request again after a lost answer does not make a second one", async () => {
+    const { s, run, id } = await setup({ confirm: false });
+    const body = { group: "O+", units: 1, hospitalId: "city", hours: 6, key: "a-key-from-the-form-1" };
+    const ids = (await Promise.all([1, 2, 3].map(() => s.createRequest(run, body)))).map((r) => r.id);
+    ids.push((await s.createRequest(run, body)).id);
+    assert.equal(new Set(ids).size, 1);
+    assert.equal((await s.getRequest(run, ids[0])).events.length, 1);
+
+    const changed = (await s.createRequest(run, { ...body, group: "O-" })).id; // never answer with the wrong details
+    assert.equal((await s.getRequest(run, changed)).group, "O-");
+    const newForm = (await s.createRequest(run, { ...body, key: "a-key-from-the-form-2" })).id;
+    assert.equal(new Set([id, ids[0], changed, newForm]).size, 4);
+    assert.equal((await s.overview(run)).requests.length, 4);
+  });
+
   test("a confirmed number makes a paused donor ready", async () => {
     const { s, run, donor } = await setup();
     const kavita = await donor("Kavita");
