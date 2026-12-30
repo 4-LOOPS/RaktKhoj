@@ -1,17 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { call, newKey, useAction, useData, type Group, type Me } from "./api";
-import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
 import { JOIN } from "./join-text";
-import { Blood, ErrorNote, Loading, dateIn, day, plain, useStep } from "./ui";
+import { Blood, ErrorNote, Loading, dateIn, day, plain, useLang, useStep } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
-
-function useLang() {
-  const [lang, setLang] = useState<Lang>(savedLang);
-  const other: Lang = lang === "en" ? "hi" : "en";
-  const button = <button type="button" className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>;
-  return { lang, t: JOIN[lang], locale: TEXT[lang].locale, button };
-}
 
 /** One question with a few answers to choose from. */
 function Choose<T extends string | number>({ title, name, options, value, onChange, children }: {
@@ -31,7 +23,8 @@ function Choose<T extends string | number>({ title, name, options, value, onChan
 }
 
 export function Join({ run }: { run: string }) {
-  const { lang, t, button } = useLang();
+  const { lang, button } = useLang();
+  const t = JOIN[lang];
   const send = useAction();
   const [key] = useState(newKey);
   const [name, setName] = useState("");
@@ -85,7 +78,8 @@ export function Join({ run }: { run: string }) {
 }
 
 export function MyPage({ code }: { code: string }) {
-  const { lang, t, locale, button } = useLang();
+  const { lang, donor: { locale }, button } = useLang();
+  const t = JOIN[lang];
   const path = `/me/${encodeURIComponent(code)}`;
   const { data: me, error, reload } = useData<Me>(path, 3000);
   const [gone, setGone] = useState(false);

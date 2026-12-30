@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
-import { Blood, ErrorNote, Icon, Loading, NeverPay, STATUS, clock, dateIn, day, plain, plural, useStep, when } from "./ui";
+import { FAMILY, eventInHindi } from "./family-text";
+import { Blood, ErrorNote, Icon, Loading, NeverPay, clock, dateIn, day, plain, useLang, useStep, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
-const TIMES = [[6, "In 6 hours"], [12, "In 12 hours"], [24, "In 1 day"], [48, "In 2 days"]] as const;
+const TIMES = [6, 12, 24, 48];
 
 export function NewRequest({ run }: { run: string }) {
   const { data, error } = useData<Overview>(`/runs/${run}`);
+  const { lang, donor, button } = useLang();
+  const t = FAMILY[lang];
   const [group, setGroup] = useState<Group | null>(null);
   const [units, setUnits] = useState<number | null>(2);
   const [hours, setHours] = useState<number | "date" | null>(12);
@@ -28,22 +31,23 @@ export function NewRequest({ run }: { run: string }) {
 
   if (!group) {
     return (
-      <div className="page narrow">
-        <p className="quiet">Step 1 of 2</p>
-        <h1>Which blood group does the patient need?</h1>
-        {heard !== null && !understand(heard).group && <p className="note" role="status">We heard: “{heard}”. <b>The blood group was not clear. Choose it below.</b></p>}
+      <div className="page narrow" lang={lang}>
+        {button}
+        <p className="quiet">{t.step1}</p>
+        <h1>{t.whichGroup}</h1>
+        {heard !== null && !understand(heard).group && <p className="note" role="status">{t.unclear(heard)} <b>{t.unclearMore}</b></p>}
         <div className="groups">
           {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Blood group={g} /></button>)}
         </div>
-        <Speak onSpeech={(speech) => fill(speech, understand(speech))} />
-        <p className="quiet">Not sure? Ask the hospital. Do not guess. For the demo, try B−.</p>
+        <Speak t={t} onSpeech={(speech) => fill(speech, understand(speech))} />
+        <p className="quiet">{t.notSure}</p>
         {data.requests.length > 0 && (
           <section>
-            <h2>Your requests</h2>
+            <h2>{t.yours}</h2>
             {data.requests.map((r) => (
               <a key={r.id} className="row" href={`#/d/${run}/live/${r.id}`}>
                 <span className="badge"><Blood group={r.group} /></span>
-                <span><b>{r.hospital.name}</b><br />{STATUS[r.status]}</span>
+                <span><b>{r.hospital.name}</b><br />{t.status[r.status]}</span>
               </a>
             ))}
           </section>
@@ -54,7 +58,8 @@ export function NewRequest({ run }: { run: string }) {
 
   // After speaking, nothing is filled in unless it was heard.
   const chosen = hospital || (heard === null ? data.hospitals[0].id : "");
-  const missing = [!units && "units", (!hours || (hours === "date" && !date)) && (hours ? "date" : "time"), !chosen && "hospital"].filter(Boolean);
+  const missing = [!units && "units", (!hours || (hours === "date" && !date)) && (hours ? "date" : "time"), !chosen && "hospital"].filter((m) => m !== false);
+  const listed = missing.map((m) => t.words[m]).join(", ");
   const submit = () => send.run(async () => {
     const { id } = await call<{ id: string }>(`/runs/${run}/requests`, {
       group, units, hospitalId: chosen, key, ...(hours === "date" ? { date } : { hours }),
@@ -62,36 +67,37 @@ export function NewRequest({ run }: { run: string }) {
     location.hash = `/d/${run}/live/${id}`;
   });
   return (
-    <div className="page narrow">
-      <button className="link" onClick={() => setGroup(null)}><Icon name="back" />Step 2 of 2</button>
-      <h1>{heard === null ? "What does the patient need?" : "Check what we heard"}</h1>
-      {heard !== null && <p className="note">You said: “{heard}”.<br /><b>Speech can be misheard. Check every detail with the doctor's slip.</b></p>}
+    <div className="page narrow" lang={lang}>
+      {button}
+      <button className="link" onClick={() => setGroup(null)}><Icon name="back" />{t.step2}</button>
+      <h1>{heard === null ? t.whatNeeded : t.check}</h1>
+      {heard !== null && <p className="note">{t.youSaid(heard)}<br /><b>{t.misheard}</b></p>}
       <div className="picked">
-        <strong><Blood group={group} /></strong><span>Red cells</span>
-        <button className="link" onClick={() => setGroup(null)}>Change<span className="sr"> blood group</span></button>
+        <strong><Blood group={group} /></strong><span>{t.redCells}</span>
+        <button className="link" onClick={() => setGroup(null)}>{t.change}<span className="sr">{t.changeMore}</span></button>
       </div>
       <div className="units">
-        <span id="units">How many units?</span>
-        <button aria-label="One unit fewer" disabled={!units || units === 1} onClick={() => units && setUnits(units - 1)}><Icon name="minus" /></button>
+        <span id="units">{t.howMany}</span>
+        <button aria-label={t.fewer} disabled={!units || units === 1} onClick={() => units && setUnits(units - 1)}><Icon name="minus" /></button>
         <output aria-labelledby="units">{units ?? "?"}</output>
-        <button aria-label="One unit more" disabled={units === 6} onClick={() => setUnits((units ?? 0) + 1)}><Icon name="plus" /></button>
+        <button aria-label={t.more} disabled={units === 6} onClick={() => setUnits((units ?? 0) + 1)}><Icon name="plus" /></button>
       </div>
       <fieldset>
-        <legend>When is it needed?</legend>
+        <legend>{t.whenNeeded}</legend>
         <div className="choices">
-          {TIMES.map(([h, label]) => (
-            <label key={h}><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} /><span>{label}</span></label>
+          {TIMES.map((h) => (
+            <label key={h}><input type="radio" name="hours" checked={hours === h} onChange={() => setHours(h)} /><span>{t.times[h]}</span></label>
           ))}
-          <label className="wide"><input type="radio" name="hours" checked={hours === "date"} onChange={() => setHours("date")} /><span>On a planned date</span></label>
+          <label className="wide"><input type="radio" name="hours" checked={hours === "date"} onChange={() => setHours("date")} /><span>{t.planned}</span></label>
         </div>
         {hours === "date" && <>
-          <label className="field">Date of the treatment
+          <label className="field">{t.dateOf}
             <input type="date" required min={dateIn(3)} max={dateIn(30)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <p className="quiet">For an operation, a delivery or a regular treatment, 3 to 30 days ahead. Donors give blood at least 2 days before, which leaves time for testing.</p>
+          <p className="quiet">{t.plannedHelp}</p>
         </>}
       </fieldset>
       <fieldset>
-        <legend>Which hospital?</legend>
+        <legend>{t.whichHospital}</legend>
         <div className="choices">
           {data.hospitals.map((h) => (
             <label key={h.id}><input type="radio" name="hospital" checked={chosen === h.id} onChange={() => setHospital(h.id)} /><span>{h.name}</span></label>
@@ -99,18 +105,18 @@ export function NewRequest({ run }: { run: string }) {
         </div>
       </fieldset>
       {missing.length > 0 && (heard === null || hours === "date"
-        ? <p className="quiet" role="status">Still to choose: {missing.join(", ")}.</p>
-        : <p className="error" role="status">We did not hear this clearly: {missing.join(", ")}. Please choose.</p>)}
+        ? <p className="quiet" role="status">{t.stillToChoose(listed)}</p>
+        : <p className="error" role="status">{t.notHeard(listed)}</p>)}
       <button className="btn main" onClick={submit} disabled={send.busy || missing.length > 0}>
-        {send.busy ? "Sending…" : heard === null ? "Send to the hospital" : "This is right. Send to the hospital"}</button>
-      <ErrorNote>{send.error}</ErrorNote>
-      <p className="quiet">The hospital checks the request first. Donated blood must be tested before use, so also ask the blood centre what it has now.</p>
+        {send.busy ? t.sending : heard === null ? t.send : t.sendHeard}</button>
+      <ErrorNote>{send.error && donor.error(send.error)}</ErrorNote>
+      <p className="quiet">{t.after}</p>
     </div>
   );
 }
 
 /** Uses the browser's own speech recognition, so it is hidden where there is none. */
-function Speak({ onSpeech }: { onSpeech: (speech: string) => void }) {
+function Speak({ t, onSpeech }: { t: typeof FAMILY.en; onSpeech: (speech: string) => void }) {
   const [lang, setLang] = useState<"hi-IN" | "en-IN" | null>(null); // the language being listened to
   const [problem, setProblem] = useState("");
   const active = useRef<SpeechListener | null>(null);
@@ -126,7 +132,7 @@ function Speak({ onSpeech }: { onSpeech: (speech: string) => void }) {
     listener.onresult = (e) => { speech = Array.from(e.results, (r) => r[0].transcript).join(" ").trim(); };
     listener.onerror = (e) => {
       failed = e.error === "not-allowed" || e.error === "service-not-allowed"
-        ? "The microphone is blocked. Allow it in your browser, or choose the group above."
+        ? t.micBlocked
         : "";
     };
     listener.onend = () => {
@@ -134,18 +140,18 @@ function Speak({ onSpeech }: { onSpeech: (speech: string) => void }) {
       active.current = null;
       setLang(null);
       if (speech) onSpeech(speech);
-      else setProblem(failed || "We could not hear that. Try again, or choose the group above.");
+      else setProblem(failed || t.noSound);
     };
     setProblem("");
     setLang(language);
-    try { listener.start(); } catch { active.current = null; setLang(null); setProblem("We could not start listening. Please choose the group above."); }
+    try { listener.start(); } catch { active.current = null; setLang(null); setProblem(t.noStart); }
   };
   return (
     <section>
-      <h2>Or say it</h2>
+      <h2>{t.sayIt}</h2>
       {lang ? <>
-        <p className="lead" role="status">{lang === "hi-IN" ? "सुन रहे हैं… बोलिए" : "Listening… please speak"}</p>
-        <button className="btn main" onClick={() => active.current?.stop()}>{lang === "hi-IN" ? "बोल दिया" : "I have finished"}</button>
+        <p className="lead" role="status">{FAMILY[lang === "hi-IN" ? "hi" : "en"].listening}</p>
+        <button className="btn main" onClick={() => active.current?.stop()}>{FAMILY[lang === "hi-IN" ? "hi" : "en"].finished}</button>
       </> : (
         <div className="choices">
           <button lang="hi" onClick={() => start("hi-IN")}>हिंदी में बोलें</button>
@@ -153,20 +159,20 @@ function Speak({ onSpeech }: { onSpeech: (speech: string) => void }) {
         </div>
       )}
       <ErrorNote>{problem}</ErrorNote>
-      <p className="quiet">For example: “City Hospital mein do unit B negative, kal tak.” Do not say the patient's name. Your browser may send the sound to its maker, such as Google, to turn it into text. Rakt Radar does not keep it.</p>
+      <p className="quiet">{t.example}</p>
     </section>
   );
 }
 
-function Countdown({ to }: { to: string }) {
+function Countdown({ to, say }: { to: string; say: (left: number) => string }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const left = Math.ceil((Date.parse(to) - now) / 1000);
-  return <>{left > 0 ? `in ${left} seconds` : "now"}</>;
+  return <>{say(left)}</>;
 }
 
 /** Distance rings around the hospital. Directions are rough on purpose. */
-function Rings({ r }: { r: RequestDetail }) {
+function Rings({ r, t }: { r: RequestDetail; t: typeof FAMILY.en }) {
   const max = r.radius ?? 5;
   const used = new Map<string, number>();
   const at = (km: number, direction: number) => {
@@ -181,10 +187,10 @@ function Rings({ r }: { r: RequestDetail }) {
   const waiting = r.status === "asking" ? r.waiting.map((w) => at(w.km, w.direction)) : [];
   return (
     <svg className="rings" viewBox="0 0 390 280" role="img"
-      aria-label={`${plural(coming.length, "donor")} coming, ${waiting.length} still to answer, within ${max} kilometres`}>
+      aria-label={t.rings(coming.length, waiting.length, max)}>
       <circle cx="195" cy="140" r="128" /><circle cx="195" cy="140" r="78" />
       {r.status === "asking" && <circle className="sweep" cx="195" cy="140" r="128" />}
-      <text x="195" y="262">{max} km</text>
+      <text x="195" y="262">{max} {t.km}</text>
       {waiting.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r="7" />)}
       {coming.map((p) => <path key={`l${p.donorId}`} className="line" d={`M${p.x} ${p.y}L195 140`} />)}
       <circle className="centre" cx="195" cy="140" r="20" /><path className="cross" d="M195 130v20M185 140h20" />
@@ -201,78 +207,77 @@ function Rings({ r }: { r: RequestDetail }) {
 export function Live({ run, id }: { run: string; id: string }) {
   const { data: r, error, reload } = useData<RequestDetail>(`/runs/${run}/requests/${id}`, 2000);
   const cancel = useAction();
+  const { lang, donor, button } = useLang();
+  const t = FAMILY[lang];
   if (!r) return <Loading error={error} />;
 
   const coming = r.coming.filter((c) => !c.outcome || c.outcome === "donated");
   const base = `#/d/${run}`;
-  const title = {
-    waiting: `${r.hospital.name} is checking the request`,
-    asking: `${r.accepted} of ${r.target} donors are coming`,
-    enough: "Enough donors are coming",
-    none_left: r.accepted ? `${r.accepted} of ${r.target} donors are coming` : "No donor has said yes yet",
-    closed: "All donations are recorded",
-    cancelled: "This request was cancelled",
-  }[r.status];
+  const title = t.title(r.status, { hospital: r.hospital.name, accepted: r.accepted, target: r.target });
   const active = !["closed", "cancelled"].includes(r.status);
 
   return (
-    <div className="live">
+    <div className="live" lang={lang}>
       <section className="hero">
+        <div>{button}</div>
         <p className="state">{r.status !== "waiting" && r.status !== "cancelled" && <Icon name="check" size={20} />}
-          {r.status === "waiting" || r.status === "cancelled" ? STATUS[r.status] : `Confirmed by ${r.hospital.name}`}</p>
+          {r.status === "waiting" || r.status === "cancelled" ? t.status[r.status] : t.confirmedBy(r.hospital.name)}</p>
         <h1 role="status">{title}</h1>
-        <p><Blood group={r.group} /> red cells, {plural(r.units, "unit")}, {r.giveBy ? `for ${day(r.neededBy.slice(0, 10))}. Donors give by ${day(r.giveBy)}` : `by ${when(r.neededBy)}`}</p>
-        {r.status !== "waiting" && r.status !== "cancelled" && <Rings r={r} />}
+        <p><Blood group={r.group} /> {r.giveBy ? t.needPlanned(r.units, day(r.neededBy.slice(0, 10), donor.locale), day(r.giveBy, donor.locale)) : t.need(r.units, when(r.neededBy, donor))}</p>
+        {r.status !== "waiting" && r.status !== "cancelled" && <Rings r={r} t={t} />}
       </section>
       <div className="page narrow">
-        {error && <ErrorNote>{error} Showing the last update.</ErrorNote>}
+        {error && <ErrorNote>{donor.error(error)} {t.lastUpdate}</ErrorNote>}
 
         {r.status === "waiting" && <>
-          <p className="lead">No donor is contacted until the hospital confirms. This stops fake requests.</p>
-          <a className="btn main" href={`${base}/hospital/${r.id}`}>{r.staffOnly ? "Hospital staff: check this request" : "Next: confirm as the hospital"}</a>
+          <p className="lead">{t.noContact}</p>
+          <a className="btn main" href={`${base}/hospital/${r.id}`}>{r.staffOnly ? t.staffCheck : t.nextConfirm}</a>
         </>}
         {r.status === "asking" && <div className="next-step">
-          <p><b>{r.counts.waiting ? `Waiting for ${plural(r.counts.waiting, "donor")} to answer.` : "Finding the next donors."}</b><br />
-            {r.nextCheckAt && <>If we still need more, we ask others <Countdown to={r.nextCheckAt} />.</>}</p>
-          {r.waitSeconds < 300 && <p className="quiet">The demo waits {r.waitSeconds} seconds. Real use would wait about 5 minutes.</p>}
-          {r.canManage && <a className="btn main" href={`${base}/donors`}>Next: answer as the donors</a>}
+          <p><b>{r.counts.waiting ? t.waitingFor(r.counts.waiting) : t.finding}</b><br />
+            {r.nextCheckAt && <Countdown to={r.nextCheckAt} say={t.askMore} />}</p>
+          {r.waitSeconds < 300 && <p className="quiet">{t.demoWait(r.waitSeconds)}</p>}
+          {r.canManage && <a className="btn main" href={`${base}/donors`}>{t.nextDonors}</a>}
         </div>}
-        {r.status === "enough" && <p className="lead">We stopped asking. {plural(r.units, "unit")} needed, plus 1 spare donor in case someone cannot come.</p>}
+        {r.status === "enough" && <p className="lead">{t.stopped(r.units)}</p>}
         {r.status === "none_left" && <div className="note strong">
-          <b>We have asked every suitable donor within 50 km.</b> Call the blood centre at {r.hospital.name} now on {r.hospital.phone} (sample number). Ask what it has in stock and which other centres to try. A donor who answers late will still appear here.
+          <b>{t.noneLeft}</b> {t.noneLeftMore(r.hospital.name, r.hospital.phone)}
         </div>}
-        {r.status === "closed" && <p className="lead">{plural(r.donated, "donor")} gave blood. They will not be asked again until it is safe for them to donate.</p>}
+        {r.status === "closed" && <p className="lead">{t.gave(r.donated)}</p>}
 
         {coming.length > 0 && <section>
-          <h2 className="sr">Donors who said yes</h2>
+          <h2 className="sr">{t.saidYes}</h2>
           {coming.map((c) => (
             <div className="row" key={c.donorId}>
               <span className="badge"><Blood group={c.group} /></span>
-              <span><b>{c.name ?? "Donor"}</b><br />{c.outcome === "donated" ? "Donated. Thank you" : c.onWay ? "On the way" : `About ${c.km} km away`}</span>
+              <span><b>{c.name ?? t.donor}</b><br />{c.outcome === "donated" ? t.donated : c.onWay ? t.onWay : t.away(c.km)}</span>
             </div>
           ))}
         </section>}
 
         {r.canManage && (r.status === "enough" || (r.status === "asking" && coming.length > 0)) &&
-          <a className="btn" href={`${base}/hospital/${r.id}`}>Record arrivals as the hospital</a>}
+          <a className="btn" href={`${base}/hospital/${r.id}`}>{t.arrivals}</a>}
 
-        <NeverPay />
+        <NeverPay lang={lang} />
 
         <section>
-          <h2>What has happened</h2>
+          <h2>{t.happened}</h2>
           <ol className="events">
-            {r.events.map((e, i) => <li key={`${e.at}${i}`} className={e.kind}><time dateTime={e.at}>{clock(e.at)}</time><span>{e.text}</span></li>)}
+            {r.events.map((e, i) => {
+              const hindi = lang === "hi" ? eventInHindi(e.text) : null;
+              return <li key={`${e.at}${i}`} className={e.kind}><time dateTime={e.at}>{clock(e.at, donor.locale)}</time><span lang={hindi ? "hi" : "en"}>{hindi ?? e.text}</span></li>;
+            })}
           </ol>
-          {r.counts.asked > 0 && <p className="quiet">{plural(r.counts.asked, "donor")} asked. {r.counts.cannot} cannot come.</p>}
-          {r.canManage && r.status !== "waiting" && <a className="link" href={`${base}/list/${r.id}`}>See who was skipped, and why</a>}
+          {r.counts.asked > 0 && <p className="quiet">{t.counts(r.counts.asked, r.counts.cannot)}</p>}
+          {r.canManage && r.status !== "waiting" && <a className="link" href={`${base}/list/${r.id}`}>{t.skipped}</a>}
         </section>
 
-        {active && !r.canManage && <p className="note">To cancel this request, call {r.hospital.name} on {r.hospital.phone} (sample number).</p>}
+        {active && !r.canManage && <p className="note">{t.toCancel(r.hospital.name, r.hospital.phone)}</p>}
         {active && r.canManage && <button className="btn" disabled={cancel.busy}
-          onClick={() => confirm(`Cancel this ${plain(r.group)} request? Donors will be told they are not needed.`) &&
+          onClick={() => confirm(t.cancelSure(plain(r.group))) &&
             cancel.run(async () => { await call(`/runs/${run}/requests/${id}/cancel`, {}); reload(); })}>
-          Cancel this request</button>}
-        <ErrorNote>{cancel.error}</ErrorNote>
+          {t.cancel}</button>}
+        <ErrorNote>{cancel.error && donor.error(cancel.error)}</ErrorNote>
       </div>
     </div>
   );

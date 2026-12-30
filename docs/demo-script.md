@@ -89,7 +89,7 @@ Say the words in your own way. Names in **bold** are what you press.
 - **Plan ahead.** On the family page, choose **On a planned date** for an operation or delivery.
 - **Certificate.** After pressing **Donated**, open that donor again and press **See my thank-you certificate**.
 - **Results.** On the hospital page, press **See the results**. These are only this demo's own numbers.
-- **Hindi.** On a donor's chat, press **हिंदी** at the top. Press **English** before you finish, because the browser remembers it.
+- **Hindi.** On a family page or a donor's chat, press **हिंदी** at the top. Press **English** before you finish, because the browser remembers it.
 - **Telegram.** Only if the n8n steps are finished and you practised it: play a recording of the bot asking the questions on your phone. Do not show the team link while recording.
 - **Speaking.** On the family page, press **हिंदी में बोलें** and say: "City Hospital mein do unit B negative, kal tak." Try this in the room first, because noise can confuse it.
 

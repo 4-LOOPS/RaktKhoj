@@ -17,7 +17,7 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const { createServer } = await import(pathToFileURL(join(web, "node_modules/vite/dist/node/index.js")).href);
 const vite = await createServer({ root: web, server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const load = (file) => vite.ssrLoadModule(`/src/${file}`);
-const [{ CHAT }, { TEXT }, { JOIN }] = await Promise.all([load("chat-text.ts"), load("donor-text.ts"), load("join-text.ts")]);
+const [{ CHAT }, { TEXT }, { JOIN }, { FAMILY, eventInHindi }] = await Promise.all([load("chat-text.ts"), load("donor-text.ts"), load("join-text.ts"), load("family-text.ts")]);
 await vite.close();
 
 const DATE = { en: "4 January 2027", hi: "4 जनवरी 2027" }, BY = { en: "8:00 am tomorrow", hi: "कल 8:00 am" };
@@ -28,6 +28,10 @@ const samples = {
   recent: () => [120], recentNo: () => [120], yes: (l) => [H, BY[l]], resting: (l) => [DATE[l]],
   messageFor: () => ["Asha", "B−"], need: () => ["B−", 2], details: (l) => [2, H, BY[l]], from: (l) => [DATE[l]],
   body: (l) => [H, DATE[l]], upTo: () => [5], within: () => [25], asks: () => ["B−", H], turn: (l) => [DATE[l], H],
+  unclear: () => ["City Hospital"], youSaid: () => ["City Hospital"], stillToChoose: (l) => [FAMILY[l].words.date], notHeard: (l) => [FAMILY[l].words.units],
+  confirmedBy: () => [H], "family.need": (l) => [2, BY[l]], needPlanned: (l) => [2, DATE[l], l === "en" ? "2 January 2027" : "2 जनवरी 2027"],
+  rings: () => [2, 3, 10], waitingFor: () => [3], askMore: () => [15], demoWait: () => [20], stopped: () => [2], noneLeftMore: () => [H, "98765 00000"],
+  gave: () => [2], away: () => [3], counts: () => [6, 1], toCancel: () => [H, "98765 00000"], cancelSure: () => ["B−"],
 };
 const STATES = ["yes", "no", "resting", "late", "ended", "donated", "withdrew", "no-show"];
 function pairs(en, hi, where, key = "") {
@@ -39,13 +43,23 @@ function pairs(en, hi, where, key = "") {
       return a.map((x, i) => [x, b[i]]);
     });
   }
+  if (where === "family" && key === "title") {
+    return ["waiting", "asking", "enough", "none_left", "closed", "cancelled"].map((s) => [en, hi].map((f) => f(s, { hospital: H, accepted: s === "asking" ? 1 : 0, target: 3 })));
+  }
   if (typeof en === "function") {
-    if (!samples[key]) throw new Error(`Add a sample for "${key}"`);
-    return [[en(...samples[key]("en", where)), hi(...samples[key]("hi", where))]];
+    const sample = samples[`${where}.${key}`] ?? samples[key];
+    if (!sample) throw new Error(`Add a sample for "${key}"`);
+    return [[en(...sample("en", where)), hi(...sample("hi", where))]];
   }
   if (typeof en === "string") return [[en, hi]];
   return Object.keys(en).flatMap((k) => pairs(en[k], hi[k], where, Array.isArray(en) ? key : k));
 }
+
+const history = [
+  `Request sent to ${H} to check`, `${H} confirmed this request`, "Asked 4 donors within 10 km. 1 number did not work", "Asked 2 O− donors within 25 km, kept until last because O− is scarce",
+  "Asha said yes (1 of 3)", "Enough donors. Asking has stopped", "Not enough donors now. Asking again", "Asha is on the way", "Asha donated and is now resting", "Asha did not come",
+  "Asha can no longer come", "All donations recorded. Request closed", "No more suitable donors to ask. Call the blood centre", "Request cancelled. No more donors will be asked",
+].map((line) => [line, eventInHindi(line)]);
 
 async function telegramPairs() {
   const base = {
@@ -111,7 +125,8 @@ const seen = new Set(); // the same words are checked once
 const once = (rows) => rows.filter(([a, b]) => { const k = `${a}|${b}`; return !seen.has(k) && seen.add(k); });
 const section = (title, rows) => `<h2>${title}</h2>${table(HEAD, WIDE, rows.map((r) => [++count, ...r]))}`;
 const parts = [["Donor questions (WhatsApp preview)", pairs(CHAT.en, CHAT.hi, "chat")], ["Questions inside Telegram", await telegramPairs()],
-  ["Donor message pages and certificate", pairs(TEXT.en, TEXT.hi, "donor")], ["Becoming a donor", pairs(JOIN.en, JOIN.hi, "join")]];
+  ["Donor message pages and certificate", pairs(TEXT.en, TEXT.hi, "donor")], ["Becoming a donor", pairs(JOIN.en, JOIN.hi, "join")],
+  ["Family pages", pairs(FAMILY.en, FAMILY.hi, "family")], ["What has happened (family page)", history]];
 for (const [title, rows] of parts) for (const [a, b] of rows) if (!a || !b) throw new Error(`Missing text in ${title}: ${a} / ${b}`);
 const hindi = page("en", "For a fluent Hindi speaker", `<h1>Rakt Radar: Hindi check</h1>
 <p>Please check that the Hindi is <b>correct, polite and easy</b> for someone who does not read much. Put ✓ if a line is good, or write a better one. Names, dates and numbers are samples.</p>

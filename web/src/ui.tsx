@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import type { Status } from "./api";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
+import { FAMILY } from "./family-text";
 
 const PATHS = {
   drop: "M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3z",
@@ -40,6 +41,14 @@ export function useStep(step: string | undefined, area?: RefObject<HTMLElement |
   }, [step, area]);
 }
 
+/** The chosen language, and the button that changes it. */
+export function useLang() {
+  const [lang, setLang] = useState<Lang>(savedLang);
+  const other: Lang = lang === "en" ? "hi" : "en";
+  const button = <button type="button" className="lang" lang={other} onClick={() => { setLang(other); saveLang(other); }}>{other === "hi" ? "हिंदी" : "English"}</button>;
+  return { lang, donor: TEXT[lang], button };
+}
+
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export const clock = (iso: string, locale = "en-IN") =>
@@ -55,20 +64,13 @@ export function when(iso: string, words = { locale: "en-IN", today: "today", tom
   return words.locale === "hi-IN" ? `${name} ${clock(iso, words.locale)}` : `${clock(iso)} ${name}`;
 }
 
-export const STATUS: Record<Status, string> = {
-  waiting: "Waiting for hospital",
-  asking: "Asking donors",
-  enough: "Enough donors",
-  none_left: "No donors left to ask",
-  closed: "Closed",
-  cancelled: "Cancelled",
-};
+export const STATUS = FAMILY.en.status;
 
 export const ErrorNote = ({ children }: { children?: ReactNode }) =>
   children ? <p className="error" role="alert">{children}</p> : null;
 
-export const NeverPay = () => (
-  <p className="note"><b>Never pay a donor.</b> Giving blood is always free. The blood centre tests all blood and decides who can donate.</p>
+export const NeverPay = ({ lang = "en" }: { lang?: Lang }) => (
+  <p className="note"><b>{TEXT[lang].neverPay}</b> {TEXT[lang].neverPayMore}</p>
 );
 
 export const Loading = ({ error }: { error?: string }) => error
