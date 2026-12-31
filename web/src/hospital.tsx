@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { call, useAction, useData, type DonorList, type DonorRow, type Overview, type RequestDetail } from "./api";
 import { SignIn } from "./signin-page";
-import { Blood, ErrorNote, Loading, STATUS, day, plain, plural, useStep, when } from "./ui";
+import { Masthead, Blood, ErrorNote, Loading, STATUS, day, plain, plural, useStep, when } from "./ui";
 
 export function Desk({ run, selected }: { run: string; selected?: string }) {
   const { data, error, reload } = useData<Overview>(`/runs/${run}`, 3000);
@@ -10,7 +10,9 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
   if (data.staffOnly && !data.staffAt?.length) {
     return (
       <div className="page narrow">
-        <h1>Your account is not linked to a hospital</h1>
+        <Masthead hospital>
+          <h1>Your account is not linked to a hospital</h1>
+        </Masthead>
         <p className="lead">You are signed in, but nobody has added you to a hospital yet. Ask the person who manages staff accounts.</p>
       </div>
     );
@@ -18,8 +20,10 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
   const base = `#/d/${run}`;
   if (!data.requests.length) {
     return (
-      <div className="page narrow">
-        <h1>Nothing to check yet</h1>
+      <div className="page narrow hospital-welcome">
+        <Masthead hospital>
+          <h1>Nothing to check yet</h1>
+        </Masthead>
         <p className="lead">Requests from families appear here. The hospital confirms each one before any donor is asked.</p>
         {data.staffOnly && <p className="note">You are signed in for {data.staffAt?.join(" and ")}. Requests for other hospitals are not shown.</p>}
         <a className="btn main" href={`${base}/ask`}>Ask for blood as a family</a>
@@ -33,7 +37,9 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
   return (
     <div className="page desk">
       <section>
-        <h1>{waiting ? `${plural(waiting, "request")} to check` : "No requests to check"}</h1>
+        <Masthead hospital>
+          <h1>{waiting ? `${plural(waiting, "request")} to check` : "No requests to check"}</h1>
+        </Masthead>
         {data.requests.map((r) => (
           <a key={r.id} className="card" href={`${base}/hospital/${r.id}`} aria-current={r.id === current.id ? "true" : undefined}>
             <strong><Blood group={r.group} /></strong>
@@ -126,8 +132,10 @@ export function DonorListPage({ run, requestId }: { run: string; requestId?: str
   const fixable = (d: DonorRow) => d.reason?.code === "bad-number" || d.reason?.code === "unconfirmed";
   return (
     <div className="page narrow">
-      <a className="link" href={`#/d/${run}/hospital${requestId ? `/${requestId}` : ""}`}>Back to the desk</a>
-      <h1>{data.group ? `Donors for ${plain(data.group)}` : "All donors"}</h1>
+      <Masthead hospital>
+        <a className="link" href={`#/d/${run}/hospital${requestId ? `/${requestId}` : ""}`}>Back to the desk</a>
+        <h1>{data.group ? `Donors for ${plain(data.group)}` : "All donors"}</h1>
+      </Masthead>
       <p className="lead">The list checks itself, so nobody is asked when they cannot give.</p>
       <div className="choices two" role="group" aria-label="Show">
         <button aria-pressed={show === "skipped"} onClick={() => setShow("skipped")}>Not asked now ({skipped.length})</button>

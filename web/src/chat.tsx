@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, useAction, useData, type ChatView, type Group } from "./api";
 import { CHAT, answer } from "./chat-text";
 import { TEXT } from "./donor-text";
-import { ErrorNote, Loading, dateIn, day, plain, useLang, when } from "./ui";
+import { Masthead, ErrorNote, Loading, dateIn, day, plain, useLang, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
@@ -11,7 +11,7 @@ export function Chat({ code }: { code: string }) {
   const path = `/alerts/${encodeURIComponent(code)}/chat`;
   const { data, error, reload } = useData<ChatView>(path, 5000);
   const [latest, setLatest] = useState<ChatView | null>(null);
-  const { lang, button: language } = useLang();
+  const { lang } = useLang();
   const [text, setText] = useState("");
   const [asksDate, setAsksDate] = useState(false);
   const [levels, setLevels] = useState({ haemoglobin: "", platelets: "", wbc: "" });
@@ -56,9 +56,10 @@ export function Chat({ code }: { code: string }) {
 
   return (
     <div className="page narrow chat" lang={lang}>
-      {language}
-      <h1>{c.demo ? t.title : t.realTitle}</h1>
-      <p className="quiet">{c.demo ? t.sample : `${t.realSample} ${TEXT[lang].privacyStaff}`}</p>
+      <Masthead art="phone">
+        <h1>{c.demo ? t.title : t.realTitle}</h1>
+        <p className="quiet">{c.demo ? t.sample : `${t.realSample} ${TEXT[lang].privacyStaff}`}</p>
+      </Masthead>
       <div className="thread">
         {c.log.map((x) => (
           <div key={x.step} className="turn">

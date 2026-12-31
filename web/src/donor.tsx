@@ -3,11 +3,11 @@ import { call, useAction, useData, type AlertView, type InboxMessage } from "./a
 import { TEXT } from "./donor-text";
 import { SignIn } from "./signin-page";
 import { START } from "./start-text";
-import { Blood, ErrorNote, Icon, Loading, day, plain, useLang, useStep, when } from "./ui";
+import { Masthead, Blood, ErrorNote, Loading, day, plain, useLang, useStep, when } from "./ui";
 
 export function DonorInbox({ run }: { run: string }) {
   const { data, error, status } = useData<{ messages: InboxMessage[] }>(`/runs/${run}/inbox`, 2000);
-  const { lang, button } = useLang();
+  const { lang } = useLang();
   const t = START[lang];
   if (status === 401) return <SignIn />;
   if (!data) return <Loading error={error} lang={lang} />;
@@ -16,19 +16,18 @@ export function DonorInbox({ run }: { run: string }) {
   const card = (m: InboxMessage) => (
     <a className="card" key={m.code} href={`#/a/${m.code}/chat`}>
       <strong><Blood group={m.group} /></strong>
-      <span><b>{m.name}</b>, {t.away(m.km)}<br />{t.state[m.state]}</span>
+      <span><b>{m.name}</b><small>{t.away(m.km)}</small><span>{t.state[m.state]}</span></span>
     </a>
   );
   return (
-    <div className="page narrow" lang={lang}>
-      {button}
-      <h1>{open.length ? t.toAnswer(open.length) : t.noneWaiting}</h1>
-      <p className="lead">{data.messages.length
-        ? t.simulated
-        : t.notYet}</p>
+    <div className="page narrow inbox" lang={lang}>
+      <Masthead art="phone">
+        <h1>{open.length ? t.toAnswer(open.length) : t.noneWaiting}</h1>
+        <p className="lead">{data.messages.length ? t.simulated : t.notYet}</p>
+      </Masthead>
       {!data.messages.length && <a className="btn main" href={`#/d/${run}`}>{t.seeSteps}</a>}
-      {open.map(card)}
-      {done.length > 0 && <><h2>{t.settled}</h2>{done.map(card)}</>}
+      {open.length > 0 && <div className="messages pending">{open.map(card)}</div>}
+      {done.length > 0 && <><h2>{t.settled}</h2><div className="messages">{done.map(card)}</div></>}
     </div>
   );
 }
@@ -36,7 +35,7 @@ export function DonorInbox({ run }: { run: string }) {
 export function DonorReply({ code }: { code: string }) {
   const path = `/alerts/${encodeURIComponent(code)}`;
   const { data: a, error, reload } = useData<AlertView>(path, 4000);
-  const { lang, button } = useLang();
+  const { lang } = useLang();
   const [step, setStep] = useState<"ask" | "date">("ask");
   const [last, setLast] = useState<"never" | "date" | null>(null);
   const [date, setDate] = useState("");
@@ -56,7 +55,9 @@ export function DonorReply({ code }: { code: string }) {
     const [title, body] = t.settled(a.state, a.name, a.hospital.name, by, a.restUntil && day(a.restUntil, t.locale));
     const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.hospital.name)}`;
     screen = <>
-      <h1 role="status">{title}</h1>
+      <Masthead>
+        <h1 role="status">{title}</h1>
+      </Masthead>
       <p className="lead">{body}</p>
       {a.state === "donated" && <a className="btn main" href={`#/a/${code}/certificate`}>{t.seeCertificate}</a>}
       {a.state === "yes" && <>
@@ -78,7 +79,7 @@ export function DonorReply({ code }: { code: string }) {
     screen = <>
       <form onSubmit={(e) => { e.preventDefault(); if (ready) send({ answer: "yes", lastDonation: last === "date" ? date : null }); }}>
         <fieldset>
-          <legend><h1>{t.when}</h1></legend>
+          <legend><Masthead><h1>{t.when}</h1></Masthead></legend>
           <p className="quiet">{t.whenHelp}</p>
           <div className="choices">
             <label><input type="radio" name="last" checked={last === "never"} onChange={() => setLast("never")} /><span>{t.never}</span></label>
@@ -94,8 +95,10 @@ export function DonorReply({ code }: { code: string }) {
     </>;
   } else {
     screen = <>
-      <p className="quiet">{t.messageFor(a.name, plain(a.donorGroup))}</p>
-      <h1>{t.need(plain(a.group), a.km)}</h1>
+      <Masthead>
+        <p className="quiet">{t.messageFor(a.name, plain(a.donorGroup))}</p>
+        <h1>{t.need(plain(a.group), a.km)}</h1>
+      </Masthead>
       <p className="lead">{t.details(a.units, a.hospital.name, by)}</p>
       {a.giveBy && <p>{t.planned}{a.giveFrom && ` ${t.from(day(a.giveFrom, t.locale))}`}</p>}
       <button className="btn main" onClick={() => setStep("date")}>{t.yes}</button>
@@ -108,7 +111,6 @@ export function DonorReply({ code }: { code: string }) {
   }
   return (
     <div className="page narrow" lang={lang}>
-      {button}
       {screen}
     </div>
   );
@@ -116,23 +118,22 @@ export function DonorReply({ code }: { code: string }) {
 
 export function Certificate({ code }: { code: string }) {
   const { data: a, error } = useData<AlertView>(`/alerts/${encodeURIComponent(code)}`);
-  const { lang, button } = useLang();
+  const { lang } = useLang();
   if (!a) return <Loading error={error} lang={lang} />;
   const t = TEXT[lang], c = t.certificate;
   const given = a.state === "donated" && a.settledOn;
   return (
     <div className="page narrow" lang={lang}>
-      {button}
       {given ? <>
         <section className="certificate">
-          <Icon name="drop" size={48} />
+          <img className="seal" src="/ruby.jpg" width="100" height="100" alt="" />
           <h1>{c.title}</h1>
           <p className="who">{a.name}</p>
           <p>{c.body(a.hospital.name, day(given, t.locale))}</p>
           <p className="quiet">Rakt Radar. {c.sample}</p>
         </section>
         <button className="btn main" onClick={() => print()}>{c.print}</button>
-      </> : <h1>{c.none}</h1>}
+      </> : <Masthead><h1>{c.none}</h1></Masthead>}
       <a className="btn" href={`#/a/${code}`}>{c.back}</a>
     </div>
   );

@@ -1,12 +1,14 @@
 import { useAction } from "./api";
 import { canSignIn, signIn } from "./signin";
-import { ErrorNote } from "./ui";
+import { Masthead, ErrorNote } from "./ui";
 
 export function SignIn() {
   const { busy, error, run } = useAction();
   return (
     <div className="page narrow">
-      <h1>Hospital staff sign-in</h1>
+      <Masthead hospital>
+        <h1>Hospital staff sign-in</h1>
+      </Masthead>
       <p className="lead">This request can message real people, so only hospital staff can confirm it, record arrivals or see donors.</p>
       {canSignIn
         ? <button className="btn main" disabled={busy} onClick={() => run(signIn)}>Sign in</button>

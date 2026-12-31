@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { call, newKey, useAction, useData, type Group, type Me } from "./api";
 import { JOIN } from "./join-text";
-import { Blood, ErrorNote, Loading, dateIn, day, plain, useLang, useStep } from "./ui";
+import { Masthead, Blood, ErrorNote, Loading, dateIn, day, plain, useLang, useStep } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
@@ -23,7 +23,7 @@ function Choose<T extends string | number>({ title, name, options, value, onChan
 }
 
 export function Join({ run }: { run: string }) {
-  const { lang, button } = useLang();
+  const { lang } = useLang();
   const t = JOIN[lang];
   const send = useAction();
   const [key] = useState(newKey);
@@ -47,11 +47,12 @@ export function Join({ run }: { run: string }) {
   });
   return (
     <div className="page narrow" lang={lang}>
-      {button}
-      <h1>{t.title}</h1>
+      <Masthead>
+        <h1>{t.title}</h1>
+      </Masthead>
       <p className="lead">{t.lead}</p>
       <p className="note"><b>{t.demo}</b></p>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <form className="registration" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label className="field">{t.name}
           <input required maxLength={20} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <Choose title={t.group} name="group" value={group} onChange={setGroup} options={GROUPS.map((g) => [g, <Blood key={g} group={g} />] as const)} />
@@ -78,7 +79,7 @@ export function Join({ run }: { run: string }) {
 }
 
 export function MyPage({ code }: { code: string }) {
-  const { lang, donor: { locale }, button } = useLang();
+  const { lang, donor: { locale } } = useLang();
   const t = JOIN[lang];
   const path = `/me/${encodeURIComponent(code)}`;
   const { data: me, error, reload } = useData<Me>(path, 3000);
@@ -88,13 +89,14 @@ export function MyPage({ code }: { code: string }) {
   useStep(gone ? "gone" : me && `${me.paused} ${me.turns.map((x) => x.date).join()}`);
   const run = code.split("~")[0];
   const back = <a className="btn" href={`#/d/${run}`}>{t.back}</a>;
-  if (gone) return <div className="page narrow" lang={lang}><h1 role="status">{t.gone}</h1><p className="lead">{t.goneMore}</p>{back}</div>;
+  if (gone) return <div className="page narrow" lang={lang}><Masthead><h1 role="status">{t.gone}</h1></Masthead><p className="lead">{t.goneMore}</p>{back}</div>;
   if (!me) return <Loading error={error} lang={lang} />;
   const change = (sub: string, body: object) => act.run(async () => { await call(path + sub, body); reload(); });
   return (
     <div className="page narrow" lang={lang}>
-      {button}
-      <h1>{t.hello(me.name)}</h1>
+      <Masthead>
+        <h1>{t.hello(me.name)}</h1>
+      </Masthead>
       <p className="lead" role="status">{me.paused ? t.paused : me.restUntil ? t.resting(day(me.restUntil, locale)) : me.reason?.code === "bridge" ? t.saved : me.reason ? t.other : t.ready}</p>
       <section>
         <h2>{t.messages}</h2>

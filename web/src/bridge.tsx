@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { call, newKey, useAction, useData, type Bridge, type Group, type Overview, type Turn } from "./api";
 import { SignIn } from "./signin-page";
-import { Blood, ErrorNote, Icon, Loading, STATUS, dateIn, day, plain, plural } from "./ui";
+import { Masthead, Blood, ErrorNote, Icon, Loading, STATUS, dateIn, day, plain, plural } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
@@ -23,8 +23,10 @@ export function Bridges({ run }: { run: string }) {
   });
   return (
     <div className="page narrow">
-      <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
-      <h1>Blood Bridge</h1>
+      <Masthead>
+        <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
+        <h1>Blood Bridge</h1>
+      </Masthead>
       <p className="lead">Some patients, such as many people with thalassemia, need blood every few weeks. A group of 8 to 10 donors takes turns, so the family does not have to search each time.</p>
       {data.bridges.map((b) => (
         <a key={b.id} className="card" href={`#/d/${run}/bridge/${b.id}`}>
@@ -86,8 +88,10 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
   const empty = b.turns.filter((t) => !t.done && !t.donor && !t.request).length;
   return (
     <div className="page narrow">
-      <a className="link" href={`#/d/${run}/bridge`}><Icon name="back" />All Blood Bridge groups</a>
-      <h1>{plain(b.group)} group at {b.hospital}</h1>
+      <Masthead>
+        <a className="link" href={`#/d/${run}/bridge`}><Icon name="back" />All Blood Bridge groups</a>
+        <h1>{plain(b.group)} group at {b.hospital}</h1>
+      </Masthead>
       <p className="lead">1 unit every {b.everyDays} days. {plural(active, "donor")} taking turns.</p>
       {active < b.atLeast && <p className="note"><b>This group is small.</b> Aim for {b.atLeast} to 10 donors, so that illness or travel does not leave a gap.</p>}
       {empty > 0 && <p className="error">{plural(empty, "turn")} without a donor.</p>}

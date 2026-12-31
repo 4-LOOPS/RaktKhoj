@@ -3,13 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#B80F2A" />
+    <meta name="theme-color" content="#fffdfc" />
     <meta name="description" content="Rakt Radar asks nearby blood donors in small groups and stops when enough say yes. Demo with sample data." />
     <link rel="icon" href="/drop.svg" type="image/svg+xml" />
     <title>Rakt Radar</title>
   </head>
-  <body>
-    <div id="root"><p style="font: 18px system-ui, sans-serif; margin: 32px 20px">Rakt Radar is loading…</p></div>
+  <body style="margin:0">
+    <div id="root">
+      <div role="status" style="min-height:100svh;display:grid;place-content:center;justify-items:center;gap:16px;background:radial-gradient(ellipse,#fff0f1,#fffdfc);color:#24171c;font:600 24px system-ui,sans-serif;letter-spacing:-.04em">
+        <img src="/drop.svg" width="44" height="44" alt="" />
+        <span>Rakt Radar</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

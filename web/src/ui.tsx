@@ -2,8 +2,11 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject
 import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
 import { FAMILY } from "./family-text";
 import { START } from "./start-text";
+import { Illustration, type Artwork } from "./illustration";
 
 const PATHS = {
+  chart: "M4 20V11M12 20V4M20 20V8",
+  donors: "M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7.5M18 14.5q4 1 4 6",
   drop: "M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3z",
   back: "M15 5l-7 7 7 7",
   check: "M5 12.500l4.500 4.500L19 7.500",
@@ -17,6 +20,50 @@ export const Icon = ({ name, size = 24 }: { name: keyof typeof PATHS; size?: num
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={name === "drop" ? "currentColor" : "none"}
     stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>
 );
+
+export function Currents() {
+  return (
+    <svg aria-hidden="true" className="currents" viewBox="0 0 1000 500" fill="none">
+      {Array.from({length: 32}, (_, i) => (
+        <path key={i} d={`M0 ${330+i*4} C240 ${60+i*12} 345 ${490-i*10} 590 ${248+i*4} S830 ${40+i*10} 1000 ${220-i*5}`} />
+      ))}
+    </svg>
+  );
+}
+
+/** Decorative example only. Live requests use the actual donor distances in Family. */
+export function Radar() {
+  return (
+    <div className="radar compact" aria-hidden="true">
+      <svg viewBox="0 0 400 400" fill="none" stroke="currentColor">
+        {[106, 145, 185].map(r => <circle key={r} cx="200" cy="200" r={r} strokeWidth=".75" />)}
+        <circle cx="200" cy="200" r="193" strokeDasharray=".85 4.2" strokeWidth="4" />
+        <circle className="sweep" cx="200" cy="200" r="185" />
+        {[[55,200],[200,15],[289,142],[327,335],[147,292],[68,70],[345,200],[200,345]].map(([x,y]) => (
+          <g key={x + "-" + y} transform={`translate(${x} ${y})`} fill="var(--red)" stroke="none">
+            <circle r="9" opacity=".12" /><circle r="4" stroke="white" />
+          </g>
+        ))}
+      </svg>
+      <img src="/hospital.jpg" alt="" width="480" height="480" />
+    </div>
+  );
+}
+
+export function Masthead({ children, hospital = false, art }: { children: ReactNode; hospital?: boolean; art?: Artwork }) {
+  return (
+    <div className="masthead">
+      <div>{children}</div>
+      <div className="traces"><Currents /></div>
+      {art ? <Illustration kind={art} /> : hospital ? <Radar /> : <div className="gem compact" aria-hidden="true">
+        <div className="orbit outer"><i/><i/></div>
+        <div className="orbit inner"><i/><i/></div>
+        <img src="/ruby.jpg" alt="" width="180" height="180" />
+        <div className="ripples"><i/><i/><i/></div>
+      </div>}
+    </div>
+  );
+}
 
 /** Show a proper minus sign, and read it aloud as "negative". */
 export const Blood = ({ group }: { group: string }) => (
@@ -79,5 +126,5 @@ export const NeverPay = ({ lang = "en" }: { lang?: Lang }) => (
 );
 
 export const Loading = ({ error, lang = "en" }: { error?: string; lang?: Lang }) => error
-  ? <div className="page narrow" lang={lang}><h1>{START[lang].notOpened}</h1><ErrorNote>{TEXT[lang].error(error)}</ErrorNote><a className="btn" href="#/">{START[lang].toStart}</a></div>
+  ? <div className="page narrow" lang={lang}><Masthead><h1>{START[lang].notOpened}</h1></Masthead><ErrorNote>{TEXT[lang].error(error)}</ErrorNote><a className="btn" href="#/">{START[lang].toStart}</a></div>
   : <p className="page narrow quiet" role="status" lang={lang}>{START[lang].loading}</p>;

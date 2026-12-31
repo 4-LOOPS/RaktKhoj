@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
 import { FAMILY, eventInHindi } from "./family-text";
-import { Blood, ErrorNote, Icon, Loading, NeverPay, clock, dateIn, day, plain, useLang, useStep, when } from "./ui";
+import { Masthead, Radar, Blood, ErrorNote, Icon, Loading, NeverPay, clock, dateIn, day, plain, useLang, useStep, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 const TIMES = [6, 12, 24, 48];
 
 export function NewRequest({ run }: { run: string }) {
   const { data, error } = useData<Overview>(`/runs/${run}`);
-  const { lang, donor, button } = useLang();
+  const { lang, donor } = useLang();
   const t = FAMILY[lang];
   const [group, setGroup] = useState<Group | null>(null);
   const [units, setUnits] = useState<number | null>(2);
@@ -32,12 +32,13 @@ export function NewRequest({ run }: { run: string }) {
   if (!group) {
     return (
       <div className="page narrow" lang={lang}>
-        {button}
-        <p className="quiet">{t.step1}</p>
-        <h1>{t.whichGroup}</h1>
+        <Masthead art="family">
+          <p className="quiet">{t.step1}</p>
+          <h1>{t.whichGroup}</h1>
+        </Masthead>
         {heard !== null && !understand(heard).group && <p className="note" role="status">{t.unclear(heard)} <b>{t.unclearMore}</b></p>}
         <div className="groups">
-          {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Blood group={g} /></button>)}
+          {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Icon name="drop" size={20} /><Blood group={g} /></button>)}
         </div>
         <Speak t={t} onSpeech={(speech) => fill(speech, understand(speech))} />
         <p className="quiet">{t.notSure}</p>
@@ -67,10 +68,11 @@ export function NewRequest({ run }: { run: string }) {
     location.hash = `/d/${run}/live/${id}`;
   });
   return (
-    <div className="page narrow" lang={lang}>
-      {button}
-      <button className="link" onClick={() => setGroup(null)}><Icon name="back" />{t.step2}</button>
-      <h1>{heard === null ? t.whatNeeded : t.check}</h1>
+    <div className="page narrow request-details" lang={lang}>
+      <Masthead art="family">
+        <button className="link" onClick={() => setGroup(null)}><Icon name="back" />{t.step2}</button>
+        <h1>{heard === null ? t.whatNeeded : t.check}</h1>
+      </Masthead>
       {heard !== null && <p className="note">{t.youSaid(heard)}<br /><b>{t.misheard}</b></p>}
       <div className="picked">
         <strong><Blood group={group} /></strong><span>{t.redCells}</span>
@@ -147,7 +149,7 @@ function Speak({ t, onSpeech }: { t: typeof FAMILY.en; onSpeech: (speech: string
     try { listener.start(); } catch { active.current = null; setLang(null); setProblem(t.noStart); }
   };
   return (
-    <section>
+    <section className="voice">
       <h2>{t.sayIt}</h2>
       {lang ? <>
         <p className="lead" role="status">{FAMILY[lang === "hi-IN" ? "hi" : "en"].listening}</p>
@@ -188,6 +190,7 @@ function Rings({ r, t }: { r: RequestDetail; t: typeof FAMILY.en }) {
   return (
     <svg className="rings" viewBox="0 0 390 280" role="img"
       aria-label={t.rings(coming.length, waiting.length, max)}>
+      <circle className="scale" cx="195" cy="140" r="136" />
       <circle cx="195" cy="140" r="128" /><circle cx="195" cy="140" r="78" />
       {r.status === "asking" && <circle className="sweep" cx="195" cy="140" r="128" />}
       <text x="195" y="262">{max} {t.km}</text>
@@ -207,7 +210,7 @@ function Rings({ r, t }: { r: RequestDetail; t: typeof FAMILY.en }) {
 export function Live({ run, id }: { run: string; id: string }) {
   const { data: r, error, reload } = useData<RequestDetail>(`/runs/${run}/requests/${id}`, 2000);
   const cancel = useAction();
-  const { lang, donor, button } = useLang();
+  const { lang, donor } = useLang();
   const t = FAMILY[lang];
   if (!r) return <Loading error={error} lang={lang} />;
 
@@ -219,12 +222,11 @@ export function Live({ run, id }: { run: string; id: string }) {
   return (
     <div className="live" lang={lang}>
       <section className="hero">
-        <div>{button}</div>
         <p className="state">{r.status !== "waiting" && r.status !== "cancelled" && <Icon name="check" size={20} />}
           {r.status === "waiting" || r.status === "cancelled" ? t.status[r.status] : t.confirmedBy(r.hospital.name)}</p>
         <h1 role="status">{title}</h1>
         <p><Blood group={r.group} /> {r.giveBy ? t.needPlanned(r.units, day(r.neededBy.slice(0, 10), donor.locale), day(r.giveBy, donor.locale)) : t.need(r.units, when(r.neededBy, donor))}</p>
-        {r.status !== "waiting" && r.status !== "cancelled" && <Rings r={r} t={t} />}
+        {r.status !== "waiting" && r.status !== "cancelled" ? <Rings r={r} t={t} /> : <Radar />}
       </section>
       <div className="page narrow">
         {error && <ErrorNote>{donor.error(error)} {t.lastUpdate}</ErrorNote>}

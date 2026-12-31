@@ -1,0 +1,67 @@
+/* The header stays interactive while only the outgoing content is captured. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-travel] {
+    view-transition-name: none;
+    --arrival-x: 0px;
+    --arrival-y: 12px;
+  }
+  :root[data-travel="forward"] { --arrival-x: clamp(18px, 3vw, 48px); --arrival-y: 0px; }
+  :root[data-travel="back"] { --arrival-x: clamp(-48px, -3vw, -18px); --arrival-y: 0px; }
+  :root[data-travel] main { view-transition-name: content; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(content) { animation: none; }
+  ::view-transition-old(content), ::view-transition-new(content) {
+    object-position: top left;
+    height: auto;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(content) { animation: depart 185ms ease-out both; }
+  ::view-transition-new(content) { animation: arrive 360ms cubic-bezier(.2,.74,.18,1) both; }
+  .top nav::before {
+    transition: translate .38s cubic-bezier(.22,.78,.14,1), opacity .18s ease;
+  }
+  .top nav a { transition: color .18s ease; }
+}
+@keyframes depart {
+  to { opacity: 0; transform: translate(calc(var(--arrival-x) * -.55), calc(var(--arrival-y) * -.45)); }
+}
+@keyframes arrive {
+  from { opacity: 0; transform: translate(var(--arrival-x),var(--arrival-y)); }
+  65% { opacity: 1; }
+  to { opacity: 1; transform: translate(0); }
+}
+
+/* One continuous indicator, sized to the three equal navigation tracks. */
+@media screen {
+  .top nav {
+    --pad: 4px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: var(--pad);
+  }
+  .top nav::before {
+    content: "";
+    position: absolute;
+    inset: var(--pad) auto var(--pad) var(--pad);
+    width: calc((100% - 2 * var(--pad) - 8px) / 3);
+    border-radius: 24px;
+    background: linear-gradient(120deg,#db1939,#ac092a);
+    box-shadow: 0 4px 12px -4px #a00b354f, inset 0 1px #ffffff38;
+    opacity: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .top nav:has([aria-current])::before { opacity: 1; }
+  .top nav:has(a:nth-child(2)[aria-current])::before { translate: calc(100% + 4px); }
+  .top nav:has(a:nth-child(3)[aria-current])::before { translate: calc(200% + 8px); }
+  .top nav a[aria-current] { background: transparent; box-shadow: none; }
+}
+@media screen and (min-width:820px) {
+  .top nav { width: clamp(21rem, 30vw, 27rem); }
+  .top nav a { padding-inline: .25rem; }
+}
+@media screen and (max-width:520px) {
+  .top nav { --pad: 3px; }
+}

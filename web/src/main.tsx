@@ -1,6 +1,6 @@
 import "@fontsource-variable/anek-devanagari";
 import "@fontsource-variable/anek-latin";
-import { StrictMode, useEffect, useRef, useSyncExternalStore } from "react";
+import { StrictMode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { BridgePage, Bridges } from "./bridge";
 import { Chat } from "./chat";
@@ -13,19 +13,37 @@ import { Hub, Start } from "./start";
 import { START } from "./start-text";
 import { finishSignIn, signOut, useSignedIn } from "./signin";
 import { ErrorNote, Icon, useLang } from "./ui";
+import { DropIntro } from "./drop-intro";
 import "./style.css";
+import "./motion.css";
+import "./workspace.css";
+import { subscribeToRoute } from "./navigation";
+import "./navigation.css";
 
 const useHash = () => useSyncExternalStore(
-  (f) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); },
+  subscribeToRoute,
   () => location.hash.replace(/^#/, "") || "/",
 );
+
+function showSection(id: "how" | "faq") {
+  const section = document.getElementById(id);
+  if (!section) return;
+  if (id === "how") section.querySelectorAll("details").forEach(item => { item.open = true; });
+  section.focus({ preventScroll: true });
+  section.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
 
 function App({ problem }: { problem: string }) {
   const path = useHash();
   const signedIn = useSignedIn();
-  const { lang } = useLang();
+  const { lang, button } = useLang();
   const t = START[lang];
   const opened = useRef(path); // a sign-in problem shows only until the person moves on
+  const [intro, setIntro] = useState(() => path === "/" && !problem && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const showingIntro = intro && path === "/";
+  useEffect(() => {
+    if (path !== "/") setIntro(false);
+  }, [path]);
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -54,22 +72,35 @@ function App({ problem }: { problem: string }) {
 
   const inDemo = area === "d" && run;
   const tab = ["list", "bridge", "results"].includes(view) ? "hospital" : view === "join" ? "donors" : view === "live" ? "ask" : view;
-  const tabs = [["ask", t.tabs.ask], ["hospital", t.tabs.hospital], ["donors", t.tabs.donors]];
+  const tabs = [["ask", t.tabs.ask, "family"], ["hospital", t.tabs.hospital, "hospital"], ["donors", t.tabs.donors, "donors"]] as const;
+  const bilingual = [Start, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat].includes(screen.type);
   return (
     <>
-      <header className="top" lang={lang}>
-        <a className="brand" href={inDemo ? `#/d/${run}` : "#/"}><Icon name="drop" size={28} />Rakt Radar</a>
+      {showingIntro && <DropIntro lang={lang} finish={setIntro} />}
+      <header className="top" lang={lang} inert={showingIntro}>
+        <a className="brand" href={inDemo ? `#/d/${run}` : "#/"}>
+          <svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true">
+            <path fill="currentColor" d="M17 1C14 5 1 16 1 23a16 16 0 0 0 32 0C33 16 20 5 17 1Z"/>
+            <path fill="none" stroke="white" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" d="M6 24h6l3-7 4 13 3-6h6"/>
+          </svg>
+          Rakt Radar
+        </a>
+        {screen.type === Start && <div className="landing-links">
+          <button onClick={() => showSection("how")}>{t.how}</button>
+          <button onClick={() => showSection("faq")}>{t.faq}</button>
+        </div>}
         <span className="sample">{t.sampleData}</span>
+        {bilingual && button}
         {signedIn && <button className="signout" onClick={signOut}>{t.signOut}</button>}
         {inDemo && (
           <nav aria-label={t.viewAs}>
-            {tabs.map(([key, label]) => (
-              <a key={key} href={`#/d/${run}/${key}`} aria-current={tab === key ? "page" : undefined}>{label}</a>
+            {tabs.map(([key, label, icon]) => (
+              <a key={key} href={`#/d/${run}/${key}`} aria-current={tab === key ? "page" : undefined}><Icon name={icon} size={20} />{label}</a>
             ))}
           </nav>
         )}
       </header>
-      <main ref={main} tabIndex={-1}>
+      <main ref={main} tabIndex={-1} inert={showingIntro}>
         {problem && path === opened.current && <div className="page narrow"><ErrorNote>{problem}</ErrorNote></div>}
         {screen}
       </main>

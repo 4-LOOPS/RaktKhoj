@@ -1,6 +1,6 @@
 import { useData, type Results } from "./api";
 import { SignIn } from "./signin-page";
-import { Blood, Icon, Loading, STATUS, plural } from "./ui";
+import { Masthead, Blood, Icon, Loading, STATUS, plural } from "./ui";
 
 const time = (seconds: number | null) => seconds === null ? "Not yet"
   : seconds < 90 ? plural(seconds, "second") : seconds < 5400 ? plural(Math.round(seconds / 60), "minute") : plural(Math.round(seconds / 3600), "hour");
@@ -11,9 +11,11 @@ export function ResultsPage({ run }: { run: string }) {
   if (!r) return <Loading error={error} />;
   const { asked, saidYes, came, didNotCome } = r.totals;
   return (
-    <div className="page narrow">
-      <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
-      <h1>Results of this demo</h1>
+    <div className="page narrow results">
+      <Masthead art="results">
+        <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
+        <h1>Results of this demo</h1>
+      </Masthead>
       <p className="lead">Counted only from what you did here, with invented people. These are not results from real patients.</p>
       <dl>
         <div><dt>Donors asked</dt><dd>{asked}</dd></div>
