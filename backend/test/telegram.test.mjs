@@ -238,15 +238,28 @@ test("Connect Telegram: stopping, disconnecting and deleting all end the message
   assert.deepEqual(sent.map((m) => m.chat), [""], "only the team's own chat is used again");
 });
 
-test("Connect Telegram: one chat speaks for one donor, and the public demo has none of this", async () => {
-  const { service, connect, status } = await team("Tara", "Ravina");
+test("Connect Telegram: one chat speaks for one donor", async () => {
+  const { connect, status } = await team("Tara", "Ravina");
   await connect("Tara", 501);
   await connect("Ravina", 501);
   assert.deepEqual([await status("Tara"), await status("Ravina")], ["off", "on"]);
+});
+
+test("in the public demo, only a donor who connected their own Telegram gets a real message", async () => {
+  const { service, sent } = await team();
+  const telegram = createTelegram({ service, store: memoryStore(), webUrl: "https://web.test" });
   const { run } = await service.createDemo();
-  const { code } = await service.join(run, { name: "Tara", group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true });
-  assert.equal((await service.getMe(code)).telegram, null);
-  await assert.rejects(service.connectTelegram(code), { status: 403 });
+  const join = (name) => service.join(run, { name, group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true });
+  const { code } = await join("Tara");
+  await join("Mina"); // never connects
+  assert.equal((await service.getMe(code)).telegram, "off");
+  const token = new URL((await service.connectTelegram(code)).url).searchParams.get("start");
+  await telegram({ chat: 601, text: `/start ${token}` });
+  assert.equal((await service.getMe(code)).telegram, "on");
+  const { id } = await service.createRequest(run, { group: "B-", units: 2, hospitalId: "city", hours: 12 });
+  await service.confirmRequest(run, id);
+  await service.ask({ run, requestId: id, wave: 1, starts: 1 });
+  assert.deepEqual(sent.map((m) => [m.chat, m.name]), [["601", "Tara"]], "no team chat, no invented donor, nobody who did not connect");
 });
 
 test("if a request is cancelled, connected donors are told once, in the right words", async () => {

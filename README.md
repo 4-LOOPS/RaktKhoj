@@ -67,7 +67,7 @@ To see the other stories:
 
 **Blood Bridge:** up to 10 donors take turns for one patient who needs blood regularly. The plan respects rest times and names a backup. If the whole group is out, an ordinary request asks others. Members with a turn soon are not used for emergencies.
 
-**Joining as a donor:** works in every demo, with a made-up name and no phone number or address. In a team demo, a donor can also connect their own Telegram. If they are chosen, the message goes to their phone and only their chat can answer it. Donors can pause or delete themselves. Deleting removes their name and details everywhere in that demo.
+**Joining as a donor:** works in every demo, with a made-up name and no phone number or address. In any demo, including the public one, a donor can also connect their own Telegram. If they are chosen, the message goes to their phone and only their chat can answer it. Donors can pause or delete themselves. Deleting removes their name and details everywhere in that demo.
 
 **Blood centre stock:** when the hospital confirms an urgent request, blood centres within 25 km are checked first, for every group the patient can safely receive. Stock last updated more than 6 hours ago is marked "old, call to check" and never counts as enough. If a centre has enough, no donor is asked until the hospital chooses. Planned requests skip this. The stock in the demo is invented, and a real blood centre would have to report it.
 
@@ -169,7 +169,7 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 **To remove a staff member,** disable the user there. A page they already have open can keep working for up to one hour.
 
-**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo can do this. The same guide shows how the bot can ask the donor questions inside Telegram, and how teammates can connect their own Telegram to get their own message. We tested both with our real bot on 31 December 2026. If a request ends, the bot also tells connected donors that they are not needed. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
+**To send one real message** by Telegram, follow [n8n/README.md](n8n/README.md). Only a team demo sends to the team's chat. In the public demo, the only real messages go to a donor who connected their own Telegram. The same guide shows how the bot can ask the donor questions inside Telegram, and how teammates can connect their own Telegram to get their own message. We tested both with our real bot on 31 December 2026. If a request ends, the bot also tells connected donors that they are not needed. The WhatsApp step there is ready but switched off, because Meta has locked our test account.
 
 **To remove the backend:** `sam delete --stack-name rakt-radar --region ap-southeast-2`. Delete the Amplify app in the console.
 

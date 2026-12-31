@@ -366,7 +366,7 @@ export function createService({
     const want = isRare(request.group) ? Infinity : (request.target - request.accepted) * ASKS_PER_MISSING;
     const tried = new Set(alerts.map((a) => a.donorId));
     let sent = 0, failed = 0, unsent = 0, radius = null, keptForLast = false;
-    // Donors who connected Telegram each get their own message. If nobody has, the first donor's goes to the team's chat.
+    // Donors who connected Telegram each get their own message, in any demo. In a team demo where nobody has, the first donor's goes to the team's chat.
     const connected = data.donors.some((d) => d.telegram);
     let toTeam = data.meta.real && wave === 1 && !connected;
 
@@ -377,7 +377,7 @@ export function createService({
       for (const { donor, km } of next.list) {
         if (sent >= want) break;
         tried.add(donor.id);
-        const outcome = await askOne({ run, request, donor, km, wave, starts, real: toTeam || (data.meta.real && Boolean(donor.telegram)) });
+        const outcome = await askOne({ run, request, donor, km, wave, starts, real: toTeam || Boolean(donor.telegram) });
         if (outcome !== "skipped") toTeam = false;
         if (outcome === "stopped") return { ...result, done: true };
         if (outcome === "sent") sent++;
@@ -500,7 +500,8 @@ export function createService({
       store.get(pk, "META"),
     ]);
     if (!alert || alert.code !== code || alert.failed || donor.deleted) throw new UserError(404, "This link is not right, or it has expired.");
-    return { alert, request, donor, demo: !meta?.real };
+    // A donor who connected Telegram got a real message, even in the public demo.
+    return { alert, request, donor, demo: !meta?.real && !donor.telegram };
   }
 
   async function getAlert(code) {
@@ -876,7 +877,7 @@ export function createService({
     const alerts = data.alerts.filter((a) => a.donorId === donor.id && !a.failed);
     return {
       run, name: donor.name, group: donor.group, maxKm: donor.maxKm, paused: Boolean(donor.paused), regular: donor.regular,
-      telegram: data.meta.real && botUrl ? (donor.telegram ? "on" : "off") : null,
+      telegram: botUrl ? (donor.telegram ? "on" : "off") : null,
       reason: whyNotReady(donor, now()), restUntil: isResting(donor, indiaDate(now())) ? restUntil(donor) : null, reminder: reminderOf(donor),
       messages: alerts.filter((a) => !a.outcome && ["asking", "enough", "none_left"].includes(requests.get(a.requestId).status))
         .filter((a) => a.reply === "yes" || (!a.reply && requests.get(a.requestId).status !== "enough"))
@@ -931,12 +932,12 @@ export function createService({
     throw new UserError(503, "Please try again.");
   }
 
-  // ---- Telegram: each donor who joined a team demo can connect their own chat ----
+  // ---- Telegram: each donor who joined a demo can connect their own chat. Only they get its messages. ----
 
   /** A link that works once, for 15 minutes. Pressing Start in the bot sends its last part back to us. */
   async function connectTelegram(code) {
-    const { data } = await loadMe(code);
-    if (!data.meta.real || !botUrl) throw new UserError(403, "Telegram works only in the team demo.");
+    await loadMe(code);
+    if (!botUrl) throw new UserError(403, "Telegram is not set up here.");
     const token = secret(18);
     await store.putMany([{ pk: `CONNECT#${token}`, sk: "LINK", code, expires: Math.floor(now() / 1000) + CONNECT_SECONDS }]);
     return { url: `${botUrl}?start=${token}` };

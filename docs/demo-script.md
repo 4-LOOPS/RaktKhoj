@@ -120,7 +120,7 @@ By blood group, distance, how long since they last gave, whether their number wo
 Donors' phone numbers and addresses are never shown. When a real message is used, only signed-in staff of that hospital see first names.
 
 **Does it send real messages?**
-The public demo does not. In our team version, a person can join as a donor and connect their own Telegram. If they are chosen, the message goes to their phone, and the bot asks the donor questions there. The WhatsApp chat is a simulation. We made a Meta test account, but Meta will not let it send until a real organisation is verified. So our real messages go by Telegram today.
+Yes, if you choose to. Anyone, even in the public demo, can join as a donor and connect their own Telegram. If they are chosen, the message goes to their phone, and the bot asks the donor questions there. The WhatsApp chat is a simulation. We made a Meta test account, but Meta will not let it send until a real organisation is verified. So our real messages go by Telegram today.
 
 **Which AWS services does it use?**
 Amplify for the website, API Gateway and Lambda for actions, DynamoDB for records, Step Functions for asking and waiting, EventBridge Scheduler for the "you can give again" reminder, and Cognito for staff sign-in.

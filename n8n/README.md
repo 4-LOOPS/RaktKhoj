@@ -2,7 +2,7 @@
 
 Rakt Radar on AWS chooses the donor and calls n8n. n8n sends one message by Telegram or WhatsApp. The person answers inside Telegram, or taps the link and answers on the website.
 
-Only a team demo sends real messages: to the chat or number you put in the workflow, or to teammates who connected their own Telegram. The public demo stays simulated. **Never put these in a chat, an email or GitHub:** the Telegram token, the WhatsApp token, or the file `backend/.env.deploy`.
+Only a team demo sends to the chat or number you put in the workflow. In any demo, including the public one, a donor who joined and connected their own Telegram gets their own message. Everyone else stays simulated. **Never put these in a chat, an email or GitHub:** the Telegram token, the WhatsApp token, or the file `backend/.env.deploy`.
 
 ## Telegram
 
@@ -48,7 +48,7 @@ Telegram allows one trigger for each bot, so do not use this bot in another n8n 
 
 ## Each teammate gets their own message
 
-In a team demo, a teammate joins on the website, presses **Connect Telegram** and presses **Start** in the bot. If Rakt Radar chooses them, the message goes to their phone, and only their chat can answer it. This worked with our real bot on 31 December 2026.
+In any demo, someone joins on the website, presses **Connect Telegram** and presses **Start** in the bot. If Rakt Radar chooses them, the message goes to their phone, and only their chat can answer it. This worked with our real bot on 31 December 2026.
 
 **Before you start:** the steps above must work.
 
