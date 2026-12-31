@@ -41,7 +41,7 @@ const en = {
   micBlocked: "The microphone is blocked. Allow it in your browser, or choose the group above.",
   noSound: "We could not hear that. Try again, or choose the group above.",
   noStart: "We could not start listening. Please choose the group above.",
-  example: "For example: “City Hospital mein do unit B negative, kal tak.” Do not say the patient's name. Your browser may send the sound to its maker, such as Google, to turn it into text. Rakt Radar does not keep it.",
+  example: (hospital: string) => `For example: “${hospital} mein do unit B negative, kal tak.” Do not say the patient's name. Your browser may send the sound to its maker, such as Google, to turn it into text. Rakt Radar does not keep it.`,
   // The live request
   status: {
     waiting: "Waiting for hospital", stock: "A blood centre has stock", asking: "Asking donors", enough: "Enough donors",
@@ -130,7 +130,7 @@ const hi: typeof en = {
   micBlocked: "माइक्रोफ़ोन बंद है। ब्राउज़र में इसकी अनुमति दें, या ऊपर से ग्रुप चुनें।",
   noSound: "हमें सुनाई नहीं दिया। फिर कोशिश करें, या ऊपर से ग्रुप चुनें।",
   noStart: "सुनना शुरू नहीं हो सका। कृपया ऊपर से ग्रुप चुनें।",
-  example: "जैसे: “सिटी हॉस्पिटल में दो यूनिट बी नेगेटिव, कल तक।” मरीज़ का नाम न बोलें। आवाज़ को लिखने के लिए आपका ब्राउज़र उसे अपनी कंपनी, जैसे Google, को भेज सकता है। Rakt Radar इसे सेव नहीं करता।",
+  example: (hospital) => `जैसे: “${hospital} में दो यूनिट बी नेगेटिव, कल तक।” मरीज़ का नाम न बोलें। आवाज़ को लिखने के लिए आपका ब्राउज़र उसे अपनी कंपनी, जैसे Google, को भेज सकता है। Rakt Radar इसे सेव नहीं करता।`,
   status: {
     waiting: "अस्पताल की पुष्टि बाकी है", stock: "एक ब्लड सेंटर के पास स्टॉक है", asking: "रक्तदाताओं से पूछ रहे हैं", enough: "काफ़ी रक्तदाता मिल गए",
     none_left: "पूछने के लिए और रक्तदाता नहीं हैं", closed: "पूरा हुआ", cancelled: "रद्द किया गया", from_stock: "स्टॉक से मिला",

@@ -1,4 +1,4 @@
-// Invented people only. Positions are around a made-up city centre.
+// Invented people only. They are placed around the first hospital of the demo's city.
 import { GROUPS, HOSPITALS, addDays, indiaDate, placeAt } from "./domain.mjs";
 
 // name, group, sex, birth year, km, direction, days since last donation (null = never), extras
@@ -39,21 +39,8 @@ const RARE_DONORS = [
   ["Anahita", "Oh+", "F", 1991, 140, 200, null, { maxKm: 300 }],
 ];
 
-// Invented blood centres around the same city. Minutes since each one last reported its stock.
-// Fresh B− is never enough here, so the main demo story still asks donors. O+ is found in stock.
-const CENTRES = [
-  ["civic", "Civic Blood Centre", "555 0170", 3.1, 60, 40, { "O+": 6, "A+": 4, "B+": 5, "AB+": 2, "A-": 1 }],
-  ["lakeside-bc", "Lakeside Blood Centre", "555 0145", 6.4, 110, 120, { "O+": 2, "B+": 2, "A+": 1, "AB-": 1 }],
-  ["ringroad", "Ring Road Blood Bank", "555 0188", 13.5, 230, 540, { "B-": 2, "O-": 1, "O+": 3, "A-": 1 }],
-  ["district", "District Blood Centre", "555 0110", 38, 300, 60, { "B-": 4, "O-": 3, "AB-": 2 }],
-];
-
-export const sampleCentres = (createdAt) => CENTRES.map(([id, name, phone, km, dir, minutes, stock]) => ({
-  id, name, phone, ...placeAt(HOSPITALS[0], km, dir),
-  updatedAt: new Date(Date.parse(createdAt) - minutes * 60 * 1000).toISOString(), stock,
-}));
-
-export function sampleDonors(now) {
+/** Invented donors around the given hospital: the first hospital of the demo's city. */
+export function sampleDonors(now, hospital = HOSPITALS[0]) {
   const today = indiaDate(now);
   const rows = [...STORY];
   MORE.forEach((name, i) => rows.push([
@@ -64,7 +51,7 @@ export function sampleDonors(now) {
   return rows.map(([name, group, sex, birthYear, km, dir, days, extra], i) => ({
     id: `d${String(i + 1).padStart(2, "0")}`,
     name, group, sex, birthYear,
-    ...placeAt(HOSPITALS[0], km, dir),
+    ...placeAt(hospital, km, dir),
     maxKm: 50,
     weightOk: true,
     consent: true,

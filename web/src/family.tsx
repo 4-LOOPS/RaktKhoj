@@ -40,7 +40,7 @@ export function NewRequest({ run }: { run: string }) {
         <div className="groups">
           {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Icon name="drop" size={20} /><Blood group={g} /></button>)}
         </div>
-        <Speak t={t} onSpeech={(speech) => fill(speech, understand(speech))} />
+        <Speak t={t} hospital={data.hospitals[0]?.name ?? ""} onSpeech={(speech) => fill(speech, understand(speech, data.hospitals))} />
         <p className="quiet">{t.notSure}</p>
         {data.requests.length > 0 && (
           <section>
@@ -118,7 +118,7 @@ export function NewRequest({ run }: { run: string }) {
 }
 
 /** Uses the browser's own speech recognition, so it is hidden where there is none. */
-function Speak({ t, onSpeech }: { t: typeof FAMILY.en; onSpeech: (speech: string) => void }) {
+function Speak({ t, hospital, onSpeech }: { t: typeof FAMILY.en; hospital: string; onSpeech: (speech: string) => void }) {
   const [lang, setLang] = useState<"hi-IN" | "en-IN" | null>(null); // the language being listened to
   const [problem, setProblem] = useState("");
   const active = useRef<SpeechListener | null>(null);
@@ -161,7 +161,7 @@ function Speak({ t, onSpeech }: { t: typeof FAMILY.en; onSpeech: (speech: string
         </div>
       )}
       <ErrorNote>{problem}</ErrorNote>
-      <p className="quiet">{t.example}</p>
+      <p className="quiet">{t.example(hospital)}</p>
     </section>
   );
 }

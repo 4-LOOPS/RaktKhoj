@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { call, newKey, useAction, useData, type Group, type Me } from "./api";
+import { call, newKey, useAction, useData, type Group, type Me, type Overview } from "./api";
 import { JOIN } from "./join-text";
 import { Masthead, Blood, ErrorNote, Loading, dateIn, day, plain, useLang, useStep } from "./ui";
 
@@ -25,6 +25,8 @@ function Choose<T extends string | number>({ title, name, options, value, onChan
 export function Join({ run }: { run: string }) {
   const { lang } = useLang();
   const t = JOIN[lang];
+  const { data: demo } = useData<Overview>(`/runs/${run}`); // for the name of the city's first hospital
+  const hospital = demo?.hospitals[0]?.name ?? t.theHospital;
   const send = useAction();
   const [key] = useState(newKey);
   const [name, setName] = useState("");
@@ -73,7 +75,7 @@ export function Join({ run }: { run: string }) {
             <input type="date" required max={dateIn(0)} value={date} onChange={(e) => setDate(e.target.value)} /></label>}
         </Choose>
         </div><div>
-        <Choose title={t.far} name="km" value={km} onChange={setKm} options={[2, 5, 10, 20].map((n) => [n, t.upTo(n)] as const)} />
+        <Choose title={t.far(hospital)} name="km" value={km} onChange={setKm} options={[2, 5, 10, 20].map((n) => [n, t.upTo(n)] as const)} />
         <Choose title={t.travel} name="maxKm" value={maxKm} onChange={setMaxKm} options={[5, 10, 25, 50].map((n) => [n, t.within(n)] as const)} />
         </div></div>
         <div className="ticks">

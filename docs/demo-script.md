@@ -23,9 +23,9 @@ Say the words in your own way. Names in **bold** are what you press.
 
 ### 2. The family asks (25 seconds)
 
-**Press:** **Try the demo**, then **Family**, then **B−**. Leave 2 units and City Hospital as they are. Press **Send to the hospital**.
+**Press:** **Try the demo**, then a city (we use **Delhi**), then **Family**, then **B−**. Leave 2 units and the first hospital as they are. Press **Send to the hospital**.
 
-> I'm the family. I choose the blood group, how many units, when, and which hospital. I can also say it aloud in Hindi or English. Everything you see is sample data.
+> I'm the family. I choose the blood group, how many units, when, and which hospital. I can also say it aloud in Hindi or English. The hospitals are real places in Delhi. The people, the blood stock and the phone numbers are samples.
 
 ### 3. The hospital confirms (20 seconds)
 
@@ -93,7 +93,7 @@ Say the words in your own way. Names in **bold** are what you press.
 - **Blood Bridge.** On the first demo page, press **Blood Bridge**, then **Find the group**. Press **Cannot come** and the backup takes the turn. Say: "Some patients need blood every few weeks. Ten donors take turns, so the family does not search each time."
 - **Become a donor.** On the first demo page, press **Become a donor**. Use a made-up name. Show that donors can pause or delete themselves.
 - **Plan ahead.** On the family page, choose **On a planned date** for an operation or delivery.
-- **Blood in stock.** Start a new request for O+, and confirm it as the hospital. Civic Blood Centre reports enough, so no donor is asked. Press **Get it here**, then show the family page: "The blood was found at a blood centre".
+- **Blood in stock.** Start a new request for O+, and confirm it as the hospital. The nearest blood bank, about 3 km away, reports enough sample stock, so no donor is asked. Press **Get it here**, then show the family page: "The blood was found at a blood centre".
 - **Rare blood.** Start a request for O+. As the hospital, press **Lab confirmed Bombay (Oh) blood group**, then **Confirm and find blood**. Say: "Bombay patients can only get Bombay blood, and a normal test can show it as O. So only the hospital can mark it, after its lab confirms. Then every Bombay donor within 300 kilometres is asked at once."
 - **The reminder.** After pressing **Donated**, wait 2 minutes, then open that donor again. It says "Reminder sent".
 - **No connection.** Turn off Wi-Fi after the website has opened once, then reload. The website still opens, and a dark bar says there is no connection and that nothing is sent.
@@ -101,14 +101,14 @@ Say the words in your own way. Names in **bold** are what you press.
 - **Results.** On the hospital page, press **See the results**. These are only this demo's own numbers, including requests found in stock.
 - **Hindi.** Press **हिंदी** at the top of the first page. The hospital pages stay in English. Press **English** before you finish, because the browser remembers it.
 - **Telegram.** Play a recording of the bot asking the questions on your phone. You can also show a donor joining, pressing **Connect Telegram** and getting their own message. Both worked with our real bot on 31 December 2026. Do not show the team link while recording.
-- **Speaking.** On the family page, press **हिंदी में बोलें** and say: "City Hospital mein do unit B negative, kal tak." Try this in the room first, because noise can confuse it.
+- **Speaking.** On the family page, press **हिंदी में बोलें** and say the example shown under the buttons, such as "Sir Ganga Ram Hospital mein do unit B negative, kal tak." Say the hospital name in English, because the Hindi voice may write it in Hindi letters, which Rakt Radar does not match. Try this in the room first, because noise can confuse it.
 
 Do not show the team link. It contains a private key, sends a real message and needs a staff sign-in.
 
 ## Questions people may ask
 
 **Is it ready for real patients?**
-No. The people and hospitals are invented. A blood bank doctor must review the matching rules first, and real donors must agree to be contacted.
+No. The hospitals are real places, but the people, their stock and their phone numbers are invented. A blood bank doctor must review the matching rules first, and real donors must agree to be contacted.
 
 **Who decides if someone can donate?**
 The blood centre, always. Rakt Radar only finds people to ask. All donated blood is tested before use.

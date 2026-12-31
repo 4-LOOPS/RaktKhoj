@@ -22,7 +22,8 @@ export interface RequestDetail extends RequestSummary {
   coming: Coming[]; waiting: Spot[]; events: { at: string; text: string; kind: "info" | "good" | "stop" }[];
   staffOnly: boolean; canManage: boolean; stock: StockCentre[];
 }
-export interface Overview { hospitals: { id: string; name: string; phone: string }[]; requests: RequestSummary[]; staffOnly: boolean; staffAt: string[] | null;
+export interface City { id: string; name: string; hi: string }
+export interface Overview { city?: City; hospitals: { id: string; name: string; phone: string }[]; requests: RequestSummary[]; staffOnly: boolean; staffAt: string[] | null;
   bridges: { id: string; group: Group; hospital: string }[] }
 export type AlertState = "open" | "yes" | "no" | "resting" | "late" | "ended" | "donated" | "no-show" | "withdrew";
 export interface AlertView {

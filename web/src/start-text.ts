@@ -17,12 +17,12 @@ const en = {
   pause: "Pause animation",
   play: "Play animation",
   walkthrough: [
-    "Choose a blood group, the number of units, a hospital and when the blood is needed. In the demo, try B− and two units at City Hospital.",
+    "Choose a blood group, the number of units, a hospital and when the blood is needed. In the demo, try B− and two units at the first hospital.",
     "Switch to Hospital to check the details against the request. The search starts only after confirmation.",
     "Open Donors to answer a sample message. If too few people say yes, the search expands to the next group farther away."
   ],
   questions: [
-    ["Can I use this for a real request?", "This is a demonstration with fictional hospitals and donors. For a real request, contact your hospital or blood centre."],
+    ["Can I use this for a real request?", "No. This is a demonstration. The hospitals and blood banks are real places, but their stock and phone numbers are samples, and every donor is invented. For a real request, contact your hospital or blood centre."],
     ["Who receives a request?", "After the hospital confirms, Rakt Radar asks a few nearby donors at a time. It stops asking once enough donors agree."],
     ["Do I need an account?", "No. In the public demo you can switch between the family, hospital and donors on one device."]
   ],
@@ -32,7 +32,12 @@ const en = {
   ready: "Getting ready…",
   tryDemo: "Try the demo",
   goOn: "Continue my last demo",
-  invented: "No sign-up. Fictional people and hospitals. No real messages.",
+  invented: "No sign-up. Real hospitals, invented people and stock. No real messages.",
+  chooseCity: "Choose a city",
+  cityHelp: "Real hospitals and blood banks, from OpenStreetMap. Their stock and phone numbers are samples, and every donor is invented.",
+  back: "Back",
+  setIn: (city: string) => `Set in ${city}. The hospitals and blood banks are real; their stock, phone numbers and donors are not.`,
+  credit: "Places © OpenStreetMap contributors",
   // The steps
   youPlay: "You play all three people",
   order: "Follow the steps in order. Switch person at any time with the buttons at the top.",
@@ -79,12 +84,12 @@ const hi: typeof en = {
   pause: "ऐनिमेशन रोकें",
   play: "ऐनिमेशन चलाएँ",
   walkthrough: [
-    "रक्त समूह, यूनिट, अस्पताल और समय चुनें। डेमो में सिटी अस्पताल के लिए B− की दो यूनिट चुनकर देखें।",
+    "रक्त समूह, यूनिट, अस्पताल और समय चुनें। डेमो में पहले अस्पताल के लिए B− की दो यूनिट चुनकर देखें।",
     "अस्पताल की भूमिका में अनुरोध की जानकारी जाँचें। पुष्टि होने पर ही खोज शुरू होती है।",
     "रक्तदाता की भूमिका में नमूना संदेश का जवाब दें। ज़रूरत पूरी न होने पर थोड़ा और दूर के लोगों से पूछा जाता है।"
   ],
   questions: [
-    ["क्या यहाँ असली अनुरोध भेज सकते हैं?", "यह केवल डेमो है। अस्पताल और रक्तदाता काल्पनिक हैं। असली ज़रूरत के लिए अपने अस्पताल या रक्त केंद्र से संपर्क करें।"],
+    ["क्या यहाँ असली अनुरोध भेज सकते हैं?", "नहीं। यह केवल डेमो है। अस्पताल और ब्लड बैंक असली जगहें हैं, लेकिन उनका स्टॉक और फ़ोन नंबर नमूना हैं, और हर रक्तदाता काल्पनिक है। असली ज़रूरत के लिए अपने अस्पताल या रक्त केंद्र से संपर्क करें।"],
     ["अनुरोध किसे मिलता है?", "अस्पताल की पुष्टि के बाद एक बार में पास के कुछ ही रक्तदाताओं से पूछा जाता है। काफ़ी लोगों की हाँ मिलते ही खोज रुक जाती है।"],
     ["क्या खाता बनाना ज़रूरी है?", "नहीं। डेमो में एक ही डिवाइस पर परिवार, अस्पताल और रक्तदाता की भूमिका बदल सकते हैं।"]
   ],
@@ -94,7 +99,12 @@ const hi: typeof en = {
   ready: "तैयार हो रहा है…",
   tryDemo: "डेमो देखें",
   goOn: "पिछला डेमो जारी रखें",
-  invented: "साइन अप की ज़रूरत नहीं। यहाँ हर व्यक्ति और अस्पताल काल्पनिक है, और किसी को कोई संदेश नहीं भेजा जाता।",
+  invented: "साइन अप की ज़रूरत नहीं। अस्पताल असली हैं, लोग और स्टॉक काल्पनिक हैं। किसी को कोई संदेश नहीं भेजा जाता।",
+  chooseCity: "शहर चुनें",
+  cityHelp: "असली अस्पताल और ब्लड बैंक, OpenStreetMap से। उनका स्टॉक और फ़ोन नंबर नमूना हैं, और हर रक्तदाता काल्पनिक है।",
+  back: "वापस",
+  setIn: (city) => `यह डेमो ${city} में है। अस्पताल और ब्लड बैंक असली हैं; उनका स्टॉक, फ़ोन नंबर और रक्तदाता नहीं।`,
+  credit: "जगहें © OpenStreetMap योगदानकर्ता",
   youPlay: "तीनों लोगों की भूमिका आप निभाएँगे",
   order: "कदम एक-एक करके पूरे करें। ऊपर के बटन से कभी भी भूमिका बदल सकते हैं।",
   steps: { ask: "खून के लिए अनुरोध करें", hospital: "पुष्टि करें कि अनुरोध असली है (पेज English में है)", donors: "रक्तदाता बनकर जवाब दें" },

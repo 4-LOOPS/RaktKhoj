@@ -31,6 +31,7 @@ const samples = {
   unclear: () => ["City Hospital"], youSaid: () => ["City Hospital"], stillToChoose: (l) => [FAMILY[l].words.date], notHeard: (l) => [FAMILY[l].words.units],
   confirmedBy: () => [H], "family.need": (l) => [2, BY[l]], needPlanned: (l) => [2, DATE[l], l === "en" ? "2 January 2027" : "2 जनवरी 2027"],
   rings: () => [2, 3, 10], waitingFor: () => [3], askMore: () => [15], demoWait: () => [20], stopped: () => [2], noneLeftMore: () => [H, "98765 00000"],
+  far: () => ["Sir Ganga Ram Hospital"], example: () => ["Sir Ganga Ram Hospital"], setIn: (l) => [l === "en" ? "Delhi" : "दिल्ली"],
   stockWait: () => [H], fromStock: () => ["Civic Blood Centre", "555 0170"], reminder: (l) => [DATE[l], false, true], offline: () => ["7:15 pm"],
   "proof.lead": () => [300, 1500], "proof.percent": () => [30], "proof.summary": () => [93, 19.9, 292.7], "proof.faster": () => [15.1, 2.2],
   "proof.none": () => [3], "proof.rules": () => [5, 8, 2],
@@ -165,8 +166,8 @@ ${parts.map(([t, r]) => section(t, once(r))).join("")}
 const testers = page("en", "For people testing the website", `<h1>Rakt Radar: try it and tell us</h1>
 <p class="note"><b>For the person running the test:</b> use one sheet for each person. Ask someone who has never seen the website, on their own phone. Read out one task at a time, then stay quiet. Do not help for the first minute. Write what they do, not what you expected. Do not write their full name, phone number or health details.</p>
 <p>Tester number: ______ &nbsp; Phone type: ______________ &nbsp; Language used: ______________ &nbsp; Date: ______________</p>
-<p>Say this first: “We are testing the website, not you. All the people in it are invented. You can stop at any time.”</p>
-<p>Open <b>${site}</b> and press <b>Try the demo</b>.</p>
+<p>Say this first: “We are testing the website, not you. All the people in it are invented. The hospitals are real places, but nothing is sent to them. You can stop at any time.”</p>
+<p>Open <b>${site}</b> and press <b>Try the demo</b>. Let the tester choose their own city.</p>
 ${table(["Task to read out", "Done alone?", "Time", "Where they stopped or looked confused"], [44, 12, 10, 34], [
   ["1. A patient needs 2 units of B negative blood. Ask for it."], ["2. You now work at the hospital. Confirm the request."],
   ["3. You are now Asha, a donor. Say you can help, and answer the questions. Use made-up answers."], ["4. Change the page to Hindi, then back to English."],

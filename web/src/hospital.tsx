@@ -114,7 +114,7 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
       {r.fromStock && <p className="note"><b>Kept at {r.fromStock.name}:</b> {units(r.fromStock.units)}. Arrange collection on {r.fromStock.phone} (sample number).</p>}
       {r.stock.length > 0 && <>
         <h3>Blood centres within 25 km</h3>
-        <p className="quiet">What each centre last reported. Call to confirm before you choose.</p>
+        <p className="quiet">Sample stock: real blood centres, invented figures. In real use, what each centre last reported. Call to confirm before you choose.</p>
         {r.stock.map((c) => (
           <div className="row arrival" key={c.id}>
             <span><b>{c.name}</b>, about {c.km} km<br />{units(c.units)}

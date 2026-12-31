@@ -2,7 +2,7 @@
 
 A website that helps a hospital find blood donors nearby. The hospital confirms a request, nearby blood centres are checked first, then a few suitable donors are asked at a time, and asking stops as soon as enough say yes. If too few answer, it asks farther away.
 
-**Every person and hospital here is invented.** This is a demo, not a medical service. The blood centre decides who can donate and what a patient receives.
+**Every person here is invented.** The hospitals and blood banks are real places in 10 Indian cities, from OpenStreetMap, but their blood stock and phone numbers are samples. This is a demo, not a medical service. The blood centre decides who can donate and what a patient receives.
 
 **Live demo:** <https://main.d2hrnj0vplm7sv.amplifyapp.com>
 
@@ -34,7 +34,7 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 ## Try the story
 
-1. Press **Try the demo**, then **Family**. Choose B−, 2 units, City Hospital.
+1. Press **Try the demo** and choose a city, then **Family**. Choose B−, 2 units and the first hospital.
 2. As **Hospital**, press **Confirm and find blood**. No blood centre nearby has enough B−, so three donors within 5 km are asked, and one phone number fails.
 3. As **Donors**, open two of them, press **Willing** and answer the short WhatsApp questions. More donors may be asked after 20 seconds. That is fine.
 4. Wait. Three more donors are asked, now within 10 km. Do the same for one.
@@ -43,9 +43,11 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 To see the other stories:
 
-- **Blood in stock:** ask for O+ instead. After the hospital confirms, Civic Blood Centre reports enough, and no donor is disturbed. The hospital can press **Get it here** or **Ask donors instead**.
+- **Blood in stock:** ask for O+ instead. After the hospital confirms, the nearest blood bank, about 3 km away, reports enough (sample stock), and no donor is disturbed. The hospital can press **Get it here** or **Ask donors instead**.
 - **Rare blood:** ask for O+, then as **Hospital** press **Lab confirmed Bombay (Oh) blood group** before confirming. Only the two Bombay donors, 60 and 140 km away, are asked, both at once.
 - **The proof:** on the demo's first page, open **Rakt Radar against calling everyone**.
+
+**The cities:** Delhi, Mumbai, Kolkata, Chennai, Bengaluru, Hyderabad, Ahmedabad, Jaipur, Lucknow and Guwahati. Each has 2 real hospitals and 4 real blood banks, saved in [backend/src/places.json](backend/src/places.json) with their OpenStreetMap IDs. They were fetched once, on 31 December 2026, so a place may since have moved or closed. Places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The invented donors are placed around the city's first hospital, at the same distances in every city. The proof page still uses an invented city of 1,500 people.
 
 ## How it works
 

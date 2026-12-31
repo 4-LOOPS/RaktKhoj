@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { HOSPITALS } from "./domain.mjs";
+import { cityList } from "./places.mjs";
 import { UserError } from "./service.mjs";
 import { readFileSync } from "node:fs";
 import { PAGE, pageKey } from "./simulate.mjs";
@@ -28,6 +29,7 @@ const staffFirst = (s) => (action, isRequest = true) => async (args, body, query
 const MAX_BODY = 10_000; // every real request is far smaller
 const ID = "([^/]+)";
 const routes = (s, staff = staffFirst(s)) => [
+  ["GET", "/cities", () => ({ cities: cityList() })],
   ["POST", "/demo", (_, b) => s.createDemo(b)],
   ["GET", "/simulate", (_, __, q) => proof(q)],
   ["GET", `/runs/${ID}`, ([run], _, __, who) => s.overview(run, who)],

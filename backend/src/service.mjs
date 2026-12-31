@@ -1,11 +1,12 @@
 // Everything the website can do. Works with either store.
 import { createHash, randomBytes } from "node:crypto";
 import {
-  ASKS_PER_MISSING, BRIDGE_MAX, BRIDGE_MIN, CAN_ASK, GROUPS, HOSPITALS, LAB_DAYS, PLAN_FROM, PLAN_TO, RARE, isRare,
+  ASKS_PER_MISSING, BRIDGE_MAX, BRIDGE_MIN, CAN_ASK, GROUPS, LAB_DAYS, PLAN_FROM, PLAN_TO, RARE, isRare,
   addDays, bridgeCandidates, distanceKm, indiaDate, isDate, isResting, nextDonors, placeAt, planTurns,
   restDays, restUntil, roughDirection, STOCK_KM, stockNearby, takeStock, targetFor, whyNotAble, whyNotAsked, whyNotReady,
 } from "./domain.mjs";
-import { sampleCentres, sampleDonors } from "./seed.mjs";
+import { sampleDonors } from "./seed.mjs";
+import { SAMPLE_CITY, centresOf, cityOf, isCity } from "./places.mjs";
 
 export class UserError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -76,7 +77,7 @@ export function createService({
       used[r.fromStock.id] ??= {};
       for (const [g, n] of Object.entries(r.fromStock.units)) used[r.fromStock.id][g] = (used[r.fromStock.id][g] ?? 0) + n;
     }
-    return stockNearby(sampleCentres(data.meta.createdAt), request, used, now());
+    return stockNearby(centresOf(cityOf(data.meta.city), data.meta.createdAt), request, used, now());
   }
 
   function pick(data, requestId) {
@@ -153,25 +154,29 @@ export function createService({
 
   // ---- Demo runs ----
 
-  async function createDemo({ key } = {}) {
+  /** `city`: where the demo is set, from places.mjs. Without one it is the invented sample city. */
+  async function createDemo({ key, city = SAMPLE_CITY } = {}) {
     if (key && (!teamKey || key !== teamKey)) throw new UserError(403, "That team key is not right.");
+    if (!isCity(city)) throw new UserError(400, "Choose a city.");
     const run = secret(12);
     const pk = runKey(run);
     await store.putMany([
-      ...sampleDonors(now()).map((d) => ({ pk, sk: `DONOR#${d.id}`, ...d, expires: expires() })),
-      { pk, sk: "META", real: Boolean(key), createdAt: new Date(now()).toISOString(), expires: expires() },
+      ...sampleDonors(now(), cityOf(city).hospitals[0]).map((d) => ({ pk, sk: `DONOR#${d.id}`, ...d, expires: expires() })),
+      { pk, sk: "META", real: Boolean(key), city, createdAt: new Date(now()).toISOString(), expires: expires() },
     ]);
     return { run };
   }
 
   async function overview(run, viewer = null) {
     const { meta, requests, alerts, bridges } = await load(run);
+    const city = cityOf(meta.city);
     return {
+      city: { id: city.id, name: city.name, hi: city.hi },
       bridges: bridges.filter((b) => !meta.real || worksAt(viewer, b.hospital.id))
         .map((b) => ({ id: b.id, group: b.group, hospital: b.hospital.name })),
       staffOnly: meta.real,
-      staffAt: viewer && HOSPITALS.filter((h) => worksAt(viewer, h.id)).map((h) => h.name),
-      hospitals: HOSPITALS.map(({ id, name, phone }) => ({ id, name, phone })),
+      staffAt: viewer && city.hospitals.filter((h) => worksAt(viewer, h.id)).map((h) => h.name),
+      hospitals: city.hospitals.map(({ id, name, phone }) => ({ id, name, phone })),
       requests: requests
         .filter((r) => !meta.real || worksAt(viewer, r.hospital.id))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -206,9 +211,9 @@ export function createService({
 
   /** `exclude`: donors who already said they cannot come. Only Blood Bridge uses it. */
   async function createRequest(run, body = {}, exclude = null) {
-    const { requests } = await load(run);
+    const { meta, requests } = await load(run);
     const { group, units, hospitalId, hours, date = null, key } = body;
-    const hospital = HOSPITALS.find((h) => h.id === hospitalId);
+    const hospital = cityOf(meta.city).hospitals.find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!Number.isInteger(units) || units < 1 || units > 6) throw new UserError(400, "Choose between 1 and 6 units.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
@@ -605,7 +610,8 @@ export function createService({
     const data = await load(run);
     const request = requestId ? pick(data, requestId).request : null;
     mustBeStaff(data.meta, viewer, request);
-    const from = request?.hospital ?? HOSPITALS.find((h) => worksAt(viewer, h.id)) ?? HOSPITALS[0];
+    const { hospitals } = cityOf(data.meta.city);
+    const from = request?.hospital ?? hospitals.find((h) => worksAt(viewer, h.id)) ?? hospitals[0];
     return {
       group: request?.group ?? null,
       donors: data.donors
@@ -856,7 +862,7 @@ export function createService({
     if (again) return code(again);
     if (data.donors.filter((d) => d.joined).length >= MAX_JOINED) throw new UserError(429, "This demo has enough new donors. Please start a new one.");
     // Only a rough place is kept: the distance they chose, in a random direction.
-    const row = { pk: runKey(run), sk: `DONOR#${id}`, id, ...donor, secret: secret(12), ...placeAt(HOSPITALS[0], km, Math.random() * 360), expires: expires() };
+    const row = { pk: runKey(run), sk: `DONOR#${id}`, id, ...donor, secret: secret(12), ...placeAt(cityOf(data.meta.city).hospitals[0], km, Math.random() * 360), expires: expires() };
     if (await store.transact([{ put: row }])) return code(row);
     return code(await store.get(row.pk, row.sk)); // the same form arrived twice at once
   }
@@ -1002,7 +1008,7 @@ export function createService({
   async function createBridge(run, body = {}, viewer = null) {
     const { group, hospitalId, everyDays, firstDate, key } = body;
     const data = await load(run);
-    const hospital = HOSPITALS.find((h) => h.id === hospitalId);
+    const hospital = cityOf(data.meta.city).hospitals.find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
     mustBeStaff(data.meta, viewer, { hospital });

@@ -52,9 +52,16 @@ test("both languages have the same words, and Hindi is really Hindi", () => {
   assert.equal(eventInHindi("Asha said yes (1 of 3)"), "Asha ने हाँ कहा (3 में से 1)");
 });
 
-test("the spoken examples on the page are understood", () => {
-  for (const { example } of Object.values(FAMILY)) {
-    const said = example.match(/“(.+?)”/)[1];
-    assert.deepEqual(understand(said), { group: "B-", units: 2, hours: 24, hospitalId: "city" }, said);
+test("the spoken examples on the page are understood, in the sample city and in every real one", () => {
+  const sample = [{ id: "city", name: "City Hospital" }, { id: "lakeside", name: "Lakeside Clinic" }];
+  const cities = JSON.parse(readFileSync(new URL("../../backend/src/places.json", import.meta.url))).cities
+    .map((c) => c.hospitals.map((h, i) => ({ id: sample[i].id, name: h.name })));
+  for (const hospitals of [sample, ...cities]) {
+    for (const { example } of Object.values(FAMILY)) {
+      const said = example(hospitals[0].name).match(/“(.+?)”/)[1];
+      assert.deepEqual(understand(said, hospitals), { group: "B-", units: 2, hours: 24, hospitalId: "city" }, said);
+      // Naming the second hospital chooses it instead.
+      assert.equal(understand(said.replace(hospitals[0].name, hospitals[1].name), hospitals).hospitalId, "lakeside", said);
+    }
   }
 });

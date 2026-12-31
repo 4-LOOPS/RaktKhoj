@@ -19,15 +19,35 @@ const URGENT = new Set(words("now urgent urgently immediately abhi turant jaldi 
 const TODAY = new Set(words("today tonight aaj aj आज"));
 const TOMORROW = new Set(words("tomorrow kal कल"));
 const LATER = new Set(words("parso parson परसों परसो"));
-const HOSPITALS: Record<string, RegExp> = { city: /(^| )(city|सिटी)( |$)/, lakeside: /(^| )(lake ?side|लेक ?साइड|लेक ?साईड)( |$)/ };
+// The invented sample city's hospitals, said in English or Hindi.
+const SAMPLE: Record<string, RegExp> = { city: /(^| )(city|सिटी)( |$)/, lakeside: /(^| )(lake ?side|लेक ?साइड|लेक ?साईड)( |$)/ };
+const GENERIC = new Set(words("hospital hospitals medical college and institute institutes of for the memorial sir saint st research centre center super speciality multispeciality multi government govt general dr university trust"));
+
+/** The same clean-up for what was said and for a hospital's name. */
+const clean = (text: string) => text.toLowerCase().normalize("NFD").replace(/़/g, "").normalize("NFC") // same letter with or without a dot
+  .replace(/[−–—]/g, "-").replace(/[.,!?;:।"'()]/g, " ");
+
+/** The word people say for a real hospital: the first word of its name that is not a common one, such as "ganga" or "victoria". */
+export function spokenWord(name: string) {
+  return clean(name).split(/\s+/).find((w) => w.length >= 2 && !GENERIC.has(w)) ?? null;
+}
+
+function matchers(hospitals?: { id: string; name: string }[]) {
+  if (!hospitals || hospitals.every((h) => h.id in SAMPLE && /^(City Hospital|Lakeside Clinic)$/.test(h.name))) return SAMPLE;
+  return Object.fromEntries(hospitals.flatMap((h) => {
+    const word = spokenWord(h.name);
+    return word ? [[h.id, new RegExp(`(^| )${word.replace(/[^\p{L}\p{N}]/gu, "")}( |$)`, "u")]] : [];
+  }));
+}
 
 const only = <T,>(found: T[]): T | null => (new Set(found).size === 1 ? found[0] : null);
 const small = (word = "") => { const i = NUMBERS.findIndex((n) => n.includes(word)); return i < 0 ? null : i + 1; };
 const number = (word = "") => small(word) ?? (/^\d{1,3}$/.test(word) ? Number(word) : null);
 
-export function understand(speech: string): Heard {
-  const text = speech.toLowerCase().normalize("NFD").replace(/़/g, "").normalize("NFC") // same letter with or without a dot
-    .replace(/[−–—]/g, "-").replace(/[.,!?;:।"'()]/g, " ")
+/** `hospitals`: the demo city's hospitals. Without them, the sample city's. */
+export function understand(speech: string, hospitals?: { id: string; name: string }[]): Heard {
+  const HOSPITALS = matchers(hospitals);
+  const text = clean(speech)
     .replace(/(^|\s)(ab|a|b|o)\s*([+-])(ve)?(?=\s|$)/g, "$1$2 $3 ") // B+, O-, AB +ve
     .replace(/(\d)([a-zऀ-ॿ])/g, "$1 $2") // 2unit
     .replace(/(^|\s)(a b|ए बी)(?=\s)/g, (_, gap) => `${gap}ab`)

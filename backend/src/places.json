@@ -1,0 +1,455 @@
+{
+ "source": "Names and positions from OpenStreetMap, fetched on 31 December 2026. Data © OpenStreetMap contributors, ODbL. A few long names are shortened.",
+ "cities": [
+  {
+   "id": "delhi",
+   "name": "Delhi",
+   "hi": "दिल्ली",
+   "hospitals": [
+    {
+     "name": "Sir Ganga Ram Hospital",
+     "lat": 28.6386,
+     "lon": 77.18951,
+     "osm": "way/158038115"
+    },
+    {
+     "name": "Saint Stephen's Hospital",
+     "lat": 28.666,
+     "lon": 77.21394,
+     "osm": "way/464265895"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Indian Red Cross Society Blood Bank, Central Delhi",
+     "lat": 28.61859,
+     "lon": 77.21078,
+     "osm": "node/6888422313"
+    },
+    {
+     "name": "Mission Jan Jagriti Blood Bank, North East Delhi",
+     "lat": 28.67389,
+     "lon": 77.13575,
+     "osm": "node/6895180736"
+    },
+    {
+     "name": "Fortis Flt. Lt. Rajan Dhall Hospital Blood Bank",
+     "lat": 28.51937,
+     "lon": 77.16046,
+     "osm": "node/6895185774"
+    },
+    {
+     "name": "Shri Krishna Life Line Hospital's Blood Bank",
+     "lat": 28.46134,
+     "lon": 77.52872,
+     "osm": "node/6902109865"
+    }
+   ]
+  },
+  {
+   "id": "mumbai",
+   "name": "Mumbai",
+   "hi": "मुंबई",
+   "hospitals": [
+    {
+     "name": "Lilavati Hospital and Research Centre",
+     "lat": 19.05098,
+     "lon": 72.82917,
+     "osm": "way/31144296"
+    },
+    {
+     "name": "Nanavati Hospital",
+     "lat": 19.09597,
+     "lon": 72.84001,
+     "osm": "node/3951526714"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Shushrusha Citizens Co-operative Hospital Blood Bank",
+     "lat": 19.02335,
+     "lon": 72.83788,
+     "osm": "node/6881057850"
+    },
+    {
+     "name": "ESI-PGIMSR, MGM Hospital Blood Bank",
+     "lat": 18.99711,
+     "lon": 72.84295,
+     "osm": "node/6898546037"
+    },
+    {
+     "name": "Saint George Hospital & Regional Blood Bank",
+     "lat": 18.94086,
+     "lon": 72.83781,
+     "osm": "node/6884803686"
+    },
+    {
+     "name": "Katiya Charitable Trusts Bhiwandi Blood Bank",
+     "lat": 19.30117,
+     "lon": 73.05844,
+     "osm": "node/6903001852"
+    }
+   ]
+  },
+  {
+   "id": "kolkata",
+   "name": "Kolkata",
+   "hi": "कोलकाता",
+   "hospitals": [
+    {
+     "name": "R.G. Kar Medical College & Hospital",
+     "lat": 22.60441,
+     "lon": 88.37838,
+     "osm": "way/116334765"
+    },
+    {
+     "name": "Nil Ratan Sircar Medical College and Hospital",
+     "lat": 22.56387,
+     "lon": 88.37057,
+     "osm": "way/1234548390"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Marwari Relief Society Blood Bank",
+     "lat": 22.58275,
+     "lon": 88.35751,
+     "osm": "node/6894755495"
+    },
+    {
+     "name": "Calcutta National Medical College Hospital Blood Bank",
+     "lat": 22.54613,
+     "lon": 88.37092,
+     "osm": "node/6894755488"
+    },
+    {
+     "name": "Peerless Hospital and Research Center Limited Blood Bank",
+     "lat": 22.481,
+     "lon": 88.39371,
+     "osm": "node/6894725853"
+    },
+    {
+     "name": "Gandhi Memorial Hospital Blood Bank",
+     "lat": 22.96642,
+     "lon": 88.47272,
+     "osm": "node/6894725863"
+    }
+   ]
+  },
+  {
+   "id": "chennai",
+   "name": "Chennai",
+   "hi": "चेन्नई",
+   "hospitals": [
+    {
+     "name": "Madras Medical Mission Hospital",
+     "lat": 13.086,
+     "lon": 80.18706,
+     "osm": "node/3702797921"
+    },
+    {
+     "name": "SRM Institutes For Medical Science",
+     "lat": 13.0516,
+     "lon": 80.21143,
+     "osm": "node/4488082604"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Government Peripheral Hospital Blood Bank - Chennai",
+     "lat": 13.09528,
+     "lon": 80.21938,
+     "osm": "node/6893114514"
+    },
+    {
+     "name": "Jeevan Blood Bank and Research Centre",
+     "lat": 13.06466,
+     "lon": 80.24188,
+     "osm": "node/6893114509"
+    },
+    {
+     "name": "Madha Medical College and Hospital Blood Bank",
+     "lat": 13.00441,
+     "lon": 80.11195,
+     "osm": "node/6886285260"
+    },
+    {
+     "name": "Shri Sathya Sai Medical College and Research Institute Blood Bank",
+     "lat": 12.74182,
+     "lon": 80.1328,
+     "osm": "node/6886285180"
+    }
+   ]
+  },
+  {
+   "id": "bengaluru",
+   "name": "Bengaluru",
+   "hi": "बेंगलुरु",
+   "hospitals": [
+    {
+     "name": "Victoria Hospital",
+     "lat": 12.9635,
+     "lon": 77.57369,
+     "osm": "way/150350476"
+    },
+    {
+     "name": "Kidwai Memorial Institute of Oncology",
+     "lat": 12.93653,
+     "lon": 77.59814,
+     "osm": "way/239738408"
+    }
+   ],
+   "banks": [
+    {
+     "name": "S. K. Voluntary Blood Bank",
+     "lat": 12.97445,
+     "lon": 77.54943,
+     "osm": "node/6886594803"
+    },
+    {
+     "name": "Millennium Blood Bank",
+     "lat": 13.01952,
+     "lon": 77.55789,
+     "osm": "node/6886594819"
+    },
+    {
+     "name": "Sapthagiri Hospital Blood Bank",
+     "lat": 13.07039,
+     "lon": 77.50224,
+     "osm": "node/6893117606"
+    },
+    {
+     "name": "Life Care Voluntary Blood Bank",
+     "lat": 12.72775,
+     "lon": 77.82683,
+     "osm": "node/6888422343"
+    }
+   ]
+  },
+  {
+   "id": "hyderabad",
+   "name": "Hyderabad",
+   "hi": "हैदराबाद",
+   "hospitals": [
+    {
+     "name": "Medwin Hospital",
+     "lat": 17.39359,
+     "lon": 78.47194,
+     "osm": "way/417247417"
+    },
+    {
+     "name": "Yashoda Super Speciality Hospitals",
+     "lat": 17.42454,
+     "lon": 78.45695,
+     "osm": "way/645162358"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Sanjeevini Blood Bank",
+     "lat": 17.40796,
+     "lon": 78.49606,
+     "osm": "node/6562084993"
+    },
+    {
+     "name": "Apollo Hospital's Blood Bank",
+     "lat": 17.41452,
+     "lon": 78.41197,
+     "osm": "node/6560413797"
+    },
+    {
+     "name": "Life Voluntary Blood Bank",
+     "lat": 17.49304,
+     "lon": 78.39771,
+     "osm": "node/6559953379"
+    },
+    {
+     "name": "Maheshwara Medical College and Maheshwara Hospital's Blood Bank",
+     "lat": 17.56225,
+     "lon": 78.20527,
+     "osm": "node/6561022324"
+    }
+   ]
+  },
+  {
+   "id": "ahmedabad",
+   "name": "Ahmedabad",
+   "hi": "अहमदाबाद",
+   "hospitals": [
+    {
+     "name": "Shalby Hospital",
+     "lat": 23.01902,
+     "lon": 72.50663,
+     "osm": "way/150633578"
+    },
+    {
+     "name": "Sal Hospital and Medical Institute",
+     "lat": 23.04946,
+     "lon": 72.5244,
+     "osm": "way/367203318"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Supratech Voluntary Blood Bank",
+     "lat": 23.04794,
+     "lon": 72.52711,
+     "osm": "node/4443243189"
+    },
+    {
+     "name": "Cross World Voluntary Blood Bank",
+     "lat": 23.04726,
+     "lon": 72.56224,
+     "osm": "node/6881054326"
+    },
+    {
+     "name": "Adarsh Pathology Laboratory and Blood Bank",
+     "lat": 23.03772,
+     "lon": 72.63014,
+     "osm": "node/6885004614"
+    },
+    {
+     "name": "Indian Medical Association (IMA) Blood Bank",
+     "lat": 23.4238,
+     "lon": 72.65033,
+     "osm": "node/6885004567"
+    }
+   ]
+  },
+  {
+   "id": "jaipur",
+   "name": "Jaipur",
+   "hi": "जयपुर",
+   "hospitals": [
+    {
+     "name": "Sawai Man Singh Hospital",
+     "lat": 26.90602,
+     "lon": 75.8161,
+     "osm": "node/4793756922"
+    },
+    {
+     "name": "Santokba Durlabhji Memorial Hospital",
+     "lat": 26.89358,
+     "lon": 75.81252,
+     "osm": "node/7698578078"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Monilek Hospital and Research Center Blood Bank",
+     "lat": 26.88698,
+     "lon": 75.83413,
+     "osm": "node/6895218157"
+    },
+    {
+     "name": "Metro Blood Bank",
+     "lat": 26.86815,
+     "lon": 75.76831,
+     "osm": "node/6903003070"
+    },
+    {
+     "name": "Narayana Multispeciality Hospital Blood Bank",
+     "lat": 26.79503,
+     "lon": 75.82447,
+     "osm": "node/6903003016"
+    },
+    {
+     "name": "National Institute of Medical Sciences Blood Bank",
+     "lat": 27.19225,
+     "lon": 75.95476,
+     "osm": "node/6903003011"
+    }
+   ]
+  },
+  {
+   "id": "lucknow",
+   "name": "Lucknow",
+   "hi": "लखनऊ",
+   "hospitals": [
+    {
+     "name": "King George's Medical University",
+     "lat": 26.86703,
+     "lon": 80.91594,
+     "osm": "way/212500773"
+    },
+    {
+     "name": "Balrampur Hospital",
+     "lat": 26.85729,
+     "lon": 80.92594,
+     "osm": "way/212503396"
+    }
+   ],
+   "banks": [
+    {
+     "name": "B.N.K. Hospital Blood Bank",
+     "lat": 26.88,
+     "lon": 80.93798,
+     "osm": "node/6897674936"
+    },
+    {
+     "name": "Career Institute of Medical Sciences and Hospital Blood Bank",
+     "lat": 26.91814,
+     "lon": 80.88605,
+     "osm": "node/6897674878"
+    },
+    {
+     "name": "Sanjay Gandhi Post-Graduate Institute Blood Bank",
+     "lat": 26.74357,
+     "lon": 80.94517,
+     "osm": "node/6897674872"
+    },
+    {
+     "name": "Hind Institute of Medical Sciences Blood Bank",
+     "lat": 27.18868,
+     "lon": 80.85408,
+     "osm": "node/6895177184"
+    }
+   ]
+  },
+  {
+   "id": "guwahati",
+   "name": "Guwahati",
+   "hi": "गुवाहाटी",
+   "hospitals": [
+    {
+     "name": "Gauhati Medical College and Hospital",
+     "lat": 26.15951,
+     "lon": 91.76866,
+     "osm": "node/6168636020"
+    },
+    {
+     "name": "Apollo Hospitals, Guwahati",
+     "lat": 26.15402,
+     "lon": 91.78118,
+     "osm": "way/736461152"
+    }
+   ],
+   "banks": [
+    {
+     "name": "Marwari Hospital and Research Centre Blood Bank",
+     "lat": 26.17218,
+     "lon": 91.74047,
+     "osm": "node/6895149767"
+    },
+    {
+     "name": "151 Base Hospital Blood Bank",
+     "lat": 26.10418,
+     "lon": 91.79661,
+     "osm": "node/6902810719"
+    },
+    {
+     "name": "Narayana Hrudayalaya Limited Blood Bank",
+     "lat": 26.20764,
+     "lon": 91.67758,
+     "osm": "node/6895218253"
+    },
+    {
+     "name": "Nalbari Maternity Hospital Blood Bank",
+     "lat": 26.44052,
+     "lon": 91.4357,
+     "osm": "node/6902810696"
+    }
+   ]
+  }
+ ]
+}

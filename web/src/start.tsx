@@ -1,7 +1,7 @@
-import { call, useAction, useData, type Overview } from "./api";
+import { call, useAction, useData, type City, type Overview } from "./api";
 import { FAMILY } from "./family-text";
 import { START } from "./start-text";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Currents, Masthead, Blood, ErrorNote, Icon, Loading, useLang } from "./ui";
 import { Ruby } from "./ruby";
 import { Illustration } from "./illustration";
@@ -48,10 +48,14 @@ export function Start() {
   const { lang, donor } = useLang();
   const t = START[lang];
   const last = remembered();
-  const start = () => run(async () => {
+  const [cities, setCities] = useState<City[] | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (cities) heading.current?.focus(); }, [cities]); // the list replaces the button, so focus moves to it
+  const choose = () => run(async () => setCities((await call<{ cities: City[] }>("/cities")).cities));
+  const start = (city: string) => run(async () => {
     // The team opens #/team/<key> so that one real message is sent.
     const [, area, key] = location.hash.replace(/^#/, "").split("/");
-    const demo = await call<{ run: string }>("/demo", area === "team" && key ? { key: decodeURIComponent(key) } : {});
+    const demo = await call<{ run: string }>("/demo", area === "team" && key ? { key: decodeURIComponent(key), city } : { city });
     try { localStorage.setItem(LAST, demo.run); } catch { /* private window */ }
     location.hash = `/d/${demo.run}`;
   });
@@ -66,13 +70,25 @@ export function Start() {
           </p>
           <h1>{t.title} <em>{t.nearby}</em></h1>
           <p className="lead">{t.lead}</p>
+          {cities ? (
+            <section className="cities" aria-labelledby="choose-city">
+              <h2 id="choose-city" tabIndex={-1} ref={heading}>{t.chooseCity}</h2>
+              <div className="city-list">
+                {cities.map((c) => <button key={c.id} className="btn" disabled={busy} onClick={() => start(c.id)} lang={lang === "hi" ? "hi" : "en"}>{lang === "hi" ? c.hi : c.name}</button>)}
+              </div>
+              <p className="quiet">{t.cityHelp} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>
+              <button className="link" onClick={() => setCities(null)} disabled={busy}>{t.back}</button>
+              {busy && <p className="quiet" role="status">{t.ready}</p>}
+            </section>
+          ) : (
           <div className="actions">
-            <button className="btn main" onClick={start} disabled={busy}>
+            <button className="btn main" onClick={choose} disabled={busy}>
               {busy ? t.ready : t.tryDemo}
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </button>
             {last && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
           </div>
+          )}
           <ErrorNote>{error && donor.error(error)}</ErrorNote>
           <p className="quiet">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
@@ -128,6 +144,7 @@ export function Hub({ run }: { run: string }) {
         <h1>{t.youPlay}</h1>
         <p className="lead">{t.order}</p>
       </Masthead>
+      {data.city && <p className="quiet city-note">{t.setIn(lang === "hi" ? data.city.hi : data.city.name)} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>}
       <ol className="steps">
         {steps.map((s, i) => (
           <li key={s.icon}>
