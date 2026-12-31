@@ -1,18 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { HOSPITALS } from "./domain.mjs";
 import { UserError } from "./service.mjs";
-import { readChoices, simulate } from "./simulate.mjs";
+import { readFileSync } from "node:fs";
+import { PAGE, pageKey } from "./simulate.mjs";
 
-// The proof page asks for the same few settings again and again, so keep recent answers.
-const proofs = new Map();
+// The proof page's answers, worked out ahead of time from simulate.mjs. A test checks that they still match.
+const PROOFS = JSON.parse(readFileSync(new URL("./proof-results.json", import.meta.url), "utf8"));
+const nearest = (list, value) => list.reduce((best, x) => (Math.abs(x - value) < Math.abs(best - value) ? x : best));
 function proof(query) {
-  const choices = readChoices(query);
-  const key = JSON.stringify(choices);
-  if (!proofs.has(key)) {
-    if (proofs.size >= 40) proofs.delete(proofs.keys().next().value);
-    proofs.set(key, simulate(choices));
-  }
-  return proofs.get(key);
+  const yes = nearest(PAGE.yes, Number(query.yes) || 30), miss = nearest(PAGE.miss, Number(query.miss ?? 20) || 0);
+  return PROOFS[pageKey(yes, miss)];
 }
 
 /** Who signed in, from claims that API Gateway has already checked. Groups are hospital ids. */

@@ -4,6 +4,10 @@ import { CAN_ASK, ASKS_PER_MISSING, GROUPS, HOSPITALS, addDays, indiaDate, nextD
 
 export const LIMITS = { requests: [100, 300], donors: [500, 1500], yes: [10, 80], miss: [0, 50] };
 export const DEFAULTS = { requests: 300, donors: 1500, yes: 30, miss: 20, seed: 1 };
+// The only choices the page offers. Their answers are worked out ahead of time, in proof-results.json,
+// because one takes 10 to 20 seconds on Lambda. Remake that file with: node src/simulate.mjs
+export const PAGE = { yes: [10, 30, 50, 80], miss: [0, 20, 50] };
+export const pageKey = (yes, miss) => `${yes}-${miss}`;
 const WAVE_MINUTES = 5; // real use waits about 5 minutes between waves
 const REPLY_MINUTES = 8; // the usual time to answer, for those who answer at all
 const FIRST_REPLY_MINUTES = 2; // nobody reads, decides and answers sooner than this
@@ -142,3 +146,13 @@ export function simulate(choices, now = Date.parse("2027-01-15T06:30:00Z")) {
 
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const round = (x) => Math.round(x * 10) / 10;
+
+// Run directly to remake the answers the page uses.
+const { pathToFileURL } = await import("node:url");
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { writeFileSync } = await import("node:fs");
+  const out = {};
+  for (const yes of PAGE.yes) for (const miss of PAGE.miss) out[pageKey(yes, miss)] = simulate({ yes, miss });
+  writeFileSync(new URL("./proof-results.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
+  console.log(`Wrote ${Object.keys(out).length} results to src/proof-results.json`);
+}

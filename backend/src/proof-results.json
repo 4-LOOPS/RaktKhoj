@@ -1,0 +1,314 @@
+{
+ "10-0": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 10,
+   "miss": 0,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 34.7,
+   "notNeeded": 0.6,
+   "minutes": 25.4,
+   "enoughShare": 97.7,
+   "noneShare": 1.3
+  },
+  "everyone": {
+   "disturbed": 306.9,
+   "notNeeded": 27.4,
+   "minutes": 2.6,
+   "enoughShare": 97.7,
+   "noneShare": 1.3
+  }
+ },
+ "10-20": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 10,
+   "miss": 20,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 43.3,
+   "notNeeded": 0.5,
+   "minutes": 31.9,
+   "enoughShare": 95.7,
+   "noneShare": 2.3
+  },
+  "everyone": {
+   "disturbed": 292.7,
+   "notNeeded": 20.4,
+   "minutes": 2.7,
+   "enoughShare": 95.7,
+   "noneShare": 2.3
+  }
+ },
+ "10-50": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 10,
+   "miss": 50,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 63.4,
+   "notNeeded": 0.3,
+   "minutes": 50.8,
+   "enoughShare": 97,
+   "noneShare": 2.7
+  },
+  "everyone": {
+   "disturbed": 297.9,
+   "notNeeded": 12.2,
+   "minutes": 3.1,
+   "enoughShare": 97,
+   "noneShare": 2.7
+  }
+ },
+ "30-0": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 30,
+   "miss": 0,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 17.5,
+   "notNeeded": 2.3,
+   "minutes": 12.9,
+   "enoughShare": 100,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 306.9,
+   "notNeeded": 88.8,
+   "minutes": 2.2,
+   "enoughShare": 100,
+   "noneShare": 0
+  }
+ },
+ "30-20": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 30,
+   "miss": 20,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 19.9,
+   "notNeeded": 1.7,
+   "minutes": 15.1,
+   "enoughShare": 99.3,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 292.7,
+   "notNeeded": 67.6,
+   "minutes": 2.2,
+   "enoughShare": 99.3,
+   "noneShare": 0
+  }
+ },
+ "30-50": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 30,
+   "miss": 50,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 25.4,
+   "notNeeded": 1,
+   "minutes": 18.6,
+   "enoughShare": 98.7,
+   "noneShare": 1.3
+  },
+  "everyone": {
+   "disturbed": 297.9,
+   "notNeeded": 41.8,
+   "minutes": 2.4,
+   "enoughShare": 98.7,
+   "noneShare": 1.3
+  }
+ },
+ "50-0": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 50,
+   "miss": 0,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 12.9,
+   "notNeeded": 3.4,
+   "minutes": 9.2,
+   "enoughShare": 100,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 306.9,
+   "notNeeded": 150.1,
+   "minutes": 2.1,
+   "enoughShare": 100,
+   "noneShare": 0
+  }
+ },
+ "50-20": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 50,
+   "miss": 20,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 14.7,
+   "notNeeded": 2.9,
+   "minutes": 10.8,
+   "enoughShare": 100,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 292.7,
+   "notNeeded": 114.1,
+   "minutes": 2.1,
+   "enoughShare": 100,
+   "noneShare": 0
+  }
+ },
+ "50-50": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 50,
+   "miss": 50,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 18.3,
+   "notNeeded": 1.8,
+   "minutes": 13.5,
+   "enoughShare": 99,
+   "noneShare": 0.3
+  },
+  "everyone": {
+   "disturbed": 297.9,
+   "notNeeded": 71.5,
+   "minutes": 2.2,
+   "enoughShare": 99,
+   "noneShare": 0.3
+  }
+ },
+ "80-0": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 80,
+   "miss": 0,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 9.9,
+   "notNeeded": 5,
+   "minutes": 7.5,
+   "enoughShare": 100,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 306.9,
+   "notNeeded": 242.6,
+   "minutes": 2.1,
+   "enoughShare": 100,
+   "noneShare": 0
+  }
+ },
+ "80-20": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 80,
+   "miss": 20,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 11.4,
+   "notNeeded": 4.2,
+   "minutes": 8.4,
+   "enoughShare": 100,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 292.7,
+   "notNeeded": 184.6,
+   "minutes": 2.1,
+   "enoughShare": 100,
+   "noneShare": 0
+  }
+ },
+ "80-50": {
+  "choices": {
+   "requests": 300,
+   "donors": 1500,
+   "yes": 80,
+   "miss": 50,
+   "seed": 1
+  },
+  "waveMinutes": 5,
+  "replyMinutes": 8,
+  "firstReplyMinutes": 2,
+  "waves": {
+   "disturbed": 14.3,
+   "notNeeded": 2.7,
+   "minutes": 10.3,
+   "enoughShare": 100,
+   "noneShare": 0
+  },
+  "everyone": {
+   "disturbed": 297.9,
+   "notNeeded": 116.4,
+   "minutes": 2.1,
+   "enoughShare": 100,
+   "noneShare": 0
+  }
+ }
+}

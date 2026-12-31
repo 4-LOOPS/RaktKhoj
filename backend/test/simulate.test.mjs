@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { createRouter } from "../src/http.mjs";
 import { createService } from "../src/service.mjs";
 import { memoryStore } from "../src/store-memory.mjs";
-import { DEFAULTS, LIMITS, readChoices, simulate } from "../src/simulate.mjs";
+import { readFileSync } from "node:fs";
+import { DEFAULTS, LIMITS, PAGE, pageKey, readChoices, simulate } from "../src/simulate.mjs";
 
 const small = { requests: 100, donors: 500 };
 
@@ -29,10 +30,20 @@ test("choices outside the limits are kept inside them, so the work stays small",
   assert.deepEqual(readChoices({}), DEFAULTS);
 });
 
-test("the page's address answers without signing in", async () => {
+test("the page's saved answers are exactly what the simulation gives today", () => {
+  const saved = JSON.parse(readFileSync(new URL("../src/proof-results.json", import.meta.url), "utf8"));
+  assert.equal(Object.keys(saved).length, PAGE.yes.length * PAGE.miss.length);
+  for (const yes of PAGE.yes) for (const miss of PAGE.miss) {
+    assert.deepEqual(saved[pageKey(yes, miss)], simulate({ yes, miss }), `${yes}-${miss}: run "node src/simulate.mjs" to remake the file`);
+  }
+});
+
+test("the page's address answers without signing in, using only the page's choices", async () => {
   const route = createRouter(createService({ store: memoryStore(), startWaves: async () => {} }));
-  const out = await route({ method: "GET", path: "/simulate", query: { ...small, yes: "40" } });
+  const ask = async (query) => (await route({ method: "GET", path: "/simulate", query })).body.choices;
+  const out = await route({ method: "GET", path: "/simulate", query: { yes: "50", miss: "0" } });
   assert.equal(out.status, 200);
-  assert.equal(out.body.choices.yes, 40);
   assert.ok(out.body.waves.disturbed > 0);
+  assert.deepEqual([(await ask({ yes: "40", miss: "45" })).yes, (await ask({ yes: "40", miss: "45" })).miss], [30, 50]); // the nearest choice
+  assert.deepEqual(await ask({ yes: "abc", requests: "99999" }), DEFAULTS); // nothing else can be changed
 });
