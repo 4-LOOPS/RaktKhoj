@@ -100,7 +100,7 @@ export function NewRequest({ run }: { run: string }) {
       </fieldset>
       <fieldset>
         <legend>{t.whichHospital}</legend>
-        <div className="choices">
+        <div className="choices hospital-choices">
           {data.hospitals.map((h) => (
             <label key={h.id}><input type="radio" name="hospital" checked={chosen === h.id} onChange={() => setHospital(h.id)} /><span>{h.name}</span></label>
           ))}

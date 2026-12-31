@@ -10,17 +10,19 @@ import { memoryStore } from "../src/store-memory.mjs";
 
 const RAW = JSON.parse(readFileSync(new URL("../src/places.json", import.meta.url)));
 
-test("10 cities, each with 2 real hospitals and 4 real blood banks in the demo's layout", () => {
+test("10 cities, each with 6 real hospitals and 4 real blood banks in the demo's layout", () => {
   assert.equal(CITIES.length, 10);
   assert.match(RAW.source, /OpenStreetMap contributors/);
   for (const c of RAW.cities) {
     const [h1, h2] = c.hospitals;
-    assert.equal(c.hospitals.length, 2, c.id);
+    assert.equal(c.hospitals.length, 6, c.id);
     assert.equal(c.banks.length, 4, c.id);
     for (const p of [...c.hospitals, ...c.banks]) assert.match(p.osm, /^(node|way|relation)\/\d+$/, `${c.id}: ${p.name}`);
     assert.ok(c.hi && /\p{Script=Devanagari}/u.test(c.hi), c.id);
     const km = (p) => distanceKm(h1, p);
     assert.ok(km(h2) >= 1 && km(h2) <= 8, `${c.id}: second hospital ${km(h2).toFixed(1)} km away`);
+    for (const h of c.hospitals.slice(1)) assert.ok(km(h) >= 0.3 && km(h) <= 10, `${c.id}: ${h.name} is ${km(h).toFixed(1)} km away`);
+    assert.equal(new Set(c.hospitals.map((h) => h.name)).size, 6, `${c.id}: hospital names repeat`);
     const [b1, b2, b3, b4] = c.banks.map(km);
     assert.ok(b1 >= 1.5 && b1 < b2 && b2 < b3 && b3 <= 22 && b3 < STOCK_KM, `${c.id}: banks at ${[b1, b2, b3]}`);
     assert.ok(b4 > STOCK_KM && b4 <= 60, `${c.id}: the far bank is ${b4.toFixed(1)} km away`);
@@ -70,11 +72,32 @@ for (const city of CITIES) {
     await s.ask(started.at(-1));
     assert.equal((await s.getRequest(run, rare)).counts.asked, 2);
 
+    // Every one of the city's hospitals can ask for blood, and finds stock or donors.
+    for (const h of city.hospitals.slice(2)) {
+      const id = await ask("A+", h.id);
+      await s.confirmRequest(run, id);
+      const v = await s.getRequest(run, id);
+      if (v.status === "asking") await s.ask(started.at(-1));
+      const after = await s.getRequest(run, id);
+      assert.ok(after.status === "stock" || after.counts.asked > 0, `${h.name}: ${after.status}`);
+      assert.equal(after.hospital.name, h.name);
+    }
+
     const view = await s.overview(run);
     assert.deepEqual(view.city, { id: city.id, name: city.name, hi: city.hi });
     assert.deepEqual(view.hospitals.map((h) => h.name), city.hospitals.map((h) => h.name));
   });
 }
+
+test("a team demo offers only the two hospitals whose staff can sign in", async () => {
+  const s = createService({ store: memoryStore(), teamKey: "k", startWaves: async () => {} });
+  const { run } = await s.createDemo({ key: "k", city: "delhi" });
+  const staff = { hospitals: ["city", "lakeside"] };
+  assert.deepEqual((await s.overview(run, staff)).hospitals.map((h) => h.id), ["city", "lakeside"]);
+  await assert.rejects(s.createRequest(run, { group: "B-", units: 1, hospitalId: "h3", hours: 12 }), { status: 400 });
+  const { run: open } = await s.createDemo({ city: "delhi" });
+  assert.deepEqual((await s.overview(open)).hospitals.map((h) => h.id), ["city", "lakeside", "h3", "h4", "h5", "h6"]);
+});
 
 test("a city that is not on the list is refused, and the list is served to the website", async () => {
   const s = createService({ store: memoryStore(), startWaves: async () => {} });

@@ -51,7 +51,7 @@ export function Bridges({ run }: { run: string }) {
           <input type="date" required min={dateIn(3)} max={dateIn(30)} value={firstDate} onChange={(e) => setFirst(e.target.value)} /></label>
         <fieldset>
           <legend>Which hospital?</legend>
-          <div className="choices">
+          <div className="choices hospital-choices">
             {hospitals.map((h) => <label key={h.id}><input type="radio" name="hospital" checked={hospitalId === h.id} onChange={() => setHospital(h.id)} /><span>{h.name}</span></label>)}
           </div>
         </fieldset>

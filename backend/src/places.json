@@ -1,5 +1,5 @@
 {
- "source": "Names and positions from OpenStreetMap, fetched on 31 December 2026. Data © OpenStreetMap contributors, ODbL. A few long names are shortened.",
+ "source": "Names and positions from OpenStreetMap, fetched on 31 December 2026. Data © OpenStreetMap contributors, ODbL. Some long names are shortened or tidied.",
  "cities": [
   {
    "id": "delhi",
@@ -17,6 +17,30 @@
      "lat": 28.666,
      "lon": 77.21394,
      "osm": "way/464265895"
+    },
+    {
+     "name": "Dr. Ram Manohar Lohia Hospital",
+     "lat": 28.62606,
+     "lon": 77.20075,
+     "osm": "way/34404757"
+    },
+    {
+     "name": "Lady Hardinge Medical College Hospital",
+     "lat": 28.63414,
+     "lon": 77.21291,
+     "osm": "node/7138534287"
+    },
+    {
+     "name": "Safdarjung Hospital",
+     "lat": 28.56725,
+     "lon": 77.20509,
+     "osm": "way/454523330"
+    },
+    {
+     "name": "Fortis Hospital",
+     "lat": 28.70927,
+     "lon": 77.17021,
+     "osm": "way/351583520"
     }
    ],
    "banks": [
@@ -62,6 +86,30 @@
      "lat": 19.09597,
      "lon": 72.84001,
      "osm": "node/3951526714"
+    },
+    {
+     "name": "Jaslok Hospital",
+     "lat": 18.97155,
+     "lon": 72.80994,
+     "osm": "way/150485811"
+    },
+    {
+     "name": "Hinduja Hospital",
+     "lat": 19.03323,
+     "lon": 72.83859,
+     "osm": "way/113716578"
+    },
+    {
+     "name": "Lokmanya Tilak Hospital",
+     "lat": 19.03636,
+     "lon": 72.85921,
+     "osm": "way/49681498"
+    },
+    {
+     "name": "Kokilaben Dhirubhai Ambani Hospital",
+     "lat": 19.13129,
+     "lon": 72.82463,
+     "osm": "node/7049712542"
     }
    ],
    "banks": [
@@ -107,6 +155,30 @@
      "lat": 22.56387,
      "lon": 88.37057,
      "osm": "way/1234548390"
+    },
+    {
+     "name": "Calcutta Medical College and Hospital",
+     "lat": 22.57222,
+     "lon": 88.36144,
+     "osm": "node/1189036837"
+    },
+    {
+     "name": "Fortis Hospitals",
+     "lat": 22.52031,
+     "lon": 88.40095,
+     "osm": "way/358178023"
+    },
+    {
+     "name": "Sambhunath Pandit Hospital",
+     "lat": 22.53863,
+     "lon": 88.34814,
+     "osm": "way/122192000"
+    },
+    {
+     "name": "Anandalok Hospital",
+     "lat": 22.58479,
+     "lon": 88.42317,
+     "osm": "node/7069051103"
     }
    ],
    "banks": [
@@ -152,6 +224,30 @@
      "lat": 13.0516,
      "lon": 80.21143,
      "osm": "node/4488082604"
+    },
+    {
+     "name": "Rajiv Gandhi Government General Hospital",
+     "lat": 13.0809,
+     "lon": 80.27733,
+     "osm": "way/27618339"
+    },
+    {
+     "name": "Royapettah Government Hospital",
+     "lat": 13.05417,
+     "lon": 80.26493,
+     "osm": "relation/14377391"
+    },
+    {
+     "name": "Tamil Nadu Government Multi Super Speciality Hospital",
+     "lat": 13.06938,
+     "lon": 80.27415,
+     "osm": "way/217960574"
+    },
+    {
+     "name": "Government Kilpauk Medical College Hospital",
+     "lat": 13.07832,
+     "lon": 80.24375,
+     "osm": "node/7252333314"
     }
    ],
    "banks": [
@@ -197,6 +293,30 @@
      "lat": 12.93653,
      "lon": 77.59814,
      "osm": "way/239738408"
+    },
+    {
+     "name": "Hosmat Hospital",
+     "lat": 12.9691,
+     "lon": 77.61332,
+     "osm": "way/148065730"
+    },
+    {
+     "name": "Ramaiah Memorial Hospital",
+     "lat": 13.02822,
+     "lon": 77.56978,
+     "osm": "way/148032600"
+    },
+    {
+     "name": "Manipal Hospital Yeshwantpur",
+     "lat": 13.01429,
+     "lon": 77.55608,
+     "osm": "way/1013443903"
+    },
+    {
+     "name": "St. John's Medical College Hospital",
+     "lat": 12.92965,
+     "lon": 77.61859,
+     "osm": "relation/17069662"
     }
    ],
    "banks": [
@@ -242,6 +362,30 @@
      "lat": 17.42454,
      "lon": 78.45695,
      "osm": "way/645162358"
+    },
+    {
+     "name": "Nizam's Institute of Medical Sciences",
+     "lat": 17.42191,
+     "lon": 78.45155,
+     "osm": "way/237976870"
+    },
+    {
+     "name": "Osmania General Hospital",
+     "lat": 17.37289,
+     "lon": 78.47351,
+     "osm": "way/238302531"
+    },
+    {
+     "name": "KIMS BIBI Hospital",
+     "lat": 17.37026,
+     "lon": 78.50054,
+     "osm": "node/6505187568"
+    },
+    {
+     "name": "Apollo Spectra Hospitals",
+     "lat": 17.43764,
+     "lon": 78.45247,
+     "osm": "node/6496916240"
     }
    ],
    "banks": [
@@ -287,6 +431,30 @@
      "lat": 23.04946,
      "lon": 72.5244,
      "osm": "way/367203318"
+    },
+    {
+     "name": "Sterling Hospital",
+     "lat": 23.04876,
+     "lon": 72.53127,
+     "osm": "node/440320413"
+    },
+    {
+     "name": "Zydus Hospitals",
+     "lat": 23.0585,
+     "lon": 72.51744,
+     "osm": "way/367432722"
+    },
+    {
+     "name": "Marengo CIMS Hospital",
+     "lat": 23.07003,
+     "lon": 72.5174,
+     "osm": "node/6970407444"
+    },
+    {
+     "name": "HCG Multi Specialty Hospital",
+     "lat": 23.02886,
+     "lon": 72.56429,
+     "osm": "node/6981984553"
     }
    ],
    "banks": [
@@ -332,6 +500,30 @@
      "lat": 26.89358,
      "lon": 75.81252,
      "osm": "node/7698578078"
+    },
+    {
+     "name": "Fortis Escorts Hospital",
+     "lat": 26.84638,
+     "lon": 75.80363,
+     "osm": "way/370170822"
+    },
+    {
+     "name": "Eternal Multispeciality Hospital",
+     "lat": 26.83996,
+     "lon": 75.80585,
+     "osm": "way/677227866"
+    },
+    {
+     "name": "Soni Hospital",
+     "lat": 26.89578,
+     "lon": 75.81467,
+     "osm": "node/7035249224"
+    },
+    {
+     "name": "Bhagwan Mahaveer Cancer Hospital",
+     "lat": 26.86307,
+     "lon": 75.80554,
+     "osm": "node/7040112723"
     }
    ],
    "banks": [
@@ -377,6 +569,30 @@
      "lat": 26.85729,
      "lon": 80.92594,
      "osm": "way/212503396"
+    },
+    {
+     "name": "Ram Manohar Lohia Combined Hospital",
+     "lat": 26.86979,
+     "lon": 81.0017,
+     "osm": "way/211515015"
+    },
+    {
+     "name": "Dr. Shyama Prasad Mukherjee Civil Hospital",
+     "lat": 26.84467,
+     "lon": 80.94898,
+     "osm": "node/7018564216"
+    },
+    {
+     "name": "Apollo Medics Super Speciality Hospital",
+     "lat": 26.79818,
+     "lon": 80.90155,
+     "osm": "node/12041178534"
+    },
+    {
+     "name": "Vivekananda Polyclinic and Institute of Medical Sciences",
+     "lat": 26.87512,
+     "lon": 80.94357,
+     "osm": "way/263974835"
     }
    ],
    "banks": [
@@ -422,6 +638,30 @@
      "lat": 26.15402,
      "lon": 91.78118,
      "osm": "way/736461152"
+    },
+    {
+     "name": "Nemcare Hospital",
+     "lat": 26.16349,
+     "lon": 91.76837,
+     "osm": "node/6913288139"
+    },
+    {
+     "name": "GNRC Six Mile Hospital",
+     "lat": 26.13118,
+     "lon": 91.80794,
+     "osm": "node/6913175903"
+    },
+    {
+     "name": "Dispur Hospitals",
+     "lat": 26.14961,
+     "lon": 91.78671,
+     "osm": "node/6913054985"
+    },
+    {
+     "name": "Marwari Hospital and Research Centre",
+     "lat": 26.17214,
+     "lon": 91.74041,
+     "osm": "node/6913054967"
     }
    ],
    "banks": [

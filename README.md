@@ -47,7 +47,7 @@ To see the other stories:
 - **Rare blood:** ask for O+, then as **Hospital** press **Lab confirmed Bombay (Oh) blood group** before confirming. Only the two Bombay donors, 60 and 140 km away, are asked, both at once.
 - **The proof:** on the demo's first page, open **Rakt Radar against calling everyone**.
 
-**The cities:** Delhi, Mumbai, Kolkata, Chennai, Bengaluru, Hyderabad, Ahmedabad, Jaipur, Lucknow and Guwahati. Each has 2 real hospitals and 4 real blood banks, saved in [backend/src/places.json](backend/src/places.json) with their OpenStreetMap IDs. They were fetched once, on 31 December 2026, so a place may since have moved or closed. Places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The invented donors are placed around the city's first hospital, at the same distances in every city. The proof page still uses an invented city of 1,500 people.
+**The cities:** Delhi, Mumbai, Kolkata, Chennai, Bengaluru, Hyderabad, Ahmedabad, Jaipur, Lucknow and Guwahati. Each has 6 real hospitals within 10 km of its first one, and 4 real blood banks, saved in [backend/src/places.json](backend/src/places.json) with their OpenStreetMap IDs. They were fetched once, on 31 December 2026, so a place may since have moved or closed. Places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The invented donors are placed around the city's first hospital, at the same distances in every city, so a hospital farther away finds fewer of them nearby. Staff can sign in at only the first 2 hospitals, so a team demo offers just those; the public demo offers all 6. The proof page still uses an invented city of 1,500 people.
 
 ## How it works
 

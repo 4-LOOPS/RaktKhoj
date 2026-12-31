@@ -27,26 +27,31 @@ const GENERIC = new Set(words("hospital hospitals medical college and institute 
 const clean = (text: string) => text.toLowerCase().normalize("NFD").replace(/़/g, "").normalize("NFC") // same letter with or without a dot
   .replace(/[−–—]/g, "-").replace(/[.,!?;:।"'()]/g, " ");
 
-/** The word people say for a real hospital: the first word of its name that is not a common one, such as "ganga" or "victoria". */
-export function spokenWord(name: string) {
-  return clean(name).split(/\s+/).find((w) => w.length >= 2 && !GENERIC.has(w)) ?? null;
-}
-
-function matchers(hospitals?: { id: string; name: string }[]) {
-  if (!hospitals || hospitals.every((h) => h.id in SAMPLE && /^(City Hospital|Lakeside Clinic)$/.test(h.name))) return SAMPLE;
-  return Object.fromEntries(hospitals.flatMap((h) => {
-    const word = spokenWord(h.name);
-    return word ? [[h.id, new RegExp(`(^| )${word.replace(/[^\p{L}\p{N}]/gu, "")}( |$)`, "u")]] : [];
-  }));
-}
-
 const only = <T,>(found: T[]): T | null => (new Set(found).size === 1 ? found[0] : null);
 const small = (word = "") => { const i = NUMBERS.findIndex((n) => n.includes(word)); return i < 0 ? null : i + 1; };
 const number = (word = "") => small(word) ?? (/^\d{1,3}$/.test(word) ? Number(word) : null);
 
+/** The words of a real hospital's name that tell it apart, such as "ganga ram" or "victoria": not common ones like "hospital". */
+const special = (name: string) => clean(name).split(/\s+/).filter((w) => w.length >= 2 && !GENERIC.has(w));
+
+/** Which hospital was named. A hospital counts only if the first special word of its name was said;
+ * then the one with the most of its words said wins, so "Ganga Ram" is not also "Ram Manohar Lohia". */
+function hospitalSaid(text: string, hospitals?: { id: string; name: string }[]) {
+  const said = new Set(text.split(" "));
+  if (!hospitals || hospitals.every((h) => h.id in SAMPLE && /^(City Hospital|Lakeside Clinic)$/.test(h.name))) {
+    return only(Object.keys(SAMPLE).filter((id) => SAMPLE[id].test(text)));
+  }
+  const scored = hospitals.map((h) => {
+    const words = special(h.name);
+    return { id: h.id, score: words.length && said.has(words[0]) ? words.filter((w) => said.has(w)).length : 0 };
+  }).filter((h) => h.score > 0);
+  const best = Math.max(0, ...scored.map((h) => h.score));
+  const top = scored.filter((h) => h.score === best);
+  return top.length === 1 ? top[0].id : null;
+}
+
 /** `hospitals`: the demo city's hospitals. Without them, the sample city's. */
 export function understand(speech: string, hospitals?: { id: string; name: string }[]): Heard {
-  const HOSPITALS = matchers(hospitals);
   const text = clean(speech)
     .replace(/(^|\s)(ab|a|b|o)\s*([+-])(ve)?(?=\s|$)/g, "$1$2 $3 ") // B+, O-, AB +ve
     .replace(/(\d)([a-zऀ-ॿ])/g, "$1 $2") // 2unit
@@ -75,6 +80,6 @@ export function understand(speech: string, hospitals?: { id: string; name: strin
     group: only(groups) === "?" ? null : only(groups),
     units: only(units),
     hours: only(hours),
-    hospitalId: only(Object.keys(HOSPITALS).filter((id) => HOSPITALS[id].test(text))),
+    hospitalId: hospitalSaid(text, hospitals),
   };
 }

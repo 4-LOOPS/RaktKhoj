@@ -6,7 +6,7 @@ import {
   restDays, restUntil, roughDirection, STOCK_KM, stockNearby, takeStock, targetFor, whyNotAble, whyNotAsked, whyNotReady,
 } from "./domain.mjs";
 import { sampleDonors } from "./seed.mjs";
-import { SAMPLE_CITY, centresOf, cityOf, isCity } from "./places.mjs";
+import { SAMPLE_CITY, centresOf, cityOf, hospitalsOf, isCity } from "./places.mjs";
 
 export class UserError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -176,7 +176,7 @@ export function createService({
         .map((b) => ({ id: b.id, group: b.group, hospital: b.hospital.name })),
       staffOnly: meta.real,
       staffAt: viewer && city.hospitals.filter((h) => worksAt(viewer, h.id)).map((h) => h.name),
-      hospitals: city.hospitals.map(({ id, name, phone }) => ({ id, name, phone })),
+      hospitals: hospitalsOf(meta).map(({ id, name, phone }) => ({ id, name, phone })),
       requests: requests
         .filter((r) => !meta.real || worksAt(viewer, r.hospital.id))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -213,7 +213,7 @@ export function createService({
   async function createRequest(run, body = {}, exclude = null) {
     const { meta, requests } = await load(run);
     const { group, units, hospitalId, hours, date = null, key } = body;
-    const hospital = cityOf(meta.city).hospitals.find((h) => h.id === hospitalId);
+    const hospital = hospitalsOf(meta).find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!Number.isInteger(units) || units < 1 || units > 6) throw new UserError(400, "Choose between 1 and 6 units.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
@@ -610,7 +610,7 @@ export function createService({
     const data = await load(run);
     const request = requestId ? pick(data, requestId).request : null;
     mustBeStaff(data.meta, viewer, request);
-    const { hospitals } = cityOf(data.meta.city);
+    const hospitals = hospitalsOf(data.meta);
     const from = request?.hospital ?? hospitals.find((h) => worksAt(viewer, h.id)) ?? hospitals[0];
     return {
       group: request?.group ?? null,
@@ -1008,7 +1008,7 @@ export function createService({
   async function createBridge(run, body = {}, viewer = null) {
     const { group, hospitalId, everyDays, firstDate, key } = body;
     const data = await load(run);
-    const hospital = cityOf(data.meta.city).hospitals.find((h) => h.id === hospitalId);
+    const hospital = hospitalsOf(data.meta).find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
     mustBeStaff(data.meta, viewer, { hospital });

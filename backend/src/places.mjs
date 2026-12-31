@@ -5,8 +5,11 @@ import { HOSPITALS, placeAt } from "./domain.mjs";
 
 const PLACES = JSON.parse(readFileSync(new URL("./places.json", import.meta.url)));
 
-/** The two hospitals of every city use the same ids, so the two staff sign-in groups work in any city. */
-const HOSPITAL_SLOTS = HOSPITALS.map(({ id, phone }) => ({ id, phone }));
+/** Every city's hospitals use the same ids. The first two match the two staff sign-in groups, so they work in any city.
+ * The others have no staff sign-in, so only the public demo offers them. */
+const HOSPITAL_SLOTS = [...HOSPITALS.map(({ id, phone }) => ({ id, phone })),
+  { id: "h3", phone: "555 0120" }, { id: "h4", phone: "555 0130" }, { id: "h5", phone: "555 0150" }, { id: "h6", phone: "555 0160" }];
+const STAFFED = HOSPITALS.length;
 
 // Blood banks in their place in the demo story: near with stock, a little farther, farther with old figures, beyond 25 km.
 // id, sample phone, minutes since it last reported, sample stock. Fresh B− is never enough near the hospital,
@@ -38,6 +41,9 @@ export const SAMPLE_CITY = "sample";
 export const isCity = (id) => ALL.some((c) => c.id === id);
 /** A demo made before cities existed has none, and is set in the sample city. */
 export const cityOf = (id) => ALL.find((c) => c.id === id) ?? ALL.at(-1);
+
+/** The hospitals a demo offers: in a team demo, only those whose staff can sign in. */
+export const hospitalsOf = (meta) => cityOf(meta.city).hospitals.slice(0, meta.real ? STAFFED : undefined);
 
 /** The city's blood banks with their sample stock, as each one last reported it. */
 export const centresOf = (city, createdAt) => city.banks.map((b, i) => ({
