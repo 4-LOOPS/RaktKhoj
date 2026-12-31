@@ -2,7 +2,7 @@
 
 A website that helps a hospital find blood donors nearby. The hospital confirms a request, nearby blood centres are checked first, then a few suitable donors are asked at a time, and asking stops as soon as enough say yes. If too few answer, it asks farther away.
 
-**Every person here is invented.** The hospitals and blood banks are real places in 10 Indian cities, from OpenStreetMap, but their blood stock and phone numbers are samples. This is a demo, not a medical service. The blood centre decides who can donate and what a patient receives.
+**Every person here is invented.** The hospitals and blood banks are real places in about 400 Indian cities, from OpenStreetMap, but their blood stock and phone numbers are samples. This is a demo, not a medical service. The blood centre decides who can donate and what a patient receives.
 
 **Live demo:** <https://main.d2hrnj0vplm7sv.amplifyapp.com>
 
@@ -47,7 +47,7 @@ To see the other stories:
 - **Rare blood:** ask for O+, then as **Hospital** press **Lab confirmed Bombay (Oh) blood group** before confirming. Only the two Bombay donors, 60 and 140 km away, are asked, both at once.
 - **The proof:** on the demo's first page, open **Rakt Radar against calling everyone**.
 
-**The cities:** Delhi, Mumbai, Kolkata, Chennai, Bengaluru, Hyderabad, Ahmedabad, Jaipur, Lucknow and Guwahati. Each has 6 real hospitals within 10 km of its first one, and 4 real blood banks, saved in [backend/src/places.json](backend/src/places.json) with their OpenStreetMap IDs. They were fetched once, on 31 December 2026, so a place may since have moved or closed. Places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The invented donors are placed around the city's first hospital, at the same distances in every city, so a hospital farther away finds fewer of them nearby. Staff can sign in at only the first 2 hospitals, so a team demo offers just those; the public demo offers all 6. The proof page still uses an invented city of 1,500 people.
+**The cities:** 401 cities in all 34 states and union territories that have them: every city of over 1 lakh people that OpenStreetMap lists, plus every state capital. The website's city list has a search box and groups cities by state. Each city has every big hospital within 10 km of its first one (medical colleges, government, district and civil hospitals, multi-speciality hospitals and large chains), up to 40, and smaller cities fill up to 4 with other general hospitals. Each has up to 4 real blood banks; 19 small cities have none near, so there every request goes to donors. Everything is saved in [backend/src/places.json](backend/src/places.json) with OpenStreetMap IDs. The first 10 cities' first 6 hospitals were chosen by hand; the rest were picked by rules, so a few may be smaller than they sound. Clinics, eye, dental and maternity centres and nursing homes are left out, and so is any hospital the voice form could not tell apart by its name. They were fetched once, on 31 December 2026, so a place may since have moved or closed. Places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The invented donors are placed around the city's first hospital, at the same distances in every city, so a hospital farther away finds fewer of them nearby. Staff can sign in at only the first 2 hospitals, so a team demo offers just those; the public demo offers all of them, with a search box when there are more than 9. The proof page still uses an invented city of 1,500 people.
 
 ## How it works
 

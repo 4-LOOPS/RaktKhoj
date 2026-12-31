@@ -34,16 +34,21 @@ const number = (word = "") => small(word) ?? (/^\d{1,3}$/.test(word) ? Number(wo
 /** The words of a real hospital's name that tell it apart, such as "ganga ram" or "victoria": not common ones like "hospital". */
 const special = (name: string) => clean(name).split(/\s+/).filter((w) => w.length >= 2 && !GENERIC.has(w));
 
-/** Which hospital was named. A hospital counts only if the first special word of its name was said;
- * then the one with the most of its words said wins, so "Ganga Ram" is not also "Ram Manohar Lohia". */
+/** Which hospital was named: the one with the longest run of its special words said together, in order,
+ * starting from the first. So "Ganga Ram" is not also "Ram Manohar Lohia", and the "unit" of "two units" is not "Care Hospital Unit 2". */
 function hospitalSaid(text: string, hospitals?: { id: string; name: string }[]) {
-  const said = new Set(text.split(" "));
+  const spoken = text.split(" ").filter((w) => w && !GENERIC.has(w));
+  const run = (name: string[]) => {
+    let best = 0;
+    spoken.forEach((_, start) => { let k = 0; while (k < name.length && spoken[start + k] === name[k]) k++; best = Math.max(best, k); });
+    return best;
+  };
   if (!hospitals || hospitals.every((h) => h.id in SAMPLE && /^(City Hospital|Lakeside Clinic)$/.test(h.name))) {
     return only(Object.keys(SAMPLE).filter((id) => SAMPLE[id].test(text)));
   }
   const scored = hospitals.map((h) => {
     const words = special(h.name);
-    return { id: h.id, score: words.length && said.has(words[0]) ? words.filter((w) => said.has(w)).length : 0 };
+    return { id: h.id, score: words.length ? run(words) : 0 };
   }).filter((h) => h.score > 0);
   const best = Math.max(0, ...scored.map((h) => h.score));
   const top = scored.filter((h) => h.score === best);

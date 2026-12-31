@@ -1,4 +1,5 @@
 import { call, useAction, useData, type City, type Overview } from "./api";
+import { CityPicker } from "./city-picker";
 import { FAMILY } from "./family-text";
 import { START } from "./start-text";
 import { useEffect, useRef, useState } from "react";
@@ -73,9 +74,7 @@ export function Start() {
           {cities ? (
             <section className="cities" aria-labelledby="choose-city">
               <h2 id="choose-city" tabIndex={-1} ref={heading}>{t.chooseCity}</h2>
-              <div className="city-list">
-                {cities.map((c) => <button key={c.id} className="btn" disabled={busy} onClick={() => start(c.id)} lang={lang === "hi" ? "hi" : "en"}>{lang === "hi" ? c.hi : c.name}</button>)}
-              </div>
+              <CityPicker cities={cities} lang={lang} busy={busy} onChoose={start} />
               <p className="quiet">{t.cityHelp} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>
               <button className="link" onClick={() => setCities(null)} disabled={busy}>{t.back}</button>
               {busy && <p className="quiet" role="status">{t.ready}</p>}

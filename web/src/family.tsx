@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
+import { HospitalChoice } from "./hospital-choice";
 import { FAMILY, eventInHindi } from "./family-text";
 import { Masthead, Radar, Blood, ErrorNote, Icon, Loading, NeverPay, clock, dateIn, day, plain, useLang, useStep, when } from "./ui";
 
@@ -98,14 +99,7 @@ export function NewRequest({ run }: { run: string }) {
           <p className="quiet">{t.plannedHelp}</p>
         </>}
       </fieldset>
-      <fieldset>
-        <legend>{t.whichHospital}</legend>
-        <div className="choices hospital-choices">
-          {data.hospitals.map((h) => (
-            <label key={h.id}><input type="radio" name="hospital" checked={chosen === h.id} onChange={() => setHospital(h.id)} /><span>{h.name}</span></label>
-          ))}
-        </div>
-      </fieldset>
+      <HospitalChoice hospitals={data.hospitals} chosen={chosen} onChoose={setHospital} legend={t.whichHospital} lang={lang} />
       {missing.length > 0 && (heard === null || hours === "date"
         ? <p className="quiet" role="status">{t.stillToChoose(listed)}</p>
         : <p className="error" role="status">{t.notHeard(listed)}</p>)}

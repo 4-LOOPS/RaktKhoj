@@ -31,7 +31,7 @@ const samples = {
   unclear: () => ["City Hospital"], youSaid: () => ["City Hospital"], stillToChoose: (l) => [FAMILY[l].words.date], notHeard: (l) => [FAMILY[l].words.units],
   confirmedBy: () => [H], "family.need": (l) => [2, BY[l]], needPlanned: (l) => [2, DATE[l], l === "en" ? "2 January 2027" : "2 जनवरी 2027"],
   rings: () => [2, 3, 10], waitingFor: () => [3], askMore: () => [15], demoWait: () => [20], stopped: () => [2], noneLeftMore: () => [H, "98765 00000"],
-  far: () => ["Sir Ganga Ram Hospital"], example: () => ["Sir Ganga Ram Hospital"], setIn: (l) => [l === "en" ? "Delhi" : "दिल्ली"],
+  far: () => ["Sir Ganga Ram Hospital"], example: () => ["Sir Ganga Ram Hospital"], setIn: (l) => [l === "en" ? "Delhi" : "दिल्ली"], cityCount: () => [401, 34],
   stockWait: () => [H], fromStock: () => ["Civic Blood Centre", "555 0170"], reminder: (l) => [DATE[l], false, true], offline: () => ["7:15 pm"],
   "proof.lead": () => [300, 1500], "proof.percent": () => [30], "proof.summary": () => [93, 19.9, 292.7], "proof.faster": () => [15.1, 2.2],
   "proof.none": () => [3], "proof.rules": () => [5, 8, 2],

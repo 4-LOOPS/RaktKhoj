@@ -453,3 +453,10 @@ fieldset .choices.hospital-choices.hospital-choices { grid-template-columns: min
   .request-details fieldset:has(.hospital-choices) { grid-column: 1 / -1; }
   .request-details fieldset .choices.hospital-choices.hospital-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Search boxes for long lists of cities and hospitals. */
+.city-search-box, .hospital-search-box { display: block; width: 100%; min-height: 52px; margin-top: 6px; padding: 8px 14px; border: 1.5px solid var(--edge); border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+.cities .city-search-box { max-width: 40rem; }
+.city-groups { display: grid; gap: 18px; margin: 12px 0; }
+.city-group h3 { margin: 0 0 8px; font-size: 1rem; }
+.city-group .city-list { margin: 0; }

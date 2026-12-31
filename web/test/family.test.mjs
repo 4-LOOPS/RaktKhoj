@@ -7,6 +7,7 @@ import { memoryStore } from "../../backend/src/store-memory.mjs";
 import { FAMILY, eventInHindi } from "../src/family-text.ts";
 import { START } from "../src/start-text.ts";
 import { understand } from "../src/heard.ts";
+import { findCities, findHospitals } from "../src/search.ts";
 
 const hindi = /[\u0900-\u097F]/;
 
@@ -54,9 +55,9 @@ test("both languages have the same words, and Hindi is really Hindi", () => {
 
 test("the spoken examples on the page are understood, in the sample city and in every real one", () => {
   const sample = [{ id: "city", name: "City Hospital" }, { id: "lakeside", name: "Lakeside Clinic" }];
-  const ids = ["city", "lakeside", "h3", "h4", "h5", "h6"];
+  const ids = ["city", "lakeside"]; // then h3, h4 and on, as the backend numbers them
   const cities = JSON.parse(readFileSync(new URL("../../backend/src/places.json", import.meta.url))).cities
-    .map((c) => c.hospitals.map((h, i) => ({ id: ids[i], name: h.name })));
+    .map((c) => c.hospitals.map((h, i) => ({ id: ids[i] ?? `h${i + 1}`, name: h.name })));
   for (const hospitals of [sample, ...cities]) {
     for (const { example } of Object.values(FAMILY)) {
       const said = example(hospitals[0].name).match(/“(.+?)”/)[1];
@@ -65,4 +66,19 @@ test("the spoken examples on the page are understood, in the sample city and in 
       for (const h of hospitals.slice(1)) assert.equal(understand(said.replace(hospitals[0].name, h.name), hospitals).hospitalId, h.id, h.name);
     }
   }
+});
+
+test("a city and a hospital can be found by typing part of the name, in English or Hindi", () => {
+  const { cities } = JSON.parse(readFileSync(new URL("../../backend/src/places.json", import.meta.url)));
+  const ids = (list) => list.map((c) => c.id);
+  assert.ok(ids(findCities(cities, "pun")).includes("pune"));
+  assert.ok(ids(findCities(cities, "पुणे")).includes("pune"));
+  assert.ok(findCities(cities, "kerala").every((c) => c.state === "Kerala"));
+  assert.ok(findCities(cities, "kerala").length >= 5);
+  assert.equal(findCities(cities, "atlantis").length, 0);
+  assert.equal(findCities(cities, "").length, cities.length);
+  for (const c of cities) for (const h of c.hospitals) assert.ok(findHospitals(c.hospitals, h.name).includes(h), `${c.name}: ${h.name}`);
+  const delhi = cities.find((c) => c.id === "delhi").hospitals;
+  assert.deepEqual(findHospitals(delhi, "safdar").map((h) => h.name), ["Safdarjung Hospital"]);
+  assert.deepEqual(findHospitals(delhi, "ganga ram").map((h) => h.name), ["Sir Ganga Ram Hospital"]);
 });

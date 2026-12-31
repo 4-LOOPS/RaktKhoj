@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call, newKey, useAction, useData, type Bridge, type Group, type Overview, type Turn } from "./api";
+import { HospitalChoice } from "./hospital-choice";
 import { SignIn } from "./signin-page";
 import { Masthead, Blood, ErrorNote, Icon, Loading, STATUS, dateIn, day, plain, plural } from "./ui";
 
@@ -49,12 +50,7 @@ export function Bridges({ run }: { run: string }) {
         </fieldset>
         <label className="field">Next treatment date
           <input type="date" required min={dateIn(3)} max={dateIn(30)} value={firstDate} onChange={(e) => setFirst(e.target.value)} /></label>
-        <fieldset>
-          <legend>Which hospital?</legend>
-          <div className="choices hospital-choices">
-            {hospitals.map((h) => <label key={h.id}><input type="radio" name="hospital" checked={hospitalId === h.id} onChange={() => setHospital(h.id)} /><span>{h.name}</span></label>)}
-          </div>
-        </fieldset>
+        <HospitalChoice hospitals={hospitals} chosen={hospitalId} onChoose={setHospital} legend="Which hospital?" />
         <ErrorNote>{send.error}</ErrorNote>
         <button className="btn main" disabled={send.busy}>{send.busy ? "Finding donors…" : "Find the group"}</button>
       </form>
