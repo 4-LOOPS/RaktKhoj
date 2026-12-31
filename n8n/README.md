@@ -76,7 +76,7 @@ In a team demo, a teammate joins on the website, presses **Connect Telegram** an
 3. In **Send the notice**, choose the Telegram credential you already have.
 4. **Publish.** There is nothing to copy: Rakt Radar uses your first address with `-notice` at the end.
 
-If this workflow is off, everything else still works, and the request's history says who could not be told.
+If this workflow is off, everything else still works, and the request's history says who could not be told. A cancelled request gave "Please do not come" with our real bot on 31 December 2026.
 
 - Once anyone has connected, your own chat gets a message only if you joined and connected too.
 - To stop, a teammate sends `/stop` to the bot, presses **Disconnect Telegram**, or deletes themselves.
