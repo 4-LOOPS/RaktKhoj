@@ -74,10 +74,40 @@ test("Telegram: a donor answers every question in the chat, and staff see the re
   m = await type("11.9 2,50,000 7000");
   m = await press(pick(m, "Yes"));
   assert.match(m.text, /below 12.5/);
-  assert.equal(m.buttons[0].url, `https://web.test/#/a/${code}`);
+  assert.ok(m.text.endsWith(`https://web.test/#/a/${code}`), "directions are a link in the text");
+  assert.deepEqual(m.buttons.map((b) => b.text.split(" / ")[0]), ["I am on the way", "I can no longer come"]);
   assert.equal(m.chat, "77");
   const [c] = (await view()).coming;
   assert.deepEqual([c.levels, c.certificate], [{ haemoglobin: 11.9, platelets: 250000, wbc: 7000 }, true]);
+});
+
+test("Telegram: after a yes, the donor can say they are on the way, or cancel after a check", async () => {
+  const { code, press, type, view } = await start();
+  await press(tap("start", "yes", code));
+  let m = await press(tap("group", "B-", code));
+  m = await type("62");
+  m = await press(pick(m, "No"));
+  m = await press(pick(m, "No"));
+  m = await press(pick(m, "Skip"));
+  m = await press(pick(m, "Skip"));
+  const way = pick(m, "I am on the way"), leave = pick(m, "I can no longer come");
+  m = await press(way);
+  assert.match(m.text, /^The hospital knows you are on the way/);
+  assert.deepEqual(m.buttons.map((b) => b.text.split(" / ")[0]), ["I can no longer come"]);
+  await press(way);
+  assert.equal((await view()).events.filter((e) => e.text === "Asha is on the way").length, 1, "pressed twice counts once");
+  assert.equal((await view()).coming[0].onWay, true);
+  m = await press(leave);
+  assert.match(m.text, /You cannot undo this/);
+  m = await press(pick(m, "No, I will come"));
+  assert.equal((await view()).accepted, 1, "nothing changed");
+  m = await press(pick(await press(leave), "Yes, tell the hospital"));
+  assert.match(m.text, /The hospital knows you cannot come/);
+  assert.deepEqual(m.buttons, []);
+  const v = await view();
+  assert.equal(v.accepted, 0);
+  assert.ok(v.events.some((e) => e.text === "Asha can no longer come"));
+  assert.match((await press(way)).text, /cannot come/, "an old button changes nothing");
 });
 
 test("Telegram: an illness is never kept, and an old button changes nothing", async () => {

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as rules from "../../backend/src/domain.mjs";
-import { createTelegram, notice } from "../../backend/src/telegram.mjs";
+import { ON_WAY, createTelegram, notice } from "../../backend/src/telegram.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const web = fileURLToPath(new URL("../../web/", import.meta.url));
@@ -68,7 +68,7 @@ async function telegramPairs() {
   const cases = [
     ...["start", "group", "weight", "recent", "illness", "levels", "certificate"].map((step) => ({ step })),
     { state: "yes", haemoglobin: 11.9 }, { state: "resting" }, { state: "no", end: "private" }, { state: "no", end: "group" },
-    { state: "no", end: "weight" }, { state: "no" }, { state: "late" }, { state: "donated" }, { state: "ended" },
+    { state: "no", end: "weight" }, { state: "no" }, { state: "late" }, { state: "donated" }, { state: "ended" }, { state: "withdrew" },
   ];
   const out = [];
   const split = (text) => {
@@ -80,6 +80,10 @@ async function telegramPairs() {
     const say = createTelegram({ service: { linkChat: async () => works && "Tara", unlinkChat: async () => works }, store: {} });
     for (const text of ["/start sample-link", "/stop"]) split((await say({ chat: 1, text })).text);
   }
+  split(ON_WAY);
+  const sure = await createTelegram({ service: { getChat: async () => ({ ...base, step: "end", state: "yes" }), mayAnswer: async () => true }, store: {} })({ chat: 1, data: "w:ask:x" });
+  split(sure.text);
+  for (const b of sure.buttons) out.push(b.text.split(" / "));
   for (const saidYes of [true, false]) split(notice({ saidYes, group: "B-", hospital: H }));
   for (const c of cases) {
     const view = async () => ({ ...base, step: "end", ...c });

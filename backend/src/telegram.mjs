@@ -3,7 +3,7 @@
 import { GROUPS } from "./domain.mjs";
 import { UserError, chatKey } from "./service.mjs";
 
-const SHORT = { start: "s", group: "g", recent: "r", illness: "i", levels: "l", certificate: "c" };
+const SHORT = { start: "s", group: "g", recent: "r", illness: "i", levels: "l", certificate: "c", way: "o", leave: "w" }; // the last two come after a yes
 const STEP = Object.fromEntries(Object.entries(SHORT).map(([step, letter]) => [letter, step]));
 const KEEP_SECONDS = 24 * 3600;
 
@@ -66,6 +66,10 @@ function ending(c) {
   }
   if (c.state === "no") return both("No problem. Thank you for telling us.", "कोई बात नहीं। बताने के लिए धन्यवाद।");
   if (c.state === "late") return both("Thank you! Enough donors have already said yes, or the request has ended. You are not needed this time.", "धन्यवाद! काफ़ी लोग हाँ कह चुके हैं, या यह ज़रूरत अब नहीं रही।");
+  if (c.state === "withdrew") {
+    return both("Thank you for telling us. The hospital knows you cannot come, and more donors will be asked if needed. We may ask you another time.",
+      "बताने के लिए धन्यवाद। अस्पताल को पता चल गया है कि आपका आना नहीं हो पाएगा। ज़रूरत हुई तो और रक्तदाताओं से पूछा जाएगा। हम आपसे फिर कभी पूछ सकते हैं।");
+  }
   if (c.state === "donated") return both("Thank you for giving blood! Please rest now.", "रक्तदान के लिए धन्यवाद! अब आराम करें।");
   return both("Thank you. This request is settled.", "धन्यवाद। यह ज़रूरत अब पूरी हो चुकी है।");
 }
@@ -76,6 +80,9 @@ export const notice = ({ saidYes, group, hospital }) => (saidYes
     `कृपया अब न आएँ। ${hospital} में ${plain(group)} खून की ज़रूरत अब नहीं रही। अगर आप वहाँ पहुँच चुके हैं, तो कर्मचारियों को बताएँ। मदद के लिए तैयार रहने का धन्यवाद।`)
   : both(`You are not needed for the ${plain(group)} request at ${hospital} any more, so you do not need to answer. Thank you.`,
     `${hospital} में ${plain(group)} खून के लिए अब आपकी ज़रूरत नहीं है, इसलिए जवाब देने की ज़रूरत नहीं। धन्यवाद।`));
+
+export const ON_WAY = both("The hospital knows you are on the way. Travel safely.", "अस्पताल को पता है कि आप रास्ते में हैं। संभलकर आइए।");
+const LEAVE_SURE = both("Tell the hospital you can no longer come? You cannot undo this.", "अस्पताल को बता दें कि अब आपका आना नहीं हो पाएगा? इसे बदला नहीं जा सकेगा।");
 
 const digits = (text) => text.replace(/[०-९]/g, (d) => "०१२३४५६७८९".indexOf(d));
 const number = (text) => (/^\d+(\.\d+)?$/.test(text) ? Number(text) : NaN);
@@ -103,9 +110,36 @@ export function createTelegram({ service, store, webUrl = "", now = Date.now }) 
 
   const show = (c, code, before = "") => {
     const url = `${webUrl}/#/a/${code}`;
-    if (c.step === "end") return { text: before + ending(c), buttons: c.state === "yes" ? [{ text: "Directions or cannot come / रास्ता या नहीं आ सकते", url }] : [] };
+    if (c.step === "end" && c.state === "yes") {
+      // Telegram makes the address in the text a link, so the buttons can stay inside the chat.
+      const buttons = [...(c.onWay ? [] : [["I am on the way / मैं रास्ते में हूँ", "way", "go"]]), ["I can no longer come / अब मेरा आना नहीं हो पाएगा", "leave", "ask"]];
+      return {
+        text: `${before}${ending(c)}\n\nDirections and the hospital's phone / रास्ता और अस्पताल का फ़ोन: ${url}`,
+        buttons: buttons.map(([text, step, value]) => ({ text, data: tap(step, value, code) })),
+      };
+    }
+    if (c.step === "end") return { text: before + ending(c), buttons: [] };
     return { text: before + QUESTION[c.step](c), buttons: BUTTONS[c.step](c).map(([text, value]) => ({ text, data: tap(c.step, value, code) })) };
   };
+
+  /** "I am on the way" and "I can no longer come", with a check before the second. */
+  async function after(c, code, step, value) {
+    if (c.state !== "yes" || c.step !== "end") return show(c, code); // an old button
+    if (step === "leave" && value === "ask") {
+      return { text: LEAVE_SURE, buttons: [["Yes, tell the hospital / हाँ, अस्पताल को बताएँ", "sure"], ["No, I will come / नहीं, मैं आऊँगा/आऊँगी", "keep"]]
+        .map(([text, v]) => ({ text, data: tap("leave", v, code) })) };
+    }
+    if (step === "leave" && value === "keep") return show(c, code);
+    try {
+      if (step === "way") await service.onWay(code);
+      else if (value === "sure") await service.withdraw(code);
+      else return show(c, code);
+    } catch (error) {
+      if (!(error instanceof UserError)) throw error;
+      return show(await service.getChat(code), code, `${error.message}\n\n`);
+    }
+    return show(await service.getChat(code), code, step === "way" ? `${ON_WAY}\n\n` : "");
+  }
 
   async function answer({ chat, text, data }) {
     const quiet = { text: both("There is no request for you now. We will write if someone needs you.", "अभी आपके लिए कोई ज़रूरत नहीं है। ज़रूरत होने पर हम लिखेंगे।"), buttons: [] };
@@ -137,6 +171,7 @@ export function createTelegram({ service, store, webUrl = "", now = Date.now }) 
       if (error instanceof UserError) return quiet;
       throw error;
     }
+    if (tapped && ["way", "leave"].includes(STEP[letter])) return after(c, code, STEP[letter], value);
     if (tapped) await store.putMany([{ ...key, code, expires: Math.floor(now() / 1000) + KEEP_SECONDS }]);
 
     const step = tapped ? STEP[letter] : c.step;
