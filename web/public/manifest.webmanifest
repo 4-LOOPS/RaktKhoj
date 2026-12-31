@@ -1,0 +1,11 @@
+{
+  "name": "Rakt Radar",
+  "short_name": "Rakt Radar",
+  "description": "Find a nearby blood donor without calling everyone. Demo with sample data.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffdfc",
+  "theme_color": "#fffdfc",
+  "icons": [{ "src": "/drop.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

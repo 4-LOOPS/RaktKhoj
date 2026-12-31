@@ -36,6 +36,9 @@ const en = {
   leaving: "I am on the way",
   onWay: "The hospital knows you are on the way. Travel safely.",
   seeCertificate: "See my thank-you certificate",
+  reminder: (date: string, sent: boolean, telegram: boolean) => sent
+    ? `Reminder sent: you can give blood again from ${date}.${telegram ? " It went to your Telegram." : ""}`
+    : `We will remind you that you can give again from ${date}.${telegram ? " It will come on Telegram." : ""} In the demo, the reminder comes 2 minutes after the donation.`,
   certificate: {
     title: "Thank you for giving blood",
     body: (hospital: string, date: string) => `gave blood at ${hospital} on ${date}, freely and without payment.`,
@@ -86,6 +89,9 @@ const hi: typeof en = {
   leaving: "मैं रास्ते में हूँ",
   onWay: "अस्पताल को पता है कि आप रास्ते में हैं। संभलकर आइए।",
   seeCertificate: "मेरा धन्यवाद प्रमाणपत्र देखें",
+  reminder: (date, sent, telegram) => sent
+    ? `याद दिला दिया गया: आप ${date} से फिर रक्तदान कर सकते हैं।${telegram ? " यह संदेश आपके Telegram पर गया।" : ""}`
+    : `हम आपको याद दिलाएँगे कि आप ${date} से फिर रक्तदान कर सकते हैं।${telegram ? " यह संदेश Telegram पर आएगा।" : ""} डेमो में यह संदेश रक्तदान के 2 मिनट बाद आता है।`,
   certificate: {
     title: "रक्तदान के लिए धन्यवाद",
     body: (hospital, date) => `ने ${date} को ${hospital} में बिना किसी भुगतान के, अपनी इच्छा से रक्तदान किया।`,

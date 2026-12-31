@@ -99,6 +99,7 @@ export function Chat({ code }: { code: string }) {
         </div>
       </div>
       <ErrorNote>{wrong || (act.error && t.error(act.error))}</ErrorNote>
+      {c.state === "donated" && c.reminder && <p className="note" role="status">{TEXT[lang].reminder(day(c.reminder.on, t.locale), c.reminder.sent, c.reminder.telegram)}</p>}
       {c.state === "donated" && <a className="btn main" href={`#/a/${code}/certificate`}>{t.see}</a>}
       {c.state === "yes" && <a className="btn main" href={`#/a/${code}`}>{t.more}</a>}
       {c.demo && <a className="btn" href={`#/d/${code.split("~")[0]}/donors`}>{t.back}</a>}

@@ -13,9 +13,16 @@ export const CAN_ASK = {
   "B+": ["B+", "B-", "O+", "O-"],
   "AB-": ["AB-", "A-", "B-", "O-"],
   "AB+": GROUPS,
+  // Bombay (Oh) patients can only be given Bombay blood. Ordinary groups never list it, so these rare donors are kept for them.
+  "Oh+": ["Oh+", "Oh-"],
+  "Oh-": ["Oh-"],
 };
+export const RARE = ["Oh+", "Oh-"];
+export const isRare = (group) => RARE.includes(group);
 
 export const RADII = [5, 10, 25, 50];
+// A rare group starts at the widest distance, and may go farther: the blood centre arranges the travel.
+export const RARE_RADII = [50, 150, 300];
 export const ASKS_PER_MISSING = 3;
 export const SPARE_DONORS = 1;
 export const MISSED_LOWER = 2;
@@ -62,6 +69,42 @@ export const isResting = (donor, today) => {
 };
 
 const rad = (d) => (d * Math.PI) / 180;
+
+// ---- Blood centre stock, checked before any donor is asked ----
+export const STOCK_KM = 25;
+export const STOCK_OLD_HOURS = 6;
+
+/**
+ * Centres within STOCK_KM that report red cells this patient can be given, nearest first.
+ * `used`: units already taken from each centre, as { centreId: { group: units } }.
+ * A figure older than STOCK_OLD_HOURS is marked old: it is shown, but never counts as enough by itself.
+ */
+export function stockNearby(centres, request, used, now) {
+  const groups = CAN_ASK[request.group] ?? [];
+  return centres
+    .map((c) => {
+      const units = Object.fromEntries(groups
+        .map((g) => [g, Math.max(0, (c.stock[g] ?? 0) - (used[c.id]?.[g] ?? 0))])
+        .filter(([, n]) => n > 0));
+      const total = Object.values(units).reduce((a, b) => a + b, 0);
+      const old = now - Date.parse(c.updatedAt) > STOCK_OLD_HOURS * 3600 * 1000;
+      return { id: c.id, name: c.name, phone: c.phone, km: distanceKm(request.hospital, c), updatedAt: c.updatedAt, old, units, total };
+    })
+    .filter((c) => c.km <= STOCK_KM && c.total > 0)
+    .sort((a, b) => a.km - b.km)
+    .map((c) => ({ ...c, enough: !c.old && c.total >= request.units }));
+}
+
+/** Which units to take: the patient's own group first, then the others in the matching order. */
+export function takeStock(centre, request) {
+  const take = {};
+  let left = request.units;
+  for (const g of CAN_ASK[request.group]) {
+    const n = Math.min(left, centre.units[g] ?? 0);
+    if (n) { take[g] = n; left -= n; }
+  }
+  return left ? null : take;
+}
 
 export function distanceKm(a, b) {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
@@ -116,7 +159,7 @@ export function whyNotAsked(donor, { group, hospital, giveBy, exclude }, now) {
   if (reason) return reason;
   const km = distanceKm(hospital, donor);
   if (km > donor.maxKm) return { code: "travel", text: `Travels up to ${donor.maxKm} km` };
-  if (km > RADII.at(-1)) return { code: "far", text: "Too far away" };
+  if (km > (isRare(group) ? RARE_RADII : RADII).at(-1)) return { code: "far", text: "Too far away" };
   return null;
 }
 
@@ -131,9 +174,10 @@ export function nextDonors(donors, request, alreadyAsked, wave, now) {
     .map((donor) => ({ donor, km: distanceKm(request.hospital, donor) }));
   const held = (d) => d.group === "O-" && request.group !== "O-";
   const pools = [ready.filter((c) => !held(c.donor)), ready.filter((c) => held(c.donor))];
-  const start = Math.min(wave - 1, RADII.length - 1);
+  const radii = isRare(request.group) ? RARE_RADII : RADII;
+  const start = isRare(request.group) ? radii.length - 1 : Math.min(wave - 1, radii.length - 1);
   for (const pool of pools) {
-    for (const radius of RADII.slice(start)) {
+    for (const radius of radii.slice(start)) {
       const list = pool.filter((c) => c.km <= radius);
       if (!list.length) continue;
       const rank = ({ donor, km }) => [

@@ -17,7 +17,7 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const { createServer } = await import(pathToFileURL(join(web, "node_modules/vite/dist/node/index.js")).href);
 const vite = await createServer({ root: web, server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const load = (file) => vite.ssrLoadModule(`/src/${file}`);
-const [{ CHAT }, { TEXT }, { JOIN }, { FAMILY, eventInHindi }, { START }] = await Promise.all([load("chat-text.ts"), load("donor-text.ts"), load("join-text.ts"), load("family-text.ts"), load("start-text.ts")]);
+const [{ CHAT }, { TEXT }, { JOIN }, { FAMILY, eventInHindi }, { START }, { PROOF_TEXT }] = await Promise.all([load("chat-text.ts"), load("donor-text.ts"), load("join-text.ts"), load("family-text.ts"), load("start-text.ts"), load("proof-text.ts")]);
 await vite.close();
 
 const DATE = { en: "4 January 2027", hi: "4 जनवरी 2027" }, BY = { en: "8:00 am tomorrow", hi: "कल 8:00 am" };
@@ -31,6 +31,9 @@ const samples = {
   unclear: () => ["City Hospital"], youSaid: () => ["City Hospital"], stillToChoose: (l) => [FAMILY[l].words.date], notHeard: (l) => [FAMILY[l].words.units],
   confirmedBy: () => [H], "family.need": (l) => [2, BY[l]], needPlanned: (l) => [2, DATE[l], l === "en" ? "2 January 2027" : "2 जनवरी 2027"],
   rings: () => [2, 3, 10], waitingFor: () => [3], askMore: () => [15], demoWait: () => [20], stopped: () => [2], noneLeftMore: () => [H, "98765 00000"],
+  stockWait: () => [H], fromStock: () => ["Civic Blood Centre", "555 0170"], reminder: (l) => [DATE[l], false, true], offline: () => ["7:15 pm"],
+  "proof.lead": () => [300, 1500], "proof.percent": () => [30], "proof.summary": () => [93, 19.9, 292.7], "proof.faster": () => [15.1, 2.2],
+  "proof.none": () => [3], "proof.rules": () => [5, 8, 2],
   gave: () => [2], away: () => [3], counts: () => [6, 1], toCancel: () => [H, "98765 00000"], cancelSure: () => ["B−"], toAnswer: () => [3], see: (l) => [FAMILY[l].status.asking.toLowerCase(), 1, 3],
 };
 const STATES = ["yes", "no", "resting", "late", "ended", "donated", "withdrew", "no-show"];
@@ -44,12 +47,13 @@ function pairs(en, hi, where, key = "") {
     });
   }
   if (where === "family" && key === "title") {
-    return ["waiting", "asking", "enough", "none_left", "closed", "cancelled"].map((s) => [en, hi].map((f) => f(s, { hospital: H, accepted: s === "asking" ? 1 : 0, target: 3 })));
+    return ["waiting", "stock", "from_stock", "asking", "enough", "none_left", "closed", "cancelled"].map((s) => [en, hi].map((f) => f(s, { hospital: H, accepted: s === "asking" ? 1 : 0, target: 3 })));
   }
   if (typeof en === "function") {
     const sample = samples[`${where}.${key}`] ?? samples[key];
     if (!sample) throw new Error(`Add a sample for "${key}"`);
-    return [[en(...sample("en", where)), hi(...sample("hi", where))]];
+    const [a, b] = [en(...sample("en", where)), hi(...sample("hi", where))];
+    return Array.isArray(a) ? a.map((x, i) => [x, b[i]]) : [[a, b]];
   }
   if (typeof en === "string") return [[en, hi]];
   return Object.keys(en).flatMap((k) => pairs(en[k], hi[k], where, Array.isArray(en) ? key : k));
@@ -58,6 +62,8 @@ function pairs(en, hi, where, key = "") {
 const history = [
   `Request sent to ${H} to check`, `${H} confirmed this request`, "Asked 4 donors within 10 km. 1 number did not work", "Asked 2 O− donors within 25 km, kept until last because O− is scarce",
   "Asha said yes (1 of 3)", "Enough donors. Asking has stopped", "Not enough donors now. Asking again", "Asha is on the way", "Asha donated and is now resting", "Asha did not come",
+  "Civic Blood Centre reports enough stock, about 3.1 km away. No donor asked yet", "No blood centre within 25 km reports enough stock. Asking donors",
+  `${H} chose to ask donors`, "Blood reserved from Civic Blood Centre. Request closed", "Lab confirmed the Bombay (Oh) group. Only Bombay donors will be asked",
   "Asha can no longer come", "Asha could not be told by Telegram that this has ended", "All donations recorded. Request closed", "No more suitable donors to ask. Call the blood centre", "Request cancelled. No more donors will be asked",
 ].map((line) => [line, eventInHindi(line)]);
 
@@ -85,6 +91,7 @@ async function telegramPairs() {
   split(sure.text);
   for (const b of sure.buttons) out.push(b.text.split(" / "));
   for (const saidYes of [true, false]) split(notice({ saidYes, group: "B-", hospital: H }));
+  split(notice({ again: "2027-03-31" }));
   for (const c of cases) {
     const view = async () => ({ ...base, step: "end", ...c });
     const service = { getChat: view, chat: view, mayAnswer: async () => true };
@@ -129,7 +136,14 @@ const doctor = page("en", "For a blood bank doctor", `<h1>Rakt Radar: questions 
 ], "line")}
 <h2>3. Blood groups for red cells</h2><p>This only chooses who to ask. O− donors are asked last, unless the patient is O−.</p>
 ${table(["Patient", "Donors we may ask", "Correct?", "What should change"], [13, 40, 13, 34], groups)}
-<h2>4. Anything unsafe or missing?</h2>${table(["Your notes"], [100], [[""], [""], [""]], "line")}
+<h2>4. Blood centre stock, rare blood and reminders</h2>${table(["Our rule now", "Correct?", "What should change"], [50, 13, 37], [
+  [`For an urgent request, we first look for blood centres within ${R.STOCK_KM} km that report enough red cells of a group the patient can receive (the table above). The hospital still calls to confirm, and can ask donors instead.`],
+  [`A stock figure older than ${R.STOCK_OLD_HOURS} hours is shown as “old, call to check” and never counts as enough.`],
+  ["Bombay (Oh) patients: only Bombay donors are asked, Oh− for Oh− patients. Only the hospital can mark a patient as Bombay, after its lab confirms it, because a routine test can show group O. Bombay donors are never asked for other patients."],
+  [`For Bombay, we ask every Bombay donor up to ${R.RARE_RADII.at(-1)} km at once, and tell the hospital to call the regional blood centre and a rare donor registry. Is this the right advice?`],
+  ["After a donation, the donor gets one message saying the date their rest ends. Is anything missing from that message, such as iron or food advice?"],
+], "line")}
+<h2>5. Anything unsafe or missing?</h2>${table(["Your notes"], [100], [[""], [""], [""]], "line")}
 <p class="sign">Name and role: ______________________________ &nbsp; Date: ______________<br><br>May we say that you reviewed this version? &nbsp; Yes / No<br><br>These are comments on a student demo. They do not approve it for use with patients.</p>`);
 
 const HEAD = ["#", "English meaning", "Hindi on the website", "Better Hindi, or ✓"], WIDE = [6, 32, 35, 27];
@@ -140,7 +154,7 @@ const section = (title, rows) => `<h2>${title}</h2>${table(HEAD, WIDE, rows.map(
 const parts = [["Donor questions (WhatsApp preview)", pairs(CHAT.en, CHAT.hi, "chat")], ["Questions inside Telegram", await telegramPairs()],
   ["Donor message pages and certificate", pairs(TEXT.en, TEXT.hi, "donor")], ["Becoming a donor", pairs(JOIN.en, JOIN.hi, "join")],
   ["First page, menu and donor list", pairs(START.en, START.hi, "start")],
-  ["Family pages", pairs(FAMILY.en, FAMILY.hi, "family")], ["What has happened (family page)", history]];
+  ["Family pages", pairs(FAMILY.en, FAMILY.hi, "family")], ["Rakt Radar against calling everyone", pairs(PROOF_TEXT.en, PROOF_TEXT.hi, "proof")], ["What has happened (family page)", history]];
 for (const [title, rows] of parts) for (const [a, b] of rows) if (!a || !b) throw new Error(`Missing text in ${title}: ${a} / ${b}`);
 const hindi = page("en", "For a fluent Hindi speaker", `<h1>Rakt Radar: Hindi check</h1>
 <p>Please check that the Hindi is <b>correct, polite and easy</b> for someone who does not read much. Put ✓ if a line is good, or write a better one. Names, dates and numbers are samples.</p>
@@ -157,6 +171,7 @@ ${table(["Task to read out", "Done alone?", "Time", "Where they stopped or looke
   ["1. A patient needs 2 units of B negative blood. Ask for it."], ["2. You now work at the hospital. Confirm the request."],
   ["3. You are now Asha, a donor. Say you can help, and answer the questions. Use made-up answers."], ["4. Change the page to Hindi, then back to English."],
   ["5. You are still Asha. You cannot come any more. Tell the hospital."], ["6. Find out how many donors are coming."],
+  ["7. Start a new request for O+ blood and confirm it as the hospital. Where can the blood come from?"],
 ], "tight")}
 <h2>Questions to ask at the end</h2>${table(["Question", "Their words"], [44, 56], [
   ["What do you think this website does?"], ["Was any word or question hard to understand?"], ["Did any question feel too private?"],

@@ -149,6 +149,7 @@ export function Hub({ run }: { run: string }) {
         <a className="card" href={`${base}/join`}><Icon name="donors"/><span><b>{t.join}</b><br />{t.joinMore}</span></a>
         <a className="card" href={`${base}/bridge`}><Icon name="family"/><span><b>{t.bridge}</b><br />{t.bridgeMore}</span></a>
         <a className="card" href={`${base}/results`}><Icon name="chart"/><span><b>{t.results}</b><br />{t.resultsMore}</span></a>
+        <a className="card" href={`${base}/proof`}><Icon name="chart"/><span><b>{t.proof}</b><br />{t.proofMore}</span></a>
       </div>
     </div>
   );

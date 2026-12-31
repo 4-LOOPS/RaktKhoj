@@ -1,6 +1,19 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { HOSPITALS } from "./domain.mjs";
 import { UserError } from "./service.mjs";
+import { readChoices, simulate } from "./simulate.mjs";
+
+// The proof page asks for the same few settings again and again, so keep recent answers.
+const proofs = new Map();
+function proof(query) {
+  const choices = readChoices(query);
+  const key = JSON.stringify(choices);
+  if (!proofs.has(key)) {
+    if (proofs.size >= 40) proofs.delete(proofs.keys().next().value);
+    proofs.set(key, simulate(choices));
+  }
+  return proofs.get(key);
+}
 
 /** Who signed in, from claims that API Gateway has already checked. Groups are hospital ids. */
 export function viewerFrom(claims) {
@@ -19,6 +32,7 @@ const MAX_BODY = 10_000; // every real request is far smaller
 const ID = "([^/]+)";
 const routes = (s, staff = staffFirst(s)) => [
   ["POST", "/demo", (_, b) => s.createDemo(b)],
+  ["GET", "/simulate", (_, __, q) => proof(q)],
   ["GET", `/runs/${ID}`, ([run], _, __, who) => s.overview(run, who)],
   ["GET", `/runs/${ID}/inbox`, ([run], _, __, who) => s.inbox(run, who)],
   ["GET", `/runs/${ID}/donors`, ([run], _, q, who) => s.listDonors(run, q.request, who)],
@@ -27,6 +41,9 @@ const routes = (s, staff = staffFirst(s)) => [
   ["GET", `/runs/${ID}/requests/${ID}`, ([run, id], _, __, who) => s.getRequest(run, id, who)],
   ["POST", `/runs/${ID}/requests/${ID}/confirm`, staff(([run, id]) => s.confirmRequest(run, id))],
   ["POST", `/runs/${ID}/requests/${ID}/cancel`, staff(([run, id]) => s.cancelRequest(run, id))],
+  ["POST", `/runs/${ID}/requests/${ID}/stock`, staff(([run, id], b) => s.useStock(run, id, b))],
+  ["POST", `/runs/${ID}/requests/${ID}/ask-anyway`, staff(([run, id]) => s.askAnyway(run, id))],
+  ["POST", `/runs/${ID}/requests/${ID}/bombay`, staff(([run, id]) => s.markBombay(run, id))],
   ["POST", `/runs/${ID}/requests/${ID}/arrivals`, staff(([run, id], b) => s.recordArrival(run, id, b))],
   ["GET", `/runs/${ID}/results`, ([run], _, __, who) => s.results(run, who)],
   ["POST", `/runs/${ID}/bridges`, ([run], b, _, who) => s.createBridge(run, b, who)],

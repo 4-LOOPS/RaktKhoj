@@ -59,6 +59,7 @@ export function DonorReply({ code }: { code: string }) {
         <h1 role="status">{title}</h1>
       </Masthead>
       <p className="lead">{body}</p>
+      {a.state === "donated" && a.reminder && <p className="note" role="status">{t.reminder(day(a.reminder.on, t.locale), a.reminder.sent, a.reminder.telegram)}</p>}
       {a.state === "donated" && <a className="btn main" href={`#/a/${code}/certificate`}>{t.seeCertificate}</a>}
       {a.state === "yes" && <>
         {a.giveFrom && <p className="note"><b>{t.from(day(a.giveFrom, t.locale))}</b></p>}

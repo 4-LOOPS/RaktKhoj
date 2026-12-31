@@ -68,6 +68,13 @@ const shared = (c: RequestDetail["coming"][number]) => [
   c.certificate && "has a donation certificate", c.groupUnsure && "not sure of blood group",
 ].filter(Boolean).join(", ");
 
+const units = (u: Partial<Record<string, number>>) => Object.entries(u).map(([g, n]) => `${g.replace("-", "−")}: ${n}`).join(", ");
+/** "40 minutes ago", for a figure a blood centre reported. */
+function ago(at: string) {
+  const minutes = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 60000));
+  return minutes < 60 ? `${plural(minutes, "minute")} ago` : `${plural(Math.round(minutes / 60), "hour")} ago`;
+}
+
 function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange: () => void }) {
   const path = `/runs/${run}/requests/${id}`;
   const { data: r, error, reload } = useData<RequestDetail>(path, 2000);
@@ -93,9 +100,31 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
       </dl>
       {r.status === "waiting" ? <>
         <p className="note">Match the group and units with the doctor's blood request slip before you confirm.</p>
-        <button className="btn main" disabled={act.busy} onClick={() => post("confirm")}>{act.busy ? "Starting…" : "Confirm and ask donors"}</button>
+        <button className="btn main" disabled={act.busy} onClick={() => post("confirm")}>{act.busy ? "Starting…" : "Confirm and find blood"}</button>
+        <p className="quiet">{r.giveBy ? "Donors are asked to give by the date above." : "Nearby blood centres are checked first. Donors are asked only if none reports enough stock."}</p>
         <button className="btn" disabled={act.busy} onClick={() => post("cancel")}>Reject</button>
-      </> : <a className="btn main" href={`#/d/${run}/live/${r.id}`}>See the live request</a>}
+        {(r.group === "O+" || r.group === "O-") && <>
+          <p className="quiet">A rare Bombay (Oh) patient's report can show group O. Ordinary O blood cannot be given to them.</p>
+          <button className="btn" disabled={act.busy} onClick={() => confirm("Mark this patient as Bombay (Oh)? Only do this if your lab has confirmed it. Only Bombay donors will then be asked.") && post("bombay")}>
+            Lab confirmed Bombay (Oh) blood group</button>
+        </>}
+      </> : <a className={r.status === "stock" ? "btn" : "btn main"} href={`#/d/${run}/live/${r.id}`}>See the live request</a>}
+
+      {r.rare && <p className="note strong"><b>Bombay (Oh) blood.</b> Every Bombay donor within 300 km is asked at once. Call the regional blood centre and a rare donor registry now as well.</p>}
+      {r.fromStock && <p className="note"><b>Kept at {r.fromStock.name}:</b> {units(r.fromStock.units)}. Arrange collection on {r.fromStock.phone} (sample number).</p>}
+      {r.stock.length > 0 && <>
+        <h3>Blood centres within 25 km</h3>
+        <p className="quiet">What each centre last reported. Call to confirm before you choose.</p>
+        {r.stock.map((c) => (
+          <div className="row arrival" key={c.id}>
+            <span><b>{c.name}</b>, about {c.km} km<br />{units(c.units)}
+              <small>{c.old ? `Old figure, from ${ago(c.updatedAt)}. Call to check` : `Updated ${ago(c.updatedAt)}`}{!c.old && !c.enough && `. Not enough for ${plural(r.units, "unit")}`}</small></span>
+            {c.enough && <button className="small" disabled={act.busy} onClick={() => post("stock", { centreId: c.id })}
+              aria-label={`Get the blood from ${c.name}`}>Get it here</button>}
+          </div>
+        ))}
+        {r.status === "stock" && <button className="btn" disabled={act.busy} onClick={() => post("ask-anyway")}>Ask donors instead</button>}
+      </>}
 
       {r.coming.length > 0 && <>
         <h3>Donor arrivals</h3>

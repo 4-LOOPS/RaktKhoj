@@ -10,14 +10,19 @@ const PORT = Number(process.env.PORT ?? 3001);
 const waitSeconds = Number(process.env.WAIT_SECONDS ?? 20);
 
 const store = memoryStore();
+const timers = new Map();
 
 const service = createService({
   store,
   waitSeconds,
+  reminderSeconds: Number(process.env.REMINDER_SECONDS ?? 120), // how long after a donation the "you can give again" message comes
   teamKey: "local", // open #/team/local to try the version that needs staff to sign in
   botUrl: `http://localhost:${PORT}/telegram-test`, // stands in for the bot
   notify: async ({ name, chat }) => console.log(`A real message would go to ${chat ? `${name}'s own Telegram` : `the team's chat, for ${name}`}.`),
   tell: async (what) => console.log(`This would go to chat ${what.chat}: ${notice(what).split("\n")[0]}`),
+  // Stands in for EventBridge Scheduler.
+  schedule: async (input) => { timers.set(`${input.run}~${input.donorId}`, setTimeout(() => service.remind(input).catch(console.error), Date.parse(input.at) - Date.now())); },
+  unschedule: async (input) => clearTimeout(timers.get(`${input.run}~${input.donorId}`)),
   // Stands in for Step Functions: ask, wait, check, repeat.
   startWaves: async (input) => {
     const step = async (state) => {

@@ -22,6 +22,7 @@ export function ResultsPage({ run }: { run: string }) {
         <div><dt>Said yes</dt><dd>{saidYes}</dd></div>
         <div><dt>Gave blood</dt><dd>{came}</dd></div>
         <div><dt>Said yes, then did not come</dt><dd>{didNotCome}</dd></div>
+        <div><dt>Found in blood centre stock</dt><dd>{r.totals.fromStock}</dd></div>
         {r.bridges > 0 && <div><dt>Blood Bridge turns completed</dt><dd>{r.bridgeTurnsDone}</dd></div>}
       </dl>
       <h2>Each request</h2>
@@ -37,6 +38,7 @@ export function ResultsPage({ run }: { run: string }) {
           </dl>
         </section>
       ))}
+      <a className="btn" href={`#/d/${run}/proof`}>Compare with calling everyone, using hundreds of invented requests</a>
       {r.waitSeconds < 300 && <p className="note">The demo waits {r.waitSeconds} seconds before asking farther away. Real use would wait about 5 minutes, and real people take longer to answer.</p>}
     </div>
   );

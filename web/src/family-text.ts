@@ -44,11 +44,13 @@ const en = {
   example: "For example: “City Hospital mein do unit B negative, kal tak.” Do not say the patient's name. Your browser may send the sound to its maker, such as Google, to turn it into text. Rakt Radar does not keep it.",
   // The live request
   status: {
-    waiting: "Waiting for hospital", asking: "Asking donors", enough: "Enough donors",
-    none_left: "No donors left to ask", closed: "Closed", cancelled: "Cancelled",
+    waiting: "Waiting for hospital", stock: "A blood centre has stock", asking: "Asking donors", enough: "Enough donors",
+    none_left: "No donors left to ask", closed: "Closed", cancelled: "Cancelled", from_stock: "Found in stock",
   } as Record<Status, string>,
   title: (s: Status, { hospital, accepted, target }: Titles) => ({
     waiting: `${hospital} is checking the request`,
+    stock: "A nearby blood centre has this blood",
+    from_stock: "The blood was found at a blood centre",
     asking: `${accepted} of ${target} donors are coming`,
     enough: "Enough donors are coming",
     none_left: accepted ? `${accepted} of ${target} donors are coming` : "No donor has said yes yet",
@@ -64,6 +66,10 @@ const en = {
   noContact: "No donor is contacted until the hospital confirms. This stops fake requests.",
   staffCheck: "Hospital staff: check this request",
   nextConfirm: "Next: confirm as the hospital",
+  stockWait: (hospital: string) => `A blood centre within 25 km reports enough stock. ${hospital} is choosing whether to take it from there or ask donors. No donor has been contacted.`,
+  nextStock: "Next: choose as the hospital",
+  rare: "Bombay (Oh) blood is very rare, so every Bombay donor within 300 km is asked at once. Ordinary O blood cannot be used. The hospital also calls the regional blood centre and a rare donor registry.",
+  fromStock: (centre: string, phone: string) => `${centre} has kept the blood for this patient, so no donor needed to be asked. The hospital arranges collection with the centre on ${phone} (sample number).`,
   waitingFor: (n: number) => `Waiting for ${n} ${n === 1 ? "donor" : "donors"} to answer.`,
   finding: "Finding the next donors.",
   askMore: (left: number) => `If we still need more, we ask others ${left > 0 ? `in ${left} seconds` : "now"}.`,
@@ -126,11 +132,13 @@ const hi: typeof en = {
   noStart: "सुनना शुरू नहीं हो सका। कृपया ऊपर से ग्रुप चुनें।",
   example: "जैसे: “सिटी हॉस्पिटल में दो यूनिट बी नेगेटिव, कल तक।” मरीज़ का नाम न बोलें। आवाज़ को लिखने के लिए आपका ब्राउज़र उसे अपनी कंपनी, जैसे Google, को भेज सकता है। Rakt Radar इसे सेव नहीं करता।",
   status: {
-    waiting: "अस्पताल की पुष्टि बाकी है", asking: "रक्तदाताओं से पूछ रहे हैं", enough: "काफ़ी रक्तदाता मिल गए",
-    none_left: "पूछने के लिए और रक्तदाता नहीं हैं", closed: "पूरा हुआ", cancelled: "रद्द किया गया",
+    waiting: "अस्पताल की पुष्टि बाकी है", stock: "एक ब्लड सेंटर के पास स्टॉक है", asking: "रक्तदाताओं से पूछ रहे हैं", enough: "काफ़ी रक्तदाता मिल गए",
+    none_left: "पूछने के लिए और रक्तदाता नहीं हैं", closed: "पूरा हुआ", cancelled: "रद्द किया गया", from_stock: "स्टॉक से मिला",
   },
   title: (s, { hospital, accepted, target }) => ({
     waiting: `${hospital} अनुरोध की जाँच कर रहा है`,
+    stock: "पास के एक ब्लड सेंटर के पास यह खून है",
+    from_stock: "खून एक ब्लड सेंटर में मिल गया",
     asking: `${target} में से ${accepted} रक्तदाता आ रहे हैं`,
     enough: "काफ़ी रक्तदाता आ रहे हैं",
     none_left: accepted ? `${target} में से ${accepted} रक्तदाता आ रहे हैं` : "अभी किसी रक्तदाता ने हाँ नहीं कहा है",
@@ -146,6 +154,10 @@ const hi: typeof en = {
   noContact: "अस्पताल की पुष्टि से पहले किसी रक्तदाता से नहीं पूछा जाता। इससे झूठे अनुरोध रुकते हैं।",
   staffCheck: "अस्पताल के कर्मचारी: यह अनुरोध जाँचें",
   nextConfirm: "आगे: अस्पताल बनकर पुष्टि करें",
+  stockWait: (hospital) => `25 किमी के अंदर एक ब्लड सेंटर के पास काफ़ी स्टॉक है। ${hospital} तय कर रहा है कि खून वहाँ से ले या रक्तदाताओं से पूछे। अभी किसी रक्तदाता से संपर्क नहीं किया गया है।`,
+  nextStock: "आगे: अस्पताल बनकर चुनें",
+  rare: "बॉम्बे (Oh) खून बहुत दुर्लभ है, इसलिए 300 किमी के अंदर हर बॉम्बे रक्तदाता से एक साथ पूछा जाता है। सामान्य O खून नहीं दिया जा सकता। अस्पताल क्षेत्रीय ब्लड सेंटर और दुर्लभ रक्तदाता रजिस्टर को भी फ़ोन करता है।",
+  fromStock: (centre, phone) => `${centre} ने यह खून इस मरीज़ के लिए रख लिया है, इसलिए किसी रक्तदाता से पूछना नहीं पड़ा। अस्पताल ${phone} (नमूना नंबर) पर सेंटर से खून लाने की व्यवस्था करता है।`,
   waitingFor: (n) => `${n} ${n === 1 ? "रक्तदाता" : "रक्तदाताओं"} के जवाब का इंतज़ार है।`,
   finding: "अगले रक्तदाता ढूँढ रहे हैं।",
   askMore: (left) => `ज़रूरत रही तो ${left > 0 ? `${left} सेकंड में` : "अब"} और लोगों से पूछेंगे।`,
@@ -190,6 +202,11 @@ const EVENTS: [RegExp, (...parts: string[]) => string][] = [
   [/^(.+) could not be told by Telegram that this has ended$/, (name) => `${who(name)} को Telegram पर नहीं बताया जा सका कि यह ज़रूरत खत्म हो गई है`],
   [/^All donations recorded\. Request closed$/, () => "सभी रक्तदान दर्ज हो गए। अनुरोध पूरा हुआ"],
   [/^(.+) is on the way$/, (name) => `${who(name)} रास्ते में हैं`],
+  [/^(.+) reports enough stock, about (.+?) km away\. No donor asked yet$/, (c, km) => `${c} के पास काफ़ी स्टॉक है, करीब ${km} किमी दूर। अभी किसी रक्तदाता से नहीं पूछा`],
+  [/^No blood centre within (.+?) km reports enough stock\. Asking donors$/, (km) => `${km} किमी के अंदर किसी ब्लड सेंटर के पास काफ़ी स्टॉक नहीं है। रक्तदाताओं से पूछ रहे हैं`],
+  [/^Blood reserved from (.+)\. Request closed$/, (c) => `${c} से खून रखवा लिया गया। अनुरोध पूरा हुआ`],
+  [/^Lab confirmed the Bombay \(Oh\) group\. Only Bombay donors will be asked$/, () => "लैब ने बॉम्बे (Oh) ग्रुप की पुष्टि की। सिर्फ़ बॉम्बे ग्रुप वाले रक्तदाताओं से पूछेंगे"],
+  [/^(.+) chose to ask donors$/, (h) => `${h} ने रक्तदाताओं से पूछने का फ़ैसला किया`],
 ];
 /** The Hindi for one line of history, or null if it is a sentence we do not know. */
 export function eventInHindi(text: string): string | null {

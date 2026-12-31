@@ -29,6 +29,7 @@ export function Join({ run }: { run: string }) {
   const [key] = useState(newKey);
   const [name, setName] = useState("");
   const [group, setGroup] = useState<Group | null>(null);
+  const [bombay, setBombay] = useState(false);
   const [sex, setSex] = useState<"M" | "F" | "X" | null>(null);
   const [born, setBorn] = useState("");
   const [last, setLast] = useState<"never" | "date" | null>(null);
@@ -41,7 +42,7 @@ export function Join({ run }: { run: string }) {
   const year = Number(dateIn(0).slice(0, 4));
   const submit = () => send.run(async () => {
     const { code } = await call<{ code: string }>(`/runs/${run}/join`, {
-      name, group, sex, birthYear: Number(born), lastDonation: last === "date" ? date : null, km, maxKm, weightOk, regular, consent, key,
+      name, group: bombay && (group === "O+" || group === "O-") ? (group === "O+" ? "Oh+" : "Oh-") : group, sex, birthYear: Number(born), lastDonation: last === "date" ? date : null, km, maxKm, weightOk, regular, consent, key,
     });
     location.hash = `/me/${code}`;
   });
@@ -55,7 +56,9 @@ export function Join({ run }: { run: string }) {
       <form className="registration" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label className="field">{t.name}
           <input required maxLength={20} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <Choose title={t.group} name="group" value={group} onChange={setGroup} options={GROUPS.map((g) => [g, <Blood key={g} group={g} />] as const)} />
+        <Choose title={t.group} name="group" value={group} onChange={setGroup} options={GROUPS.map((g) => [g, <Blood key={g} group={g} />] as const)}>
+          {(group === "O+" || group === "O-") && <label className="tick"><input type="checkbox" checked={bombay} onChange={(e) => setBombay(e.target.checked)} /><span>{t.bombay}</span></label>}
+        </Choose>
         <Choose title={t.sex} name="sex" value={sex} onChange={setSex} options={[["M", t.M], ["F", t.F], ["X", t.X]] as const}>
           <p className="quiet">{t.sexHelp}</p>
         </Choose>
@@ -79,7 +82,7 @@ export function Join({ run }: { run: string }) {
 }
 
 export function MyPage({ code }: { code: string }) {
-  const { lang, donor: { locale } } = useLang();
+  const { lang, donor: { locale, reminder } } = useLang();
   const t = JOIN[lang];
   const path = `/me/${encodeURIComponent(code)}`;
   const { data: me, error, reload } = useData<Me>(path, 3000);
@@ -98,6 +101,7 @@ export function MyPage({ code }: { code: string }) {
         <h1>{t.hello(me.name)}</h1>
       </Masthead>
       <p className="lead" role="status">{me.paused ? t.paused : me.restUntil ? t.resting(day(me.restUntil, locale)) : me.reason?.code === "bridge" ? t.saved : me.reason ? t.other : t.ready}</p>
+      {me.reminder && <p className="note">{reminder(day(me.reminder.on, locale), me.reminder.sent, me.reminder.telegram)}</p>}
       <section>
         <h2>{t.messages}</h2>
         {!me.messages.length && <p className="quiet">{t.noMessages}</p>}

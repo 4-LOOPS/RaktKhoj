@@ -33,6 +33,26 @@ const MORE = `Aarav Bhavna Chetan Divya Eshan Fatima Gopal Heena Ishaan Jaya Kab
 Omkar Pooja Qasim Rekha Sameer Sneha Tarun Uma Varun Wasim Yamini Zubin Amrit Bela Charu Dinesh
 Ekta Firoz Gita Hari Indu Jatin Kiran Lokesh Maya Naveen Parul Rohit`.split(/\s+/);
 
+// Two Bombay (Oh) donors, far away, who said they would travel for rare blood.
+const RARE_DONORS = [
+  ["Rustom", "Oh+", "M", 1984, 60, 45, 300, { maxKm: 300 }],
+  ["Anahita", "Oh+", "F", 1991, 140, 200, null, { maxKm: 300 }],
+];
+
+// Invented blood centres around the same city. Minutes since each one last reported its stock.
+// Fresh B− is never enough here, so the main demo story still asks donors. O+ is found in stock.
+const CENTRES = [
+  ["civic", "Civic Blood Centre", "555 0170", 3.1, 60, 40, { "O+": 6, "A+": 4, "B+": 5, "AB+": 2, "A-": 1 }],
+  ["lakeside-bc", "Lakeside Blood Centre", "555 0145", 6.4, 110, 120, { "O+": 2, "B+": 2, "A+": 1, "AB-": 1 }],
+  ["ringroad", "Ring Road Blood Bank", "555 0188", 13.5, 230, 540, { "B-": 2, "O-": 1, "O+": 3, "A-": 1 }],
+  ["district", "District Blood Centre", "555 0110", 38, 300, 60, { "B-": 4, "O-": 3, "AB-": 2 }],
+];
+
+export const sampleCentres = (createdAt) => CENTRES.map(([id, name, phone, km, dir, minutes, stock]) => ({
+  id, name, phone, ...placeAt(HOSPITALS[0], km, dir),
+  updatedAt: new Date(Date.parse(createdAt) - minutes * 60 * 1000).toISOString(), stock,
+}));
+
 export function sampleDonors(now) {
   const today = indiaDate(now);
   const rows = [...STORY];
@@ -40,7 +60,7 @@ export function sampleDonors(now) {
     name, GROUPS.filter((g) => g !== "B-" && g !== "O-")[i % 6], i % 2 ? "F" : "M", 1970 + ((i * 7) % 34),
     1 + ((i * 37) % 240) / 10, (i * 67) % 360, i % 5 === 0 ? 20 + i : i % 4 === 0 ? null : 130 + i * 5,
   ]));
-  rows.push(...REGULAR);
+  rows.push(...REGULAR, ...RARE_DONORS);
   return rows.map(([name, group, sex, birthYear, km, dir, days, extra], i) => ({
     id: `d${String(i + 1).padStart(2, "0")}`,
     name, group, sex, birthYear,

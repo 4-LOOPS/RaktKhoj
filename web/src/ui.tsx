@@ -69,7 +69,7 @@ export function Masthead({ children, hospital = false, art }: { children: ReactN
 export const Blood = ({ group }: { group: string }) => (
   <><span aria-hidden="true">{group.replace("-", "−")}</span><span className="sr">{spoken(group)}</span></>
 );
-export const spoken = (g: string) => g.replace("-", " negative").replace("+", " positive");
+export const spoken = (g: string) => g.replace("Oh", "Bombay O H").replace("-", " negative").replace("+", " positive");
 export const plain = (g: string) => g.replace("-", "−");
 
 /**

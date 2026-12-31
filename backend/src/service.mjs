@@ -1,11 +1,11 @@
 // Everything the website can do. Works with either store.
 import { createHash, randomBytes } from "node:crypto";
 import {
-  ASKS_PER_MISSING, BRIDGE_MAX, BRIDGE_MIN, CAN_ASK, GROUPS, HOSPITALS, LAB_DAYS, PLAN_FROM, PLAN_TO,
+  ASKS_PER_MISSING, BRIDGE_MAX, BRIDGE_MIN, CAN_ASK, GROUPS, HOSPITALS, LAB_DAYS, PLAN_FROM, PLAN_TO, RARE, isRare,
   addDays, bridgeCandidates, distanceKm, indiaDate, isDate, isResting, nextDonors, placeAt, planTurns,
-  restDays, restUntil, roughDirection, targetFor, whyNotAble, whyNotAsked, whyNotReady,
+  restDays, restUntil, roughDirection, STOCK_KM, stockNearby, takeStock, targetFor, whyNotAble, whyNotAsked, whyNotReady,
 } from "./domain.mjs";
-import { sampleDonors } from "./seed.mjs";
+import { sampleCentres, sampleDonors } from "./seed.mjs";
 
 export class UserError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -30,7 +30,14 @@ const idFor = (key, ...details) => (typeof key === "string" && /^[\w-]{16,64}$/.
 const dayText = (date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date));
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createService({ store, startWaves, notify = async () => {}, tell = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "" }) {
+/**
+ * `schedule` and `unschedule` plan the "you can give again" reminder: EventBridge Scheduler on AWS, a timer locally.
+ * It is sent `reminderSeconds` after a donation, standing in for the real date, because demo data is deleted after 24 hours.
+ */
+export function createService({
+  store, startWaves, notify = async () => {}, tell = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "",
+  schedule = async () => {}, unschedule = async () => {}, reminderSeconds = 120,
+}) {
   const expires = () => Math.floor(now() / 1000) + KEEP_SECONDS;
 
   let sequence = 0; // keeps events from the same moment in order
@@ -57,6 +64,19 @@ export function createService({ store, startWaves, notify = async () => {}, tell
       }
     }
     return data;
+  }
+
+  const ENDED = ["closed", "cancelled", "from_stock"];
+
+  /** Stock left at each centre after the units this demo already took. */
+  function stockFor(data, request) {
+    const used = {};
+    for (const r of data.requests) {
+      if (!r.fromStock) continue;
+      used[r.fromStock.id] ??= {};
+      for (const [g, n] of Object.entries(r.fromStock.units)) used[r.fromStock.id][g] = (used[r.fromStock.id][g] ?? 0) + n;
+    }
+    return stockNearby(sampleCentres(data.meta.createdAt), request, used, now());
   }
 
   function pick(data, requestId) {
@@ -164,7 +184,8 @@ export function createService({ store, startWaves, notify = async () => {}, tell
   function publicRequest(r, alerts) {
     return {
       id: r.id, group: r.group, units: r.units, target: r.target, accepted: r.accepted, donated: r.donated,
-      status: r.status, wave: r.wave, radius: r.radius ?? null, nextCheckAt: r.nextCheckAt ?? null,
+      status: r.status, wave: r.wave, radius: r.radius ?? null, nextCheckAt: r.nextCheckAt ?? null, rare: isRare(r.group),
+      fromStock: r.fromStock ? { name: r.fromStock.name, phone: r.fromStock.phone, units: r.fromStock.units } : null,
       neededBy: r.neededBy, giveBy: r.giveBy ?? null, createdAt: r.createdAt, waitSeconds,
       hospital: { id: r.hospital.id, name: r.hospital.name, phone: r.hospital.phone },
       counts: {
@@ -241,20 +262,87 @@ export function createService({ store, startWaves, notify = async () => {}, tell
         ...(canManage && { levels: a.levels ?? null, certificate: Boolean(a.certificate), groupUnsure: Boolean(a.groupUnsure) }),
       })),
       waiting: alerts.filter((a) => !a.failed && !a.reply).map(spot), // no names before a yes
+      // Only for urgent requests: a planned date is days away, and today's stock says little about it.
+      stock: canManage && !request.giveBy && request.status !== "waiting" && !ENDED.includes(request.status) ? stockFor(data, request)
+        .map(({ id, name, phone, km, updatedAt, old, units, enough }) => ({ id, name, phone, km: Math.max(1, Math.round(km)), updatedAt, old, units, enough })) : [],
       events: events.map(({ at, text, kind }) => ({ at, text: canManage ? text : hideName(text), kind })).reverse(),
     };
   }
 
+  /** The hospital confirms. Blood centres are checked first, and donors are asked only if none has enough. */
   async function confirmRequest(run, requestId) {
-    const { request } = pick(await load(run), requestId);
-    const ok = await begin(request, run, "waiting", { confirmedAt: new Date(now()).toISOString() }, `${request.hospital.name} confirmed this request`);
+    const data = await load(run);
+    const { request } = pick(data, requestId);
+    if (request.status !== "waiting") throw new UserError(409, "This request has already been checked.");
+    const confirmedAt = new Date(now()).toISOString();
+    const confirmed = `${request.hospital.name} confirmed this request`;
+    if (!request.giveBy) {
+      const found = stockFor(data, request).find((c) => c.enough);
+      if (found) {
+        const km = Math.max(1, Math.round(found.km));
+        const ok = await store.transact([
+          { ...reqKey(request), when: { status: "waiting" }, set: { status: "stock", confirmedAt } },
+          rowEvent(request.pk, requestId, confirmed, "good"),
+          rowEvent(request.pk, requestId, `${found.name} reports enough stock, about ${km} km away. No donor asked yet`),
+        ]);
+        if (!ok) throw new UserError(409, "This request has already been checked.");
+        return;
+      }
+      await store.transact([rowEvent(request.pk, requestId, `No blood centre within ${STOCK_KM} km reports enough stock. Asking donors`)]);
+    }
+    const ok = await begin(request, run, "waiting", { confirmedAt }, confirmed);
     if (!ok) throw new UserError(409, "This request has already been checked.");
+  }
+
+  /**
+   * The hospital's lab found the Bombay (Oh) group. An ordinary test can report it as O, so only the hospital can mark it,
+   * and only on an O request that has not been confirmed yet.
+   */
+  async function markBombay(run, requestId) {
+    const { request } = pick(await load(run), requestId);
+    if (request.status !== "waiting") throw new UserError(409, "Mark the Bombay group before you confirm the request.");
+    if (!["O+", "O-"].includes(request.group)) throw new UserError(400, "A Bombay patient's report usually shows group O. Check the request.");
+    const group = request.group === "O+" ? "Oh+" : "Oh-";
+    const ok = await store.transact([
+      { ...reqKey(request), when: { status: "waiting", group: request.group }, set: { group } },
+      rowEvent(request.pk, requestId, "Lab confirmed the Bombay (Oh) group. Only Bombay donors will be asked", "stop"),
+    ]);
+    if (!ok) throw new UserError(409, "This request has changed. Please look again.");
+  }
+
+  /** The hospital takes the blood from a centre, so no donor is disturbed. */
+  async function useStock(run, requestId, { centreId } = {}) {
+    for (let i = 0; i < TRIES; i++) {
+      const data = await load(run);
+      const { request } = pick(data, requestId);
+      if (!["stock", "asking", "enough", "none_left"].includes(request.status)) throw new UserError(409, "This request has changed. Please look again.");
+      const centre = stockFor(data, request).find((c) => c.id === centreId);
+      const units = centre && !centre.old && takeStock(centre, request);
+      if (!units) throw new UserError(409, "That blood centre no longer reports enough stock.");
+      const ok = await store.transact([
+        {
+          ...reqKey(request), when: { status: request.status, starts: request.starts },
+          set: { status: "from_stock", nextCheckAt: null, fromStock: { id: centre.id, name: centre.name, phone: centre.phone, units } },
+        },
+        rowEvent(request.pk, requestId, `Blood reserved from ${centre.name}. Request closed`, "stop"),
+      ]);
+      if (ok) return release(run, requestId, true);
+      await nap(10 * i);
+    }
+    throw new UserError(503, "Please try again.");
+  }
+
+  /** The stock is too far, too old or not confirmed by phone, so ask donors as usual. */
+  async function askAnyway(run, requestId) {
+    const { request } = pick(await load(run), requestId);
+    const ok = await begin(request, run, "stock", {}, `${request.hospital.name} chose to ask donors`);
+    if (!ok) throw new UserError(409, "This request has changed. Please look again.");
   }
 
   async function cancelRequest(run, requestId) {
     for (let i = 0; i < TRIES; i++) {
       const { request } = pick(await load(run), requestId);
-      if (["closed", "cancelled"].includes(request.status)) throw new UserError(409, "This request has already ended.");
+      if (ENDED.includes(request.status)) throw new UserError(409, "This request has already ended.");
       const ok = await store.transact([
         { ...reqKey(request), when: { status: request.status }, set: { status: "cancelled", nextCheckAt: null } },
         rowEvent(request.pk, requestId, "Request cancelled. No more donors will be asked", "stop"),
@@ -274,7 +362,8 @@ export function createService({ store, startWaves, notify = async () => {}, tell
     const result = { run, requestId, wave, starts, waitSeconds };
     if (request.status !== "asking" || request.starts !== starts) return { ...result, done: true };
 
-    const want = (request.target - request.accepted) * ASKS_PER_MISSING;
+    // So few people have a rare group that everyone found is asked at once.
+    const want = isRare(request.group) ? Infinity : (request.target - request.accepted) * ASKS_PER_MISSING;
     const tried = new Set(alerts.map((a) => a.donorId));
     let sent = 0, failed = 0, unsent = 0, radius = null, keptForLast = false;
     // Donors who connected Telegram each get their own message. If nobody has, the first donor's goes to the team's chat.
@@ -419,7 +508,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
     const open = ["asking", "none_left"].includes(request.status);
     let state = alert.reply ?? (open ? "open" : "late");
     if (alert.outcome) state = alert.outcome;
-    else if (state === "yes" && ["closed", "cancelled"].includes(request.status)) state = "ended";
+    else if (state === "yes" && ENDED.includes(request.status)) state = "ended";
     return {
       demo, state, name: donor.name, donorGroup: donor.group, group: request.group, units: request.units,
       hospital: { name: request.hospital.name, phone: request.hospital.phone },
@@ -429,6 +518,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
       // For a planned treatment, a donor may still be resting today.
       giveFrom: request.giveBy && isResting(donor, indiaDate(now())) ? restUntil(donor) : null,
       onWay: Boolean(alert.onWayAt), settledOn: alert.settledOn ?? null,
+      reminder: state === "donated" ? reminderOf(donor) : null,
       today: indiaDate(now()),
     };
   }
@@ -584,6 +674,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
         ...(closed ? [rowEvent(request.pk, requestId, "All donations recorded. Request closed", "stop")] : []),
       ]);
       if (!ok) { await nap(10 * i); continue; }
+      if (gave) await planReminder(run, giver);
       if (closed) await release(run, requestId, true);
       else if (request.status === "enough" && accepted < request.units) {
         // Spares are used up, so start asking again.
@@ -594,12 +685,38 @@ export function createService({ store, startWaves, notify = async () => {}, tell
     throw new UserError(503, "Please try again.");
   }
 
+  // ---- "You can give again" ----
+
+  async function planReminder(run, donor) {
+    const on = restUntil({ ...donor, lastDonation: indiaDate(now()) });
+    const at = new Date(now() + reminderSeconds * 1000).toISOString();
+    await store.transact([{ ...donorKey(runKey(run), donor.id), set: { reminder: { on, at, sent: false } } }]);
+    // A reminder that cannot be planned must not undo the donation that was just recorded.
+    try { await schedule({ run, donorId: donor.id, at }); } catch (error) { console.error("Reminder not planned:", error.message); }
+  }
+
+  /** Runs once, when the schedule is due. Nothing is sent to a donor who paused, deleted themselves or has gone. */
+  async function remind({ run, donorId } = {}) {
+    const donor = await store.get(runKey(run), `DONOR#${donorId}`);
+    if (!donor?.reminder || donor.reminder.sent || donor.deleted) return { sent: false };
+    const ok = await store.transact([{
+      ...donorKey(runKey(run), donorId), when: { deleted: null }, set: { reminder: { ...donor.reminder, sent: true, sentAt: new Date(now()).toISOString() } },
+    }]);
+    if (!ok || donor.paused) return { sent: false };
+    if (donor.telegram) {
+      try { await tell({ chat: donor.telegram, again: donor.reminder.on }); } catch (error) { console.error("Reminder not sent:", error.message); }
+    }
+    return { sent: true };
+  }
+
+  const reminderOf = (donor) => donor.reminder ? { on: donor.reminder.on, sent: donor.reminder.sent, telegram: Boolean(donor.telegram) } : null;
+
   /** The donor has left home. Pressing it twice counts once. */
   async function onWay(code) {
     for (let i = 0; i < TRIES; i++) {
       const { alert, request, donor } = await loadAlert(code);
       if (alert.onWayAt) break;
-      if (alert.reply !== "yes" || alert.outcome || ["closed", "cancelled"].includes(request.status)) {
+      if (alert.reply !== "yes" || alert.outcome || ENDED.includes(request.status)) {
         throw new UserError(409, "You are not expected for this request.");
       }
       if (isResting(donor, indiaDate(now()))) throw new UserError(409, "Your body still needs rest. Please come after your rest ends.");
@@ -621,7 +738,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
 
   const chatStep = ({ alert, request }) => {
     if (!alert.reply) return ["asking", "none_left"].includes(request.status) ? alert.chatStep ?? "start" : "end";
-    const expected = alert.reply === "yes" && !alert.outcome && !["closed", "cancelled"].includes(request.status);
+    const expected = alert.reply === "yes" && !alert.outcome && !ENDED.includes(request.status);
     return expected && ["levels", "certificate"].includes(alert.chatStep) ? alert.chatStep : "end";
   };
 
@@ -716,7 +833,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
     const name = typeof body.name === "string" ? body.name.normalize("NFC").replace(/\s+/g, " ").trim() : "";
     const today = indiaDate(now());
     if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,19}$/u.test(name)) throw new UserError(400, "Enter a first name of up to 20 letters.");
-    if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
+    if (!GROUPS.includes(group) && !RARE.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!["M", "F", "X"].includes(sex)) throw new UserError(400, "Choose an answer for the rest time.");
     if (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > Number(today.slice(0, 4))) throw new UserError(400, "Enter the year you were born.");
     if (![2, 5, 10, 20].includes(km)) throw new UserError(400, "Choose how far you live from the hospital.");
@@ -760,7 +877,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
     return {
       run, name: donor.name, group: donor.group, maxKm: donor.maxKm, paused: Boolean(donor.paused), regular: donor.regular,
       telegram: data.meta.real && botUrl ? (donor.telegram ? "on" : "off") : null,
-      reason: whyNotReady(donor, now()), restUntil: isResting(donor, indiaDate(now())) ? restUntil(donor) : null,
+      reason: whyNotReady(donor, now()), restUntil: isResting(donor, indiaDate(now())) ? restUntil(donor) : null, reminder: reminderOf(donor),
       messages: alerts.filter((a) => !a.outcome && ["asking", "enough", "none_left"].includes(requests.get(a.requestId).status))
         .filter((a) => a.reply === "yes" || (!a.reply && requests.get(a.requestId).status !== "enough"))
         .map((a) => ({ code: a.code, group: requests.get(a.requestId).group, hospital: requests.get(a.requestId).hospital.name, said: a.reply ?? null })),
@@ -799,10 +916,13 @@ export function createService({ store, startWaves, notify = async () => {}, tell
         pk: donor.pk, sk: donor.sk, when: { openRequest: null },
         set: {
           deleted: true, name: GONE, consent: false, secret: null, sex: null, birthYear: null, lastDonation: null,
-          weightOk: null, regular: null, lat: null, lon: null, maxKm: null, paused: null, telegram: null,
+          weightOk: null, regular: null, lat: null, lon: null, maxKm: null, paused: null, telegram: null, reminder: null,
         },
       }]);
       if (ok) {
+        if (donor.reminder && !donor.reminder.sent) {
+          try { await unschedule({ run, donorId: donor.id }); } catch (error) { console.error("Reminder not removed:", error.message); }
+        }
         if (donor.telegram) await forgetChat(donor.telegram, code);
         return { deleted: true };
       }
@@ -1010,7 +1130,8 @@ export function createService({ store, startWaves, notify = async () => {}, tell
     const bridges = data.bridges.filter((b) => mayRead(b.hospital));
     return {
       waitSeconds, requests,
-      totals: { asked: total("asked"), saidYes: total("saidYes"), came: total("came"), didNotCome: total("didNotCome") },
+      totals: { asked: total("asked"), saidYes: total("saidYes"), came: total("came"), didNotCome: total("didNotCome"),
+        fromStock: requests.filter((r) => r.status === "from_stock").length },
       bridgeTurnsDone: bridges.flatMap((b) => b.turns).filter((t) => t.done).length, bridges: bridges.length,
     };
   }
@@ -1018,7 +1139,7 @@ export function createService({ store, startWaves, notify = async () => {}, tell
   return {
     connectTelegram, disconnectTelegram, linkChat, unlinkChat, mayAnswer,
     getChat, chat, onWay, join, getMe, changeMe, deleteMe, skipMyTurn, createBridge, getBridge, changeTurn, addMember, results,
-    checkStaff, createDemo, overview, createRequest, getRequest, confirmRequest, cancelRequest,
-    ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival, withdraw,
+    checkStaff, createDemo, overview, createRequest, getRequest, confirmRequest, cancelRequest, useStock, askAnyway, markBombay,
+    ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival, withdraw, remind,
   };
 }

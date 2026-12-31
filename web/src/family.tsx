@@ -217,7 +217,7 @@ export function Live({ run, id }: { run: string; id: string }) {
   const coming = r.coming.filter((c) => !c.outcome || c.outcome === "donated");
   const base = `#/d/${run}`;
   const title = t.title(r.status, { hospital: r.hospital.name, accepted: r.accepted, target: r.target });
-  const active = !["closed", "cancelled"].includes(r.status);
+  const active = !["closed", "cancelled", "from_stock"].includes(r.status);
 
   return (
     <div className="live" lang={lang}>
@@ -226,7 +226,7 @@ export function Live({ run, id }: { run: string; id: string }) {
           {r.status === "waiting" || r.status === "cancelled" ? t.status[r.status] : t.confirmedBy(r.hospital.name)}</p>
         <h1 role="status">{title}</h1>
         <p><Blood group={r.group} /> {r.giveBy ? t.needPlanned(r.units, day(r.neededBy.slice(0, 10), donor.locale), day(r.giveBy, donor.locale)) : t.need(r.units, when(r.neededBy, donor))}</p>
-        {r.status !== "waiting" && r.status !== "cancelled" ? <Rings r={r} t={t} /> : <Radar />}
+        {!["waiting", "cancelled", "stock", "from_stock"].includes(r.status) ? <Rings r={r} t={t} /> : <Radar />}
       </section>
       <div className="page narrow">
         {error && <ErrorNote>{donor.error(error)} {t.lastUpdate}</ErrorNote>}
@@ -241,6 +241,12 @@ export function Live({ run, id }: { run: string; id: string }) {
           {r.waitSeconds < 300 && <p className="quiet">{t.demoWait(r.waitSeconds)}</p>}
           {r.canManage && <a className="btn main" href={`${base}/donors`}>{t.nextDonors}</a>}
         </div>}
+        {r.rare && !["closed", "cancelled", "from_stock"].includes(r.status) && <p className="note strong">{t.rare}</p>}
+        {r.status === "stock" && <>
+          <p className="lead">{t.stockWait(r.hospital.name)}</p>
+          {r.canManage && <a className="btn main" href={`${base}/hospital/${r.id}`}>{t.nextStock}</a>}
+        </>}
+        {r.status === "from_stock" && r.fromStock && <p className="lead">{t.fromStock(r.fromStock.name, r.fromStock.phone)}</p>}
         {r.status === "enough" && <p className="lead">{t.stopped(r.units)}</p>}
         {r.status === "none_left" && <div className="note strong">
           <b>{t.noneLeft}</b> {t.noneLeftMore(r.hospital.name, r.hospital.phone)}
@@ -271,7 +277,7 @@ export function Live({ run, id }: { run: string; id: string }) {
             })}
           </ol>
           {r.counts.asked > 0 && <p className="quiet">{t.counts(r.counts.asked, r.counts.cannot)}</p>}
-          {r.canManage && r.status !== "waiting" && <a className="link" href={`${base}/list/${r.id}`}>{t.skipped}</a>}
+          {r.canManage && r.counts.asked > 0 && <a className="link" href={`${base}/list/${r.id}`}>{t.skipped}</a>}
         </section>
 
         {active && !r.canManage && <p className="note">{t.toCancel(r.hospital.name, r.hospital.phone)}</p>}

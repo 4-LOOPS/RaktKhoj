@@ -1,6 +1,7 @@
 import "@fontsource-variable/anek-devanagari";
 import "@fontsource-variable/anek-latin";
 import { StrictMode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lastSeen } from "./api";
 import { createRoot } from "react-dom/client";
 import { BridgePage, Bridges } from "./bridge";
 import { Chat } from "./chat";
@@ -8,11 +9,12 @@ import { Certificate, DonorInbox, DonorReply } from "./donor";
 import { Live, NewRequest } from "./family";
 import { DonorListPage, Desk } from "./hospital";
 import { Join, MyPage } from "./join";
+import { ProofPage } from "./proof";
 import { ResultsPage } from "./results";
 import { Hub, Start } from "./start";
 import { START } from "./start-text";
 import { finishSignIn, signOut, useSignedIn } from "./signin";
-import { ErrorNote, Icon, useLang } from "./ui";
+import { ErrorNote, Icon, clock, useLang } from "./ui";
 import { DropIntro } from "./drop-intro";
 import "./style.css";
 import "./motion.css";
@@ -31,6 +33,18 @@ function showSection(id: "how" | "faq") {
   if (id === "how") section.querySelectorAll("details").forEach(item => { item.open = true; });
   section.focus({ preventScroll: true });
   section.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+
+const watchOnline = (f: () => void) => {
+  addEventListener("online", f); addEventListener("offline", f);
+  return () => { removeEventListener("online", f); removeEventListener("offline", f); };
+};
+
+/** Says plainly when the connection is gone, how old the page is, and that nothing is being sent. */
+function Connection({ text, locale }: { text: (time: string | null) => string; locale: string }) {
+  const online = useSyncExternalStore(watchOnline, () => navigator.onLine);
+  const seen = useSyncExternalStore(lastSeen.watch, lastSeen.get);
+  return <div role="status" className="offline-note">{!online && text(seen ? clock(new Date(seen).toISOString(), locale) : null)}</div>;
 }
 
 function App({ problem }: { problem: string }) {
@@ -66,6 +80,7 @@ function App({ problem }: { problem: string }) {
     else if (view === "join") screen = <Join run={run} />;
     else if (view === "bridge") screen = id ? <BridgePage key={id} run={run} id={id} /> : <Bridges run={run} />;
     else if (view === "results") screen = <ResultsPage run={run} />;
+    else if (view === "proof") screen = <ProofPage run={run} />;
     else if (view === "donors") screen = <DonorInbox run={run} />;
     else screen = <Hub run={run} />;
   } else screen = <Start />;
@@ -73,7 +88,7 @@ function App({ problem }: { problem: string }) {
   const inDemo = area === "d" && run;
   const tab = ["list", "bridge", "results"].includes(view) ? "hospital" : view === "join" ? "donors" : view === "live" ? "ask" : view;
   const tabs = [["ask", t.tabs.ask, "family"], ["hospital", t.tabs.hospital, "hospital"], ["donors", t.tabs.donors, "donors"]] as const;
-  const bilingual = [Start, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat].includes(screen.type);
+  const bilingual = [Start, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat, ProofPage].includes(screen.type);
   return (
     <>
       {showingIntro && <DropIntro lang={lang} finish={setIntro} />}
@@ -100,12 +115,18 @@ function App({ problem }: { problem: string }) {
           </nav>
         )}
       </header>
+      <Connection text={t.offline} locale={lang === "hi" ? "hi-IN" : "en-IN"} />
       <main ref={main} tabIndex={-1} inert={showingIntro}>
         {problem && path === opened.current && <div className="page narrow"><ErrorNote>{problem}</ErrorNote></div>}
         {screen}
       </main>
     </>
   );
+}
+
+// Keep the website's own files for weak connections. Not while building on this computer, where files change all the time.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
 
 finishSignIn().then((problem) => createRoot(document.getElementById("root")!)

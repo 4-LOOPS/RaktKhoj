@@ -1,6 +1,6 @@
 # Rakt Radar
 
-A website that helps a hospital find blood donors nearby. The hospital confirms a request, a few suitable donors are asked at a time, and asking stops as soon as enough say yes. If too few answer, it asks farther away.
+A website that helps a hospital find blood donors nearby. The hospital confirms a request, nearby blood centres are checked first, then a few suitable donors are asked at a time, and asking stops as soon as enough say yes. If too few answer, it asks farther away.
 
 **Every person and hospital here is invented.** This is a demo, not a medical service. The blood centre decides who can donate and what a patient receives.
 
@@ -35,11 +35,17 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 ## Try the story
 
 1. Press **Try the demo**, then **Family**. Choose B−, 2 units, City Hospital.
-2. As **Hospital**, confirm the request. Three donors within 5 km are asked, and one phone number fails.
+2. As **Hospital**, press **Confirm and find blood**. No blood centre nearby has enough B−, so three donors within 5 km are asked, and one phone number fails.
 3. As **Donors**, open two of them, press **Willing** and answer the short WhatsApp questions. More donors may be asked after 20 seconds. That is fine.
 4. Wait. Three more donors are asked, now within 10 km. Do the same for one.
 5. Asking stops at three: two units plus one spare donor.
-6. As **Hospital**, mark a donor as **Donated**, then open the donor list. That donor is now resting.
+6. As **Hospital**, mark a donor as **Donated**, then open the donor list. That donor is now resting. Open that donor's message again: about 2 minutes later it says the "you can give again" reminder was sent.
+
+To see the other stories:
+
+- **Blood in stock:** ask for O+ instead. After the hospital confirms, Civic Blood Centre reports enough, and no donor is disturbed. The hospital can press **Get it here** or **Ask donors instead**.
+- **Rare blood:** ask for O+, then as **Hospital** press **Lab confirmed Bombay (Oh) blood group** before confirming. Only the two Bombay donors, 60 and 140 km away, are asked, both at once.
+- **The proof:** on the demo's first page, open **Rakt Radar against calling everyone**.
 
 ## How it works
 
@@ -49,6 +55,7 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 | Actions (`backend/src/service.mjs`) | API Gateway and Lambda | A small Node.js server |
 | Records | DynamoDB | Memory |
 | Ask, wait, check, repeat (`workflow.asl.json`) | Step Functions | A timer |
+| "You can give again" reminder | EventBridge Scheduler | A timer |
 | Staff sign-in | Amazon Cognito, checked by API Gateway | A practice page with no passwords |
 | Messages | n8n and Telegram, for the team only | Simulated phones |
 
@@ -62,11 +69,19 @@ Open <http://localhost:5173>. No AWS account is needed, and nothing is sent to a
 
 **Joining as a donor:** works in every demo, with a made-up name and no phone number or address. In a team demo, a donor can also connect their own Telegram. If they are chosen, the message goes to their phone and only their chat can answer it. Donors can pause or delete themselves. Deleting removes their name and details everywhere in that demo.
 
-**Results:** counted only from what happened in that demo.
+**Blood centre stock:** when the hospital confirms an urgent request, blood centres within 25 km are checked first, for every group the patient can safely receive. Stock last updated more than 6 hours ago is marked "old, call to check" and never counts as enough. If a centre has enough, no donor is asked until the hospital chooses. Planned requests skip this. The stock in the demo is invented, and a real blood centre would have to report it.
+
+**"You can give again" reminder:** after a donor gives blood, Rakt Radar plans one message, using EventBridge Scheduler, saying the date their rest ends. In real use it would come on that day; in the demo it comes 2 minutes after the donation. A donor who connected Telegram gets it there; the others see it on their page. Paused or deleted donors get nothing, and deleting yourself cancels it.
+
+**Rare blood (Bombay, or Oh):** these patients can only be given Bombay blood, and an ordinary test can report it as O. So only the hospital can mark a request as Bombay, once its lab has confirmed it, and only before confirming. Then only Bombay donors are asked, all at once, as far as 300 km away. Bombay donors are never asked for anyone else. Donors who know they have it can say so when they join.
+
+**The proof page:** 300 invented requests on an invented city of 1,500 donors, run two ways with the same people giving the same answers: Rakt Radar's waves, and calling every suitable donor within 50 km at once. It uses the real matching rules from [backend/src/domain.mjs](backend/src/domain.mjs), and the same settings always give the same result. You can change how many donors say yes and how many never answer. It also shows the cost: calling everyone finds enough sooner. The work is in [backend/src/simulate.mjs](backend/src/simulate.mjs).
+
+**Results:** counted only from what happened in that demo, including requests found in stock.
 
 **Speaking a request:** a family can say the request in Hindi, Hinglish or English. The browser turns the speech into text, and fixed rules in [web/src/heard.ts](web/src/heard.ts) pick out the details. Anything unclear is left empty, never guessed, and the family checks every detail before sending. The button is hidden in browsers without speech recognition.
 
-**On weak internet:** the website stops waiting after 20 seconds and lets people try again. Sending the same request twice from one form makes only one request. The whole story also works with only a keyboard.
+**On weak internet:** after one visit, the website opens even with no connection, because [web/public/sw.js](web/public/sw.js) keeps its own files. It never keeps answers from the server, which can hold names. When the connection drops, a bar says so and shows when the page was last updated. Nothing waits to be sent later: a request sent hours late could ask donors for a need that has ended, so the form keeps what was typed and the person presses Send again. The website stops waiting after 20 seconds and lets people try again. Sending the same request twice from one form makes only one request. The site can be added to a phone's home screen. The whole story also works with only a keyboard.
 
 The matching rules are in [backend/src/domain.mjs](backend/src/domain.mjs). DynamoDB transactions make sure that two people cannot take the last place, and that nobody is asked after the request stops.
 
@@ -162,6 +177,9 @@ This creates resources in your AWS account and can cost money. Set a budget aler
 
 - In a protected demo, only staff see donors' first names. Anyone with the link to a request can still see its blood group, hospital and progress, and each donor's blood group and rough distance.
 - Red cells only.
+- The blood centres and their stock are invented. Real stock would have to come from each centre, and the hospital still calls to confirm.
+- A doctor must check the Bombay rule and its wording before real use.
+- The proof page is a simulation with stated guesses, not a study of real donors. Each request is counted on its own, so the city's donors are never used up.
 - The donors in a Blood Bridge group agree at once, because they are invented. A doctor must decide who suits a regular patient.
 - The 2 days for testing and the haemoglobin warning below 12.5 g/dL are demo settings for a blood centre to check.
 - Nobody outside the team has checked it yet. [docs/review](docs/review) has sheets to print for a blood bank doctor, a Hindi speaker and testers.

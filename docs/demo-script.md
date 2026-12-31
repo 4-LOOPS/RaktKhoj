@@ -1,6 +1,6 @@
 # Demo script
 
-About 4 minutes. One person can do it all, but two is easier: one speaks, one presses.
+About 4 and a half minutes. One person can do it all, but two is easier: one speaks, one presses.
 
 **Website:** <https://main.d2hrnj0vplm7sv.amplifyapp.com>
 
@@ -29,9 +29,9 @@ Say the words in your own way. Names in **bold** are what you press.
 
 ### 3. The hospital confirms (20 seconds)
 
-**Press:** **Next: confirm as the hospital**, then **Confirm and ask donors**.
+**Press:** **Next: confirm as the hospital**, then **Confirm and find blood**.
 
-> No donor has been contacted yet. The hospital first checks the request against the doctor's slip. This stops fake requests. Now I confirm.
+> No donor has been contacted yet. The hospital first checks the request against the doctor's slip. This stops fake requests. Now I confirm. Rakt Radar first checks the blood centres within 25 kilometres. None has enough B negative, so it asks donors. If a centre had enough, nobody would be disturbed.
 
 **Press:** **See the live request**.
 
@@ -65,9 +65,15 @@ Say the words in your own way. Names in **bold** are what you press.
 
 **Press:** **Hospital** at the top, then **Donated** next to Asha, then **See the donor list**.
 
-> Asha has given blood, so she is now resting and won't be asked again until it is safe. Imran lives closest, but he gave last month, so he was never disturbed. The next family gets a list they can trust.
+> Asha has given blood, so she is now resting and won't be asked again until it is safe. Imran lives closest, but he gave last month, so he was never disturbed. The next family gets a list they can trust. Asha will also get one message on the day she can give again. In the demo it comes after two minutes.
 
-### 8. Finish (20 seconds)
+### 8. The proof (25 seconds)
+
+**Press:** **Rakt Radar** at the top left, then **Rakt Radar against calling everyone**.
+
+> Does asking a few at a time really help? Here are 300 invented requests, run two ways with the same people giving the same answers. Calling everyone disturbs about 290 donors for each request. Rakt Radar disturbs about 20. The honest cost: calling everyone finds enough a few minutes sooner.
+
+### 9. Finish (20 seconds)
 
 > It runs on AWS, which does the waiting and checking and makes sure two people can't take the last place. The blood centre always decides who can donate. Rakt Radar helps a hospital ask fewer people, and the right ones. Thank you.
 
@@ -87,8 +93,12 @@ Say the words in your own way. Names in **bold** are what you press.
 - **Blood Bridge.** On the first demo page, press **Blood Bridge**, then **Find the group**. Press **Cannot come** and the backup takes the turn. Say: "Some patients need blood every few weeks. Ten donors take turns, so the family does not search each time."
 - **Become a donor.** On the first demo page, press **Become a donor**. Use a made-up name. Show that donors can pause or delete themselves.
 - **Plan ahead.** On the family page, choose **On a planned date** for an operation or delivery.
+- **Blood in stock.** Start a new request for O+, and confirm it as the hospital. Civic Blood Centre reports enough, so no donor is asked. Press **Get it here**, then show the family page: "The blood was found at a blood centre".
+- **Rare blood.** Start a request for O+. As the hospital, press **Lab confirmed Bombay (Oh) blood group**, then **Confirm and find blood**. Say: "Bombay patients can only get Bombay blood, and a normal test can show it as O. So only the hospital can mark it, after its lab confirms. Then every Bombay donor within 300 kilometres is asked at once."
+- **The reminder.** After pressing **Donated**, wait 2 minutes, then open that donor again. It says "Reminder sent".
+- **No connection.** Turn off Wi-Fi after the website has opened once, then reload. The website still opens, and a dark bar says there is no connection and that nothing is sent.
 - **Certificate.** After pressing **Donated**, open that donor again and press **See my thank-you certificate**.
-- **Results.** On the hospital page, press **See the results**. These are only this demo's own numbers.
+- **Results.** On the hospital page, press **See the results**. These are only this demo's own numbers, including requests found in stock.
 - **Hindi.** Press **हिंदी** at the top of the first page. The hospital pages stay in English. Press **English** before you finish, because the browser remembers it.
 - **Telegram.** Play a recording of the bot asking the questions on your phone. You can also show a donor joining, pressing **Connect Telegram** and getting their own message. Both worked with our real bot on 31 December 2026. Do not show the team link while recording.
 - **Speaking.** On the family page, press **हिंदी में बोलें** and say: "City Hospital mein do unit B negative, kal tak." Try this in the room first, because noise can confuse it.
@@ -113,7 +123,7 @@ Donors' phone numbers and addresses are never shown. When a real message is used
 The public demo does not. In our team version, a person can join as a donor and connect their own Telegram. If they are chosen, the message goes to their phone, and the bot asks the donor questions there. The WhatsApp chat is a simulation. We made a Meta test account, but Meta will not let it send until a real organisation is verified. So our real messages go by Telegram today.
 
 **Which AWS services does it use?**
-Amplify for the website, API Gateway and Lambda for actions, DynamoDB for records, Step Functions for asking and waiting, and Cognito for staff sign-in.
+Amplify for the website, API Gateway and Lambda for actions, DynamoDB for records, Step Functions for asking and waiting, EventBridge Scheduler for the "you can give again" reminder, and Cognito for staff sign-in.
 
 **Can people sell blood on it?**
 It is not meant for that. The live request and every donor's message say never to pay a donor. Giving blood is always free.
@@ -126,3 +136,5 @@ Test it with real families and hospital staff, have a doctor check the rules, an
 - "Blood in minutes." Donated blood must be tested first.
 - "It saves lives." It has not been used with real patients.
 - "Doctors approved it." No doctor has reviewed it yet.
+- "It is proven to work." The proof page is a simulation with invented people and stated guesses, not a study.
+- "It knows the blood centres' stock." The stock in the demo is invented.

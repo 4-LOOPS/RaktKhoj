@@ -230,7 +230,8 @@ for (const [name, open] of Object.entries(stores)) describe(name, () => {
   });
 
   test("the history explains why O- donors are asked last", async () => {
-    const { s, started, view } = await setup({ group: "O+" });
+    const { s, run, id, started, view } = await setup({ group: "O+" });
+    await s.askAnyway(run, id); // O+ is in stock at a blood centre, so the hospital chooses to ask donors
     let state = await s.ask(started[0]);
     while (!state.done) state = await s.ask(await s.check(state));
     const asked = (await view()).events.map((e) => e.text).filter((t) => t.startsWith("Asked")).reverse();
@@ -592,7 +593,7 @@ for (const [name, open] of Object.entries(stores)) describe(name, () => {
   test("results count only what happened in this demo", async () => {
     let clock = Date.now();
     const { s, run, id, started, open } = await setup({ units: 1, now: () => clock });
-    assert.deepEqual((await s.results(run)).totals, { asked: 0, saidYes: 0, came: 0, didNotCome: 0 });
+    assert.deepEqual((await s.results(run)).totals, { asked: 0, saidYes: 0, came: 0, didNotCome: 0, fromStock: 0 });
     await s.ask(started[0]);
     const all = await open();
     clock += 30_000;
@@ -603,7 +604,7 @@ for (const [name, open] of Object.entries(stores)) describe(name, () => {
     await s.recordArrival(run, id, { donorId: a.donorId, outcome: "no-show" });
     await s.recordArrival(run, id, { donorId: b.donorId, outcome: "donated" });
     const r = await s.results(run);
-    assert.deepEqual(r.totals, { asked: all.length, saidYes: 2, came: 1, didNotCome: 1 });
+    assert.deepEqual(r.totals, { asked: all.length, saidYes: 2, came: 1, didNotCome: 1, fromStock: 0 });
     assert.deepEqual([r.requests[0].firstYes, r.requests[0].enough], [30, 90]);
   });
 

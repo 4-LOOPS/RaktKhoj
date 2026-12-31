@@ -75,7 +75,13 @@ function ending(c) {
 }
 
 /** Sent when a request ends or has enough donors, so nobody travels or answers for nothing. */
-export const notice = ({ saidYes, group, hospital }) => (saidYes
+const longDate = (date, locale) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date));
+
+/** A message that needs no answer: "not needed", or "you can give again" when `again` is a date. */
+export const notice = ({ saidYes, group, hospital, again }) => again
+  ? both(`Thank you again for giving blood. You can give blood again from ${longDate(again, "en-IN")}. We will only ask you when someone nearby needs your group. In the demo this arrives 2 minutes after the donation.`,
+    `रक्तदान के लिए फिर से धन्यवाद। आप ${longDate(again, "hi-IN")} से फिर रक्तदान कर सकते हैं। हम आपसे तभी पूछेंगे जब पास में किसी को आपके ग्रुप की ज़रूरत हो। डेमो में यह संदेश रक्तदान के 2 मिनट बाद आता है।`)
+  : (saidYes
   ? both(`Please do not come. The request for ${plain(group)} blood at ${hospital} has ended. If you are already there, please tell the staff. Thank you for being ready to help.`,
     `कृपया अब न आएँ। ${hospital} में ${plain(group)} खून की ज़रूरत अब नहीं रही। अगर आप वहाँ पहुँच चुके हैं, तो कर्मचारियों को बताएँ। मदद के लिए तैयार रहने का धन्यवाद।`)
   : both(`You are not needed for the ${plain(group)} request at ${hospital} any more, so you do not need to answer. Thank you.`,

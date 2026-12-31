@@ -48,7 +48,7 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
     <h2>How it works</h2>
     <ol>
       <li><b>The family asks.</b> They choose the blood group, units, time and hospital, or say it in Hindi or English.</li>
-      <li><b>The hospital confirms.</b> No donor is contacted before this, which helps stop fake requests.</li>
+      <li><b>The hospital confirms.</b> No donor is contacted before this, which helps stop fake requests. Blood centres within 25 km are checked first.</li>
       <li><b>A few donors are asked.</b> It starts within 5 km and skips people who are resting or whose number does not work. A willing donor answers a few short health questions.</li>
       <li><b>It looks farther if needed.</b> If too few say yes, it asks more people at 10, 25, then 50 km.</li>
       <li><b>It stops at enough.</b> That means the units needed, plus one spare donor.</li>
@@ -64,10 +64,12 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
 <section class="more">
   <h2>More than one emergency</h2>
   <ul>
-    <li><b>Blood Bridge.</b> Up to 10 donors take turns for a patient who needs blood regularly.</li>
+    <li><b>Blood Bridge.</b> Up to 10 donors take turns for a regular patient.</li>
     <li><b>Plan ahead.</b> Ask 3 to 30 days before an operation.</li>
-    <li><b>Donors in control.</b> Join, pause or delete yourself, and get a thank-you certificate.</li>
-    <li><b>Results.</b> See how many people were asked, said yes and gave.</li>
+    <li><b>Donors in control.</b> Join, pause or delete yourself. Get a certificate, and a message when you can give again.</li>
+    <li><b>Rare blood.</b> A lab-confirmed Bombay (Oh) patient gets only Bombay donors, up to 300 km away.</li>
+    <li><b>Weak internet.</b> Opens offline after one visit. Nothing is sent late by itself.</li>
+    <li><b>Proof.</b> 300 invented requests compare it with calling everyone, including the time it costs.</li>
   </ul>
 </section>
 
@@ -78,7 +80,7 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
   </div>
   <div>
     <h2>Where it is today</h2>
-    <p>A working demo with invented people, running on AWS. In our team version, a donor can connect Telegram, get a real message and answer there. The WhatsApp chat is a simulation. It is not ready for real patients. First, a blood bank doctor must review the matching rules, a fluent Hindi speaker must check the wording, and real families and hospital staff must test it.</p>
+    <p>A working demo with invented people, running on AWS. In our team version, donors can get a real message on Telegram and answer there. The WhatsApp chat is a simulation. It is not ready for real patients. First, a blood bank doctor must review the matching rules, a fluent Hindi speaker must check the wording, and real families and hospital staff must test it.</p>
   </div>
 </section>
 
@@ -87,6 +89,6 @@ figcaption { margin-top: 2mm; font-size: 9.5pt; line-height: 1.3; color: #4a4d57
   <p><a href="https://main.d2hrnj0vplm7sv.amplifyapp.com">main.d2hrnj0vplm7sv.amplifyapp.com</a><br>Press “Try the demo”, then play the family, the hospital and the donors yourself.</p>
 </section>
 
-<p class="foot">Built on AWS with Amplify, API Gateway, Lambda, DynamoDB, Step Functions and Cognito. Inspired by a project idea from WeMakeDevs Health Hacks, and by RaktKhoj, by Sanan Goyal and Gurjot Singh Ahluwalia.</p>
+<p class="foot">Built on AWS with Amplify, API Gateway, Lambda, DynamoDB, Step Functions, EventBridge Scheduler and Cognito. Inspired by a project idea from WeMakeDevs Health Hacks, and by RaktKhoj, by Sanan Goyal and Gurjot Singh Ahluwalia.</p>
 </body>
 </html>

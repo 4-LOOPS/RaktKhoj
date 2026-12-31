@@ -316,3 +316,22 @@ fieldset, legend { max-width: 100%; }
   .desk dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .groups button { min-height: 5rem; }
 }
+
+/* The proof page: two labelled bars for each measure, and the same numbers in a table. */
+.pair-bars { margin: 20px 0; }
+.pair-bars > p { margin: 0 0 8px; font-weight: 600; }
+.bar { display: grid; grid-template-columns: minmax(7.5rem, 11rem) 1fr auto; align-items: center; gap: 12px; margin: 6px 0; font-size: 1rem; }
+.bar .track { height: 18px; border-radius: 9px; background: var(--fill); overflow: hidden; }
+.bar .track span { display: block; height: 100%; border-radius: 9px; background: var(--edge); }
+.bar.rakt .track span { background: var(--red); }
+.bar b { min-width: 3.5rem; text-align: right; }
+.proof table { width: 100%; margin: 24px 0 8px; border-collapse: collapse; font-size: 1rem; }
+.proof caption { text-align: left; font-weight: 600; padding-bottom: 8px; }
+.proof th, .proof td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.proof td { text-align: right; white-space: nowrap; }
+.proof thead th { text-align: right; }
+@media (max-width: 480px) { .bar { grid-template-columns: 1fr auto; } .bar .track { grid-column: 1 / -1; grid-row: 2; } }
+
+/* No connection: a calm bar under the header, read out once when it appears. */
+.offline-note:empty { display: none; }
+.offline-note { position: sticky; top: 0; z-index: 20; margin: 0; padding: 10px 20px; background: #24171c; color: #fff; font-size: 1rem; line-height: 1.45; text-align: center; }
