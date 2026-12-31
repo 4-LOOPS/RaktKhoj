@@ -31,7 +31,7 @@ export function NewRequest({ run }: { run: string }) {
 
   if (!group) {
     return (
-      <div className="page narrow" lang={lang}>
+      <div className="page narrow ask" lang={lang}>
         <Masthead art="family">
           <p className="quiet">{t.step1}</p>
           <h1>{t.whichGroup}</h1>

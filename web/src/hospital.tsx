@@ -160,7 +160,7 @@ export function DonorListPage({ run, requestId }: { run: string; requestId?: str
     : d.missed >= 2 ? "Ready. Asked later, as recent messages were missed" : "Ready to be asked";
   const fixable = (d: DonorRow) => d.reason?.code === "bad-number" || d.reason?.code === "unconfirmed";
   return (
-    <div className="page narrow">
+    <div className="page narrow donor-list">
       <Masthead hospital>
         <a className="link" href={`#/d/${run}/hospital${requestId ? `/${requestId}` : ""}`}>Back to the desk</a>
         <h1>{data.group ? `Donors for ${plain(data.group)}` : "All donors"}</h1>

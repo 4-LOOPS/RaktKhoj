@@ -47,35 +47,45 @@ export function Join({ run }: { run: string }) {
     location.hash = `/me/${code}`;
   });
   return (
-    <div className="page narrow" lang={lang}>
+    <div className="page narrow join" lang={lang}>
       <Masthead>
         <h1>{t.title}</h1>
+        <p className="lead">{t.lead}</p>
       </Masthead>
-      <p className="lead">{t.lead}</p>
       <p className="note"><b>{t.demo}</b></p>
       <form className="registration" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {/* Columns on a wide screen, in the same reading order as on a phone. */}
+        <div className="columns"><div>
         <label className="field">{t.name}
           <input required maxLength={20} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <Choose title={t.group} name="group" value={group} onChange={setGroup} options={GROUPS.map((g) => [g, <Blood key={g} group={g} />] as const)}>
           {(group === "O+" || group === "O-") && <label className="tick"><input type="checkbox" checked={bombay} onChange={(e) => setBombay(e.target.checked)} /><span>{t.bombay}</span></label>}
         </Choose>
+        </div><div>
+        <label className="field">{t.born}
+          <input type="number" inputMode="numeric" required min={year - 100} max={year} value={born} onChange={(e) => setBorn(e.target.value)} /></label>
         <Choose title={t.sex} name="sex" value={sex} onChange={setSex} options={[["M", t.M], ["F", t.F], ["X", t.X]] as const}>
           <p className="quiet">{t.sexHelp}</p>
         </Choose>
-        <label className="field">{t.born}
-          <input type="number" inputMode="numeric" required min={year - 100} max={year} value={born} onChange={(e) => setBorn(e.target.value)} /></label>
+        </div><div>
         <Choose title={t.last} name="last" value={last} onChange={setLast} options={[["never", t.never], ["date", t.before]] as const}>
           {last === "date" && <label className="field">{t.date}
             <input type="date" required max={dateIn(0)} value={date} onChange={(e) => setDate(e.target.value)} /></label>}
         </Choose>
+        </div><div>
         <Choose title={t.far} name="km" value={km} onChange={setKm} options={[2, 5, 10, 20].map((n) => [n, t.upTo(n)] as const)} />
         <Choose title={t.travel} name="maxKm" value={maxKm} onChange={setMaxKm} options={[5, 10, 25, 50].map((n) => [n, t.within(n)] as const)} />
+        </div></div>
+        <div className="ticks">
         <label className="tick"><input type="checkbox" required checked={weightOk} onChange={(e) => setWeight(e.target.checked)} /><span>{t.weight}</span></label>
         <label className="tick"><input type="checkbox" checked={regular} onChange={(e) => setRegular(e.target.checked)} /><span>{t.regular}</span></label>
         <label className="tick"><input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span><b>{t.consent}</b></span></label>
-        <p className="quiet">{t.consentHelp}</p>
+        </div>
+        <div className="finish">
+          <p className="quiet">{t.consentHelp}</p>
+          <button className="btn main" disabled={send.busy}>{send.busy ? t.sending : t.join}</button>
+        </div>
         <ErrorNote>{send.error && t.error(send.error)}</ErrorNote>
-        <button className="btn main" disabled={send.busy}>{send.busy ? t.sending : t.join}</button>
       </form>
     </div>
   );
@@ -96,7 +106,7 @@ export function MyPage({ code }: { code: string }) {
   if (!me) return <Loading error={error} lang={lang} />;
   const change = (sub: string, body: object) => act.run(async () => { await call(path + sub, body); reload(); });
   return (
-    <div className="page narrow" lang={lang}>
+    <div className="page narrow me" lang={lang}>
       <Masthead>
         <h1>{t.hello(me.name)}</h1>
       </Masthead>

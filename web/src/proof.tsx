@@ -55,6 +55,8 @@ export function ProofPage({ run }: { run: string }) {
         <h1>{t.title}</h1>
       </Masthead>
       <p className="lead">{t.lead(data?.choices.requests ?? 300, data?.choices.donors ?? 1500)}</p>
+      <div className="proof-columns">
+      <div>
       {choose(t.yes, YES, yes, setYes)}
       {choose(t.miss, MISS, miss, setMiss)}
       {!w || !e ? <Loading error={error} lang={lang} /> : <section aria-live="polite">
@@ -66,6 +68,9 @@ export function ProofPage({ run }: { run: string }) {
         </div>
         {w.minutes !== null && e.minutes !== null && <p>{t.faster(w.minutes, e.minutes)}</p>}
         {w.noneShare > 0 && <p className="quiet">{t.none(w.noneShare)}</p>}
+      </section>}
+      </div>
+      {w && e && <div>
         <table>
           <caption>{t.table}</caption>
           <thead><tr><td /><th scope="col">{t.rakt}</th><th scope="col">{t.everyone}</th></tr></thead>
@@ -77,7 +82,8 @@ export function ProofPage({ run }: { run: string }) {
         </table>
         <h2>{t.how}</h2>
         <ul className="tips">{t.rules(data.waveMinutes, data.replyMinutes, data.firstReplyMinutes).map((x) => <li key={x}>{x}</li>)}</ul>
-      </section>}
+      </div>}
+      </div>
     </div>
   );
 }

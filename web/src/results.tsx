@@ -27,6 +27,7 @@ export function ResultsPage({ run }: { run: string }) {
       </dl>
       <h2>Each request</h2>
       {!r.requests.length && <p className="quiet">No request has been confirmed yet.</p>}
+      <div className="request-list">
       {r.requests.map((q) => (
         <section className="panel" key={q.id}>
           <h3><Blood group={q.group} />, {plural(q.units, "unit")}, {q.hospital}</h3>
@@ -38,6 +39,7 @@ export function ResultsPage({ run }: { run: string }) {
           </dl>
         </section>
       ))}
+      </div>
       <a className="btn" href={`#/d/${run}/proof`}>Compare with calling everyone, using hundreds of invented requests</a>
       {r.waitSeconds < 300 && <p className="note">The demo waits {r.waitSeconds} seconds before asking farther away. Real use would wait about 5 minutes, and real people take longer to answer.</p>}
     </div>

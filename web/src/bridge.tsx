@@ -22,7 +22,7 @@ export function Bridges({ run }: { run: string }) {
     location.hash = `/d/${run}/bridge/${id}`;
   });
   return (
-    <div className="page narrow">
+    <div className="page narrow bridges">
       <Masthead>
         <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
         <h1>Blood Bridge</h1>
