@@ -45,6 +45,7 @@ const live = createLive({
   // Practice accounts have fixed groups, so approving here only records the decision.
   grant: async ({ username, group }) => console.log(`(practice) would add ${username} to ${group}`),
   botUrl: `http://localhost:${PORT}/telegram-test`, // the same stand-in bot as the sample donors
+  tell: async ({ chat, text }) => console.log(`This would go to chat ${chat}: ${text}`),
   push: process.env.LOCAL_PUSH_SUBJECT ? createPush(store, process.env.LOCAL_PUSH_SUBJECT) : undefined,
   startWaves: async (input) => {
     const step = async (state) => {

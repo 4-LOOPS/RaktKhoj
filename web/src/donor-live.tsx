@@ -239,7 +239,7 @@ function Devices({ p, reload }: { p: Profile; reload: () => void }) {
     {supported && <button className="btn" onClick={enable} disabled={act.busy}>Turn on notifications on this device</button>}
     <ul className="events">{p.devices.map((d) => <li key={d.id}>{d.label} · added {new Date(d.addedAt).toLocaleDateString("en-IN")}{d.lastOkAt && ` · last reached ${new Date(d.lastOkAt).toLocaleDateString("en-IN")}`}
       {" "}<button className="link" onClick={() => act.run(async () => { await call(`/donor/me/devices/${d.id}/remove`, {}); reload(); })}>Remove</button></li>)}</ul>
-    {p.devices.length > 0 && <button className="btn ghost small" onClick={() => act.run(async () => { await call("/donor/me/devices/test", {}); setNote("Test sent. It should appear within a minute."); })}>Send a test notification</button>}
+    {p.devices.length > 0 && <button className="btn ghost small" onClick={() => act.run(async () => { await call("/donor/me/devices/test", {}); setNote("Test sent to this browser. It should pop up within a minute. If it doesn't, check that Windows or your phone allows notifications from this browser, and that Do not disturb is off."); })}>Send a test notification to this device</button>}
     {note && <p className="quiet fine" role="status">{note}</p>}
     <ErrorNote>{act.error}</ErrorNote>
   </>;
@@ -356,12 +356,17 @@ export function DonorCertificate({ index }: { index: number }) {
 function TelegramLink({ p, reload }: { p: Profile; reload: () => void }) {
   const act = useAction();
   const [url, setUrl] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   if (!p.telegramReady && !p.telegram) return null;
   const off = p.outreach !== "on" && <p className="quiet fine">Real requests are not being sent yet, so no blood request will come here for now.</p>;
   if (p.telegram) return <div className="stack">
     <p><b>Telegram connected.</b> Blood requests can reach you in your Telegram chat. To stop, send /stop there or press Disconnect.</p>
     {off}
-    <button className="btn ghost small" disabled={act.busy} onClick={() => act.run(async () => { await call("/donor/me/telegram/off", {}); setUrl(null); reload(); })}>Disconnect Telegram</button>
+    <div className="choices-row">
+      <button className="btn ghost small" disabled={act.busy} onClick={() => act.run(async () => { setSent(false); await call("/donor/me/telegram/test", {}); setSent(true); })}>Send a test to Telegram</button>
+      <button className="btn ghost small" disabled={act.busy} onClick={() => act.run(async () => { await call("/donor/me/telegram/off", {}); setUrl(null); reload(); })}>Disconnect Telegram</button>
+    </div>
+    {sent && <p className="quiet fine" role="status">Test sent. It should appear in your Telegram chat within a minute.</p>}
     <ErrorNote>{act.error}</ErrorNote>
   </div>;
   return <div className="stack">

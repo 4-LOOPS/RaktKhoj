@@ -57,7 +57,7 @@ export function twilioSandbox({ donors, url, key, webUrl, timeoutMs = 7500 }) {
 }
 
 /** Tells a connected donor they are no longer needed. Its workflow has the same address with "-notice" at the end. */
-export const n8nNotice = ({ url, key, timeoutMs = 5000 }) => ({ chat, ...what }) => post(`${url}-notice`, key, { chat, text: notice(what) }, timeoutMs);
+export const n8nNotice = ({ url, key, timeoutMs = 5000 }) => ({ chat, ...what }) => post(`${url}-notice`, key, { chat, text: what.text ?? notice(what) }, timeoutMs);
 
 export const n8nSender = ({ url, key, webUrl, timeoutMs = 10_000 }) => async (message) => {
   const { chat = "", code, name, group, units, hospital, km, neededBy } = message;

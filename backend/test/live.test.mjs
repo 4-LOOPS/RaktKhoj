@@ -416,3 +416,21 @@ test("a real donor links their own Telegram chat with a one-time link, and can s
   assert.match((await telegram({ chat: "5005", text: "/stop" })).text, /not connected/);
   await assert.rejects(createLive({ store, outreach: "inbox" }).connectTelegram(donor), { status: 403 }, "no bot set up");
 });
+
+test("a connected real donor can send themself one Telegram test message", async () => {
+  const store = memoryStore();
+  const sent = [];
+  const live = createLive({ store, outreach: "inbox", botUrl: "https://t.me/test_bot", tell: async (m) => { sent.push(m); } });
+  const telegram = createTelegram({ service: createService({ store, startWaves: async () => {} }), store, live });
+  const donor = { donor: "tg-test", email: "t@example.test" };
+  await live.saveProfile(donor, { name: "Tara", birthDate: "1995-05-05", sex: "F", group: "B-", weightOk: true, place: { lat: 28.64, lon: 77.19 }, maxKm: 10, consent: true });
+  await assert.rejects(live.testTelegram(donor), { status: 400 }, "connect first");
+  await telegram({ chat: "6006", text: `/start ${(await live.connectTelegram(donor)).url.split("=")[1]}` });
+  assert.deepEqual(await live.testTelegram(donor), { sent: true });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chat, "6006");
+  assert.match(sent[0].text, /^Test successful, Tara/);
+  await live.testTelegram(donor); await live.testTelegram(donor);
+  await assert.rejects(live.testTelegram(donor), { status: 429 }, "three tests per 10 minutes");
+  await assert.rejects(createLive({ store, outreach: "inbox" }).testTelegram(donor), { status: 503 }, "no sender set up");
+});

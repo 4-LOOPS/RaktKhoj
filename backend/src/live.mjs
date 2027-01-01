@@ -55,7 +55,7 @@ const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !
  * @param grant  optional async ({ username, group, description }): adds a staff account to a place's group.
  *               Only the admin page calls it, and never for the admins group itself.
  */
-export function createLive({ store, push, now = Date.now, outreach = "off", startWaves = async () => {}, waitSeconds = 300, tell, validSubscription = subscriptionOf, grant, botUrl = "" }) {
+export function createLive({ store, push, now = Date.now, outreach = "off", startWaves = async () => {}, waitSeconds = 300, tell, validSubscription = subscriptionOf, grant, botUrl = "", webUrl = "" }) {
   if (!OUTREACH.includes(outreach)) outreach = "off";
   const iso = (ms = now()) => new Date(ms).toISOString();
   const today = () => indiaDate(now());
@@ -639,6 +639,18 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     await store.remove(owner.pk, owner.sk);
     return true;
   }
+  /** Sends one test message to the donor's own connected chat. */
+  async function testTelegram(viewer) {
+    const { profile } = await profileOf(viewer?.donor);
+    if (!profile) fail(404, "Make your donor profile first.");
+    if (!profile.telegram) fail(400, "Connect Telegram first.");
+    if (!tell) fail(503, "Telegram messages are not set up here.");
+    await limit(`tgtest#${hash(viewer.donor)}`, 3, 600);
+    try {
+      await tell({ chat: profile.telegram, kind: "live-test", text: `Test successful, ${profile.name}. Blood requests near you can reach you in this chat. To stop, send /stop.` });
+    } catch { fail(502, "Telegram did not take the message. Please try again in a minute."); }
+    return { sent: true };
+  }
   async function disconnectTelegram(viewer) {
     const { profile } = await profileOf(viewer?.donor);
     if (!profile) fail(404, "Make your donor profile first.");
@@ -777,7 +789,8 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     let delivery = attempts.some((a) => a.result === "provider-accepted") ? "provider-accepted" : null;
     if (!delivery && tell && p.telegram) {
       try {
-        await tell({ chat: p.telegram, kind: "live-ask", group: request.group, hospital: request.hospital.name, km, requestId: request.id });
+        await tell({ chat: p.telegram, kind: "live-ask", group: request.group, hospital: request.hospital.name, km, requestId: request.id,
+          text: `Blood donation request nearby: ${request.group} blood is needed about ${km} km from you, at ${request.hospital.name}. Open your donor page to answer: ${webUrl}/#/donor/request/${request.id}` });
         attempts.push({ at: iso(), via: "telegram", result: "telegram-sent" });
         delivery = "telegram-sent";
       } catch { attempts.push({ at: iso(), via: "telegram", result: "failed" }); }
@@ -963,7 +976,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
 
   return {
     info, cities, nearby, searchPlaces, banksFor, createRequest,
-    connectTelegram, disconnectTelegram, linkChat, unlinkChat,
+    connectTelegram, disconnectTelegram, testTelegram, linkChat, unlinkChat,
     queue, mine, applyStaff, myApplications, adminApplications, decideApplication, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,
     ask, check, invitation, shown, respond, onTheWay, staffMessage, donorMessages, donorMessage, setPlace,

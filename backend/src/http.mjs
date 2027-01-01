@@ -68,6 +68,7 @@ const donorRoutes = (l) => [
   ["POST", "/me/devices/test", (_, __, ___, who) => l.testPush(who)],
   ["POST", "/me/telegram", (_, __, ___, who) => l.connectTelegram(who)],
   ["POST", "/me/telegram/off", (_, __, ___, who) => l.disconnectTelegram(who)],
+  ["POST", "/me/telegram/test", (_, __, ___, who) => l.testTelegram(who)],
   ["POST", `/me/devices/${ID}/remove`, ([id], _, __, who) => l.removeDevice(who, id)],
   ["GET", `/requests/${ID}`, ([id], _, __, who) => l.invitation(who, id)],
   ["POST", `/requests/${ID}/shown`, ([id], _, __, who) => l.shown(who, id)],

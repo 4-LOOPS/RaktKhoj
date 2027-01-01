@@ -73,7 +73,8 @@ async function grant({ username, group, description }) {
   await cognito.send(new AdminAddUserToGroupCommand({ UserPoolId: STAFF_POOL, Username: username, GroupName: group }));
 }
 const live = createLive({
-  store, outreach: LIVE_OUTREACH, waitSeconds: 300, grant, botUrl: TELEGRAM_BOT && `https://t.me/${TELEGRAM_BOT}`,
+  store, outreach: LIVE_OUTREACH, waitSeconds: 300, grant, botUrl: TELEGRAM_BOT && `https://t.me/${TELEGRAM_BOT}`, webUrl: WEB_URL,
+  ...(N8N_URL && { tell: n8nNotice({ url: N8N_URL, key: N8N_KEY }) }), // the donor's own connected Telegram chat
   push: WEB_URL.startsWith("https://") ? createPush(store, WEB_URL) : undefined,
   startWaves: (input) => sfn.send(new StartExecutionCommand({
     stateMachineArn: WORKFLOW, name: `live-${input.requestId}-${input.starts}`, input: JSON.stringify(input),
