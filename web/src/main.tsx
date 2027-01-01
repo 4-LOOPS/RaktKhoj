@@ -20,7 +20,9 @@ import "./style.css";
 import "./motion.css";
 import "./workspace.css";
 import { subscribeToRoute } from "./navigation";
+import { observeReveals } from "./scroll-reveals";
 import "./navigation.css";
+import "./interactions.css";
 
 const useHash = () => useSyncExternalStore(
   subscribeToRoute,
@@ -59,6 +61,7 @@ function App({ problem }: { problem: string }) {
     if (path !== "/") setIntro(false);
   }, [path]);
   const main = useRef<HTMLElement>(null);
+  useEffect(() => observeReveals(main.current!), []);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -129,5 +132,9 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
 
-finishSignIn().then((problem) => createRoot(document.getElementById("root")!)
-  .render(<StrictMode><App problem={problem} /></StrictMode>));
+// Keep one React root and one sign-in callback across development hot updates.
+const hot = import.meta.hot;
+const root: ReturnType<typeof createRoot> = hot?.data.root ?? createRoot(document.getElementById("root")!);
+const signIn: ReturnType<typeof finishSignIn> = hot?.data.signIn ?? finishSignIn();
+if (hot) Object.assign(hot.data, { root, signIn });
+signIn.then(problem => root.render(<StrictMode><App problem={problem} /></StrictMode>));

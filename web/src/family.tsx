@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
 import { HospitalChoice } from "./hospital-choice";
-import { FAMILY, eventInHindi } from "./family-text";
+import { FAMILY, eventInHindi, searchRadius } from "./family-text";
 import { Masthead, Radar, Blood, ErrorNote, Icon, Loading, NeverPay, clock, dateIn, day, plain, useLang, useStep, when } from "./ui";
 
 const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
@@ -59,7 +59,10 @@ export function NewRequest({ run }: { run: string }) {
   }
 
   // After speaking, nothing is filled in unless it was heard.
-  const chosen = hospital || (heard === null ? data.hospitals[0].id : "");
+  const chosen = hospital || (heard === null ? data.hospitals[0]?.id : "");
+  const minDate = dateIn(3);
+  const maxDate = dateIn(30);
+  const invalidDate = hours === "date" && !!date && (date < minDate || date > maxDate);
   const missing = [!units && "units", (!hours || (hours === "date" && !date)) && (hours ? "date" : "time"), !chosen && "hospital"].filter((m) => m !== false);
   const listed = missing.map((m) => t.words[m]).join(", ");
   const submit = () => send.run(async () => {
@@ -95,7 +98,9 @@ export function NewRequest({ run }: { run: string }) {
         </div>
         {hours === "date" && <>
           <label className="field">{t.dateOf}
-            <input type="date" required min={dateIn(3)} max={dateIn(30)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <input type="date" required min={minDate} max={maxDate} aria-invalid={invalidDate}
+              value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <ErrorNote>{invalidDate && t.dateRange}</ErrorNote>
           <p className="quiet">{t.plannedHelp}</p>
         </>}
       </fieldset>
@@ -103,7 +108,7 @@ export function NewRequest({ run }: { run: string }) {
       {missing.length > 0 && (heard === null || hours === "date"
         ? <p className="quiet" role="status">{t.stillToChoose(listed)}</p>
         : <p className="error" role="status">{t.notHeard(listed)}</p>)}
-      <button className="btn main" onClick={submit} disabled={send.busy || missing.length > 0}>
+      <button className="btn main" onClick={submit} disabled={send.busy || invalidDate || missing.length > 0}>
         {send.busy ? t.sending : heard === null ? t.send : t.sendHeard}</button>
       <ErrorNote>{send.error && donor.error(send.error)}</ErrorNote>
       <p className="quiet">{t.after}</p>
@@ -169,7 +174,7 @@ function Countdown({ to, say }: { to: string; say: (left: number) => string }) {
 
 /** Distance rings around the hospital. Directions are rough on purpose. */
 function Rings({ r, t }: { r: RequestDetail; t: typeof FAMILY.en }) {
-  const max = r.radius ?? 5;
+  const max = searchRadius(r);
   const used = new Map<string, number>();
   const at = (km: number, direction: number) => {
     // Spread out donors who share the same rough direction.
@@ -243,7 +248,7 @@ export function Live({ run, id }: { run: string; id: string }) {
         {r.status === "from_stock" && r.fromStock && <p className="lead">{t.fromStock(r.fromStock.name, r.fromStock.phone)}</p>}
         {r.status === "enough" && <p className="lead">{t.stopped(r.units)}</p>}
         {r.status === "none_left" && <div className="note strong">
-          <b>{t.noneLeft}</b> {t.noneLeftMore(r.hospital.name, r.hospital.phone)}
+          <b>{t.noneLeft(searchRadius(r))}</b> {t.noneLeftMore(r.hospital.name, r.hospital.phone)}
         </div>}
         {r.status === "closed" && <p className="lead">{t.gave(r.donated)}</p>}
 
@@ -257,7 +262,7 @@ export function Live({ run, id }: { run: string; id: string }) {
           ))}
         </section>}
 
-        {r.canManage && (r.status === "enough" || (r.status === "asking" && coming.length > 0)) &&
+        {r.canManage && (r.status === "enough" || (["asking", "none_left"].includes(r.status) && coming.length > 0)) &&
           <a className="btn" href={`${base}/hospital/${r.id}`}>{t.arrivals}</a>}
 
         <NeverPay lang={lang} />

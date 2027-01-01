@@ -83,7 +83,7 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
   const active = b.members.filter((m) => !m.away).length;
   const empty = b.turns.filter((t) => !t.done && !t.donor && !t.request).length;
   return (
-    <div className="page narrow">
+    <div className="page narrow bridge-page">
       <Masthead>
         <a className="link" href={`#/d/${run}/bridge`}><Icon name="back" />All Blood Bridge groups</a>
         <h1>{plain(b.group)} group at {b.hospital}</h1>
@@ -94,7 +94,8 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
       <p className={news ? "note" : "sr"} role="status">{news}</p>
       <ErrorNote>{act.error}</ErrorNote>
 
-      <h2>Turns</h2>
+      <section className="bridge-turns" aria-labelledby="bridge-turns">
+      <h2 id="bridge-turns">Turns</h2>
       <p className="quiet">Each donor gives blood 2 days before the treatment, to leave time for testing. Nobody gives before their rest time ends.</p>
       <ol className="turns">
         {b.turns.map((t) => (
@@ -113,8 +114,10 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
         ))}
       </ol>
       <p className="quiet">Demo: recording a turn pretends that its day has come.</p>
+      </section>
 
-      <h2>The group</h2>
+      <section className="bridge-group" aria-labelledby="bridge-group">
+      <h2 id="bridge-group">The group</h2>
       {b.members.map((m) => (
         <div className="row" key={m.id}>
           <span className="badge"><Blood group={b.group} /></span>
@@ -126,6 +129,7 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
         <button key={d.id} className="btn" disabled={act.busy} onClick={() => act.run(async () => { setLatest(await call<Bridge>(`${path}/members`, { donorId: d.id })); setNews(`${d.name} joined the group.`); reload(); })}>
           Add {d.name} to the group</button>
       ))}
+      </section>
       <p className="note">Never pay a donor. A doctor decides who is a good match for a patient who needs blood regularly.</p>
     </div>
   );

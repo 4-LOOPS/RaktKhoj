@@ -1,12 +1,14 @@
 import { flushSync } from "react-dom";
 
 // Wait only for the first route-level placeholder, never for live updates.
-function firstContent() {
+function firstContent(signal: AbortSignal) {
+  if (signal.aborted) return;
   const placeholder = document.querySelector("main > .page.quiet[role=status]");
   if (!placeholder) return;
   return new Promise<void>(resolve => {
     const done = () => {
       observer.disconnect();
+      signal.removeEventListener("abort", done);
       clearTimeout(timer);
       resolve();
     };
@@ -14,6 +16,7 @@ function firstContent() {
       if (!placeholder.isConnected) done();
     });
     const timer = window.setTimeout(done, 160);
+    signal.addEventListener("abort", done, { once: true });
     observer.observe(placeholder.parentElement!, { childList: true });
   });
 }
@@ -26,29 +29,37 @@ function route(url: string) {
 
 export function subscribeToRoute(notify: () => void) {
   const root = document.documentElement;
-  let active: ViewTransition | undefined;
+  let active: AbortController | undefined;
   const navigate = (event: HashChangeEvent) => {
-    active?.skipTransition();
+    // A fast second click must not wait for the previous page's loading timer.
+    active?.abort();
     active = undefined;
     const from = route(event.oldURL);
     const to = route(event.newURL);
     // Within the hospital desk only the selected request panel changes.
     if (!document.startViewTransition || document.hidden ||
         matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        (from.area === to.area && from.run === to.run && from.view === to.view)) {
+        (from.area === "d" && to.area === "d" && from.run === to.run &&
+          from.view === "hospital" && to.view === "hospital")) {
       delete root.dataset.travel;
       notify();
       return;
     }
     root.dataset.travel = from.order < 0 || to.order < 0 ? "page"
       : to.order > from.order ? "forward" : "back";
+    const controller = new AbortController();
+    active = controller;
     const transition = document.startViewTransition(() => {
+      if (controller.signal.aborted) return;
       flushSync(notify);
-      return firstContent();
+      return firstContent(controller.signal);
     });
-    active = transition;
+    controller.signal.addEventListener("abort", () => transition.skipTransition(), { once: true });
+    // Resizing or interrupting a snapshot can skip the visual transition.
+    // The DOM update still runs and finished handles cleanup and update errors.
+    void transition.ready.catch(() => {});
     transition.finished.finally(() => {
-      if (active !== transition) return;
+      if (active !== controller) return;
       active = undefined;
       delete root.dataset.travel;
     });
@@ -56,7 +67,7 @@ export function subscribeToRoute(notify: () => void) {
   window.addEventListener("hashchange", navigate);
   return () => {
     window.removeEventListener("hashchange", navigate);
-    active?.skipTransition();
+    active?.abort();
     delete root.dataset.travel;
   };
 }

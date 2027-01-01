@@ -25,6 +25,7 @@ const en = {
   times: { 6: "In 6 hours", 12: "In 12 hours", 24: "In 1 day", 48: "In 2 days" } as Record<number, string>,
   planned: "On a planned date",
   dateOf: "Date of the treatment",
+  dateRange: "Choose a date from 3 to 30 days ahead.",
   plannedHelp: "For an operation, a delivery or a regular treatment, 3 to 30 days ahead. Donors give blood at least 2 days before, which leaves time for testing.",
   whichHospital: "Which hospital?",
   words: { units: "units", date: "date", time: "time", hospital: "hospital" } as Record<string, string>,
@@ -76,7 +77,7 @@ const en = {
   demoWait: (seconds: number) => `The demo waits ${seconds} seconds. Real use would wait about 5 minutes.`,
   nextDonors: "Next: answer as the donors",
   stopped: (units: number) => `We stopped asking. ${units} ${units === 1 ? "unit" : "units"} needed, plus 1 spare donor in case someone cannot come.`,
-  noneLeft: "We have asked every suitable donor within 50 km.",
+  noneLeft: (km: number) => `We have asked every suitable donor within ${km} km.`,
   noneLeftMore: (hospital: string, phone: string) => `Call the blood centre at ${hospital} now on ${phone} (sample number). Ask what it has in stock and which other centres to try. A donor who answers late will still appear here.`,
   gave: (n: number) => `${n} ${n === 1 ? "donor" : "donors"} gave blood. They will not be asked again until it is safe for them to donate.`,
   saidYes: "Donors who said yes",
@@ -115,6 +116,7 @@ const hi: typeof en = {
   times: { 6: "6 घंटे में", 12: "12 घंटे में", 24: "1 दिन में", 48: "2 दिन में" },
   planned: "पहले से तय तारीख पर",
   dateOf: "इलाज की तारीख",
+  dateRange: "आज से 3 से 30 दिन बाद की तारीख चुनें।",
   plannedHelp: "ऑपरेशन, डिलीवरी या नियमित इलाज के लिए, 3 से 30 दिन पहले। रक्तदाता कम से कम 2 दिन पहले रक्तदान करते हैं, ताकि जाँच का समय मिले।",
   whichHospital: "कौन सा अस्पताल?",
   words: { units: "यूनिट", date: "तारीख", time: "समय", hospital: "अस्पताल" },
@@ -164,7 +166,7 @@ const hi: typeof en = {
   demoWait: (seconds) => `डेमो ${seconds} सेकंड रुकता है। असल में करीब 5 मिनट रुकेंगे।`,
   nextDonors: "आगे: रक्तदाता बनकर जवाब दें",
   stopped: (units) => `हमने पूछना बंद कर दिया है। ${units} यूनिट चाहिए। कोई न आ पाए, इसलिए 1 रक्तदाता ज़्यादा रखा है।`,
-  noneLeft: "हमने 50 किमी के अंदर हर सही रक्तदाता से पूछ लिया है।",
+  noneLeft: (km) => `हमने ${km} किमी के अंदर हर सही रक्तदाता से पूछ लिया है।`,
   noneLeftMore: (hospital, phone) => `${hospital} के ब्लड सेंटर को अभी ${phone} पर फ़ोन करें (नमूना नंबर)। पूछें कि उनके पास कौन सा खून है और किन दूसरे सेंटरों से पूछना चाहिए। देर से जवाब देने वाले रक्तदाता भी यहाँ दिखेंगे।`,
   gave: (n) => `${n} ${n === 1 ? "रक्तदाता" : "रक्तदाताओं"} ने रक्तदान किया। जब तक दोबारा रक्तदान करना सुरक्षित न हो, हम उनसे नहीं पूछेंगे।`,
   saidYes: "हाँ कहने वाले रक्तदाता",
@@ -182,6 +184,12 @@ const hi: typeof en = {
 };
 
 export const FAMILY = { en, hi };
+
+// When the search ends, the last batch may have been closer than the full area searched.
+export function searchRadius({ rare, status, radius }: { rare: boolean; status: string; radius: number | null }) {
+  if (rare) return 300;
+  return status === "none_left" ? 50 : radius ?? 5;
+}
 
 /** The history is written in English by the backend. These patterns match its sentences. */
 const who = (name: string) => ({ "A donor": "एक रक्तदाता", "Former donor": "एक पुराने रक्तदाता" })[name] ?? name;

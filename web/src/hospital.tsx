@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { call, useAction, useData, type DonorList, type DonorRow, type Overview, type RequestDetail } from "./api";
-import { SignIn } from "./signin-page";
+import { SignIn, StaffSignInOffer } from "./signin-page";
 import { Masthead, Blood, ErrorNote, Loading, STATUS, day, plain, plural, useStep, when } from "./ui";
 
 export function Desk({ run, selected }: { run: string; selected?: string }) {
@@ -29,6 +29,7 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
         <a className="btn main" href={`${base}/ask`}>Ask for blood as a family</a>
         <a className="btn" href={`${base}/list`}>See the donor list</a>
         <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
+        {!data.staffOnly && <StaffSignInOffer staffAt={data.staffAt} />}
       </div>
     );
   }
@@ -52,9 +53,9 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
         <a className="btn" href={`${base}/list/${current.id}`}>See the donor list</a>
         <a className="btn" href={`${base}/results`}>See the results</a>
         <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
-        <p className="quiet">{data.staffOnly
-          ? `Signed in for ${data.staffAt?.join(" and ")}. Sign out when you leave a shared computer.`
-          : "Public demo with invented people, so no sign-in is needed here."}</p>
+        {data.staffOnly
+          ? <p className="quiet">Signed in for {data.staffAt?.join(" and ")}. Sign out when you leave a shared computer.</p>
+          : <StaffSignInOffer staffAt={data.staffAt} />}
       </section>
     </div>
   );
@@ -112,7 +113,7 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
 
       {r.rare && <p className="note strong"><b>Bombay (Oh) blood.</b> Every Bombay donor within 300 km is asked at once. Call the regional blood centre and a rare donor registry now as well.</p>}
       {r.fromStock && <p className="note"><b>Kept at {r.fromStock.name}:</b> {units(r.fromStock.units)}. Arrange collection on {r.fromStock.phone} (sample number).</p>}
-      {r.stock.length > 0 && <>
+      {r.stock?.length > 0 && <>
         <h3>Blood centres within 25 km</h3>
         <p className="quiet">Sample stock: real blood centres, invented figures. In real use, what each centre last reported. Call to confirm before you choose.</p>
         {r.stock.map((c) => (

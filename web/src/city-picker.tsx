@@ -14,9 +14,12 @@ export function CityPicker({ cities, lang, busy, onChoose }: { cities: City[]; l
   const states = new Map<string, City[]>();
   for (const c of found) {
     const state = (hi ? c.stateHi : c.state) || c.state || "";
-    states.set(state, [...(states.get(state) ?? []), c]);
+    const list = states.get(state);
+    if (list) list.push(c);
+    else states.set(state, [c]);
   }
-  const groups = [...states].sort(([a], [b]) => a.localeCompare(b, hi ? "hi" : "en"));
+  const { compare } = new Intl.Collator(hi ? "hi" : "en");
+  const groups = [...states].sort(([a], [b]) => compare(a, b));
   const name = (c: City) => (hi ? c.hi : c.name);
   return (
     <>
@@ -29,7 +32,7 @@ export function CityPicker({ cities, lang, busy, onChoose }: { cities: City[]; l
           <section key={state} className="city-group" aria-label={state}>
             {state && <h3>{state}</h3>}
             <div className="city-list">
-              {list.sort((a, b) => name(a).localeCompare(name(b), hi ? "hi" : "en")).map((c) => (
+              {list.sort((a, b) => compare(name(a), name(b))).map((c) => (
                 <button key={c.id} className="btn" disabled={busy} onClick={() => onChoose(c.id)} lang={hi ? "hi" : "en"}>{name(c)}</button>
               ))}
             </div>

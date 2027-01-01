@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { TEXT, saveLang, savedLang, type Lang } from "./donor-text";
 import { FAMILY } from "./family-text";
 import { START } from "./start-text";
@@ -21,7 +21,7 @@ export const Icon = ({ name, size = 24 }: { name: keyof typeof PATHS; size?: num
     stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>
 );
 
-export function Currents() {
+export const Currents = memo(function Currents() {
   return (
     <svg aria-hidden="true" className="currents" viewBox="0 0 1000 500" fill="none">
       {Array.from({length: 32}, (_, i) => (
@@ -29,10 +29,10 @@ export function Currents() {
       ))}
     </svg>
   );
-}
+});
 
 /** Decorative example only. Live requests use the actual donor distances in Family. */
-export function Radar() {
+export const Radar = memo(function Radar() {
   return (
     <div className="radar compact" aria-hidden="true">
       <svg viewBox="0 0 400 400" fill="none" stroke="currentColor">
@@ -48,22 +48,31 @@ export function Radar() {
       <img src="/hospital.jpg" alt="" width="480" height="480" />
     </div>
   );
-}
+});
 
 export function Masthead({ children, hospital = false, art }: { children: ReactNode; hospital?: boolean; art?: Artwork }) {
   return (
     <div className="masthead">
       <div>{children}</div>
-      <div className="traces"><Currents /></div>
+      <MastheadArt art={art} hospital={hospital} />
+    </div>
+  );
+}
+
+// Polling and form edits change the copy, but the artwork stays the same.
+const MastheadArt = memo(function MastheadArt({ art, hospital }: { art?: Artwork; hospital: boolean }) {
+  return (
+    <>
+      <div className="traces" aria-hidden="true"><Currents /></div>
       {art ? <Illustration kind={art} /> : hospital ? <Radar /> : <div className="gem compact" aria-hidden="true">
         <div className="orbit outer"><i/><i/></div>
         <div className="orbit inner"><i/><i/></div>
         <img src="/ruby.jpg" alt="" width="180" height="180" />
         <div className="ripples"><i/><i/><i/></div>
       </div>}
-    </div>
+    </>
   );
-}
+});
 
 /** Show a proper minus sign, and read it aloud as "negative". */
 export const Blood = ({ group }: { group: string }) => (

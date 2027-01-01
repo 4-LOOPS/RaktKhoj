@@ -207,9 +207,5 @@
   .results > dl > div { padding: .75rem; }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
-  .hub .steps .illustration { transition: transform .42s cubic-bezier(.2,.8,.2,1); }
-  .hub .steps a:is(:hover,:focus-visible) .illustration { transform: translateY(-4px) rotate(4deg); }
   .masthead .illustration { animation: enter .5s .06s backwards; }
-  .groups button { transition: transform .2s, border-color .2s, box-shadow .2s; }
-  .groups button:hover { transform: translateY(-2px); }
 }

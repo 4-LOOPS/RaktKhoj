@@ -11,7 +11,14 @@
 html:has(.drop-intro) { overflow: hidden; scrollbar-gutter: stable; }
 /* Start the page reveal beneath the last ripples to avoid a blank frame. */
 .drop-intro ~ main .intro > * { animation-delay: 1.84s; animation-fill-mode: backwards; }
-.drop-intro ~ main .hovering-drop { visibility: hidden; animation-play-state: paused; }
+/* Paint the resting ruby beneath the flight during its last 50ms. The
+   existing float resumes from its low point when the overlay unmounts. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .drop-intro ~ main .hovering-drop {
+    animation: hover-drop 3s ease-in-out infinite alternate paused,
+      appear 50ms 2.87s linear both;
+  }
+}
 .drop-intro ~ main .beacon { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .signal .beacon { transition: opacity .36s ease-out; }
@@ -37,8 +44,7 @@ html:has(.drop-intro) { overflow: hidden; scrollbar-gutter: stable; }
   min-height: 44px;
 }
 .drop-intro button:hover { color: var(--deep); border-color: currentColor; }
-.drop-intro button svg { color: var(--red); transition: translate .25s; }
-.drop-intro button:hover svg { translate: 3px 0; }
+.drop-intro button svg { color: var(--red); }
 .intro-backdrop {
   position: absolute;
   inset: 0;
@@ -254,7 +260,7 @@ html:has(.drop-intro) { overflow: hidden; scrollbar-gutter: stable; }
   .traces {
     pointer-events: none;
     position: absolute;
-    inset: -10% -3% -10% 35%;
+    inset: -10% 0 -10% 35%;
     overflow: clip;
     z-index: -1;
     mask-image: linear-gradient(90deg, transparent, #000 72%, transparent);
@@ -319,10 +325,6 @@ html:has(.drop-intro) { overflow: hidden; scrollbar-gutter: stable; }
   :is(.steps li, .more .card, .groups button, .messages .card, .results dl > div):nth-child(2) { animation-delay: .05s; }
   :is(.steps li, .more .card, .groups button, .messages .card, .results dl > div):nth-child(3) { animation-delay: .1s; }
   :is(.groups button, .messages .card, .results dl > div):nth-child(n+4) { animation-delay: .15s; }
-  .groups button svg { transition: transform .25s ease; }
-  .groups button:is(:hover, :focus-visible) svg { transform: translateY(-3px) scale(1.12); }
-  .card::after, .steps a::after { transition: translate .25s ease; }
-  :is(.card, .steps a):hover::after { translate: 3px 0; }
   .top nav a[aria-current] svg { animation: confirm-tab .32s ease-out; }
   .choices input:checked + span, .choices button[aria-pressed=true] { animation: confirm-tab .23s ease-out; }
   .rings .pin { animation: enter .35s ease-out; }

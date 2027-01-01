@@ -65,16 +65,29 @@ export function DropIntro({ lang, finish }: { lang: Lang; finish: (show: boolean
       drop.style.setProperty("--dy", target.top + target.height * .4 - origin.top + "px");
       drop.style.setProperty("--zoom", String(target.width / origin.width));
     };
-    const observer = new ResizeObserver(align);
+    // Both flight animations start together. Coalesce their geometry reads
+    // with any resize events in the same frame.
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        align();
+      });
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(home);
+    // Font swaps can move the destination without resizing the drop itself.
+    document.querySelectorAll(".top, .opening .intro").forEach(el => observer.observe(el));
     observer.observe(drop.parentElement!);
     // Measure again after the hero entrance and web fonts have settled.
-    drop.addEventListener("animationstart", align);
-    window.addEventListener("resize", align);
+    drop.addEventListener("animationstart", schedule, { once: true });
+    window.addEventListener("resize", schedule);
     return () => {
       observer.disconnect();
-      drop.removeEventListener("animationstart", align);
-      window.removeEventListener("resize", align);
+      cancelAnimationFrame(frame);
+      drop.removeEventListener("animationstart", schedule);
+      window.removeEventListener("resize", schedule);
     };
   }, []);
   useEffect(() => {
@@ -137,7 +150,9 @@ export function DropIntro({ lang, finish }: { lang: Lang; finish: (show: boolean
         </g>
       </svg>
       <div className="launch-point" aria-hidden="true">
-        <svg ref={transfer} viewBox="0 0 200 200" onAnimationEnd={() => finish(false)}>
+        <svg ref={transfer} viewBox="0 0 200 200" onAnimationEnd={event => {
+          if (event.animationName === "fly-home") finish(false);
+        }}>
           <Ruby />
         </svg>
       </div>

@@ -42,7 +42,7 @@ const en = {
   certificate: {
     title: "Thank you for giving blood",
     body: (hospital: string, date: string) => `gave blood at ${hospital} on ${date}, freely and without payment.`,
-    sample: "Sample certificate from a demo. The person and the hospital are invented.",
+    sample: "Sample certificate from a demo. The donor and donation are fictional.",
     print: "Print or save as PDF", back: "Back", none: "There is no certificate for this message",
   },
   allDonors: "Back to all donors (demo)",
@@ -95,7 +95,7 @@ const hi: typeof en = {
   certificate: {
     title: "रक्तदान के लिए धन्यवाद",
     body: (hospital, date) => `ने ${date} को ${hospital} में बिना किसी भुगतान के, अपनी इच्छा से रक्तदान किया।`,
-    sample: "यह डेमो का नमूना प्रमाणपत्र है। व्यक्ति और अस्पताल असली नहीं हैं।",
+    sample: "यह डेमो का नमूना प्रमाणपत्र है। रक्तदाता और रक्तदान काल्पनिक हैं।",
     print: "प्रिंट करें या PDF बनाएँ", back: "वापस", none: "इस संदेश का कोई प्रमाणपत्र नहीं है",
   },
   allDonors: "सभी रक्तदाताओं पर वापस (डेमो)",

@@ -4,12 +4,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createService } from "../../backend/src/service.mjs";
 import { memoryStore } from "../../backend/src/store-memory.mjs";
-import { FAMILY, eventInHindi } from "../src/family-text.ts";
+import { FAMILY, eventInHindi, searchRadius } from "../src/family-text.ts";
+import { RADII, RARE_RADII } from "../../backend/src/domain.mjs";
 import { START } from "../src/start-text.ts";
 import { understand } from "../src/heard.ts";
 import { findCities, findHospitals } from "../src/search.ts";
 
 const hindi = /[\u0900-\u097F]/;
+
+test("live map and both languages show the full search distance when donors run out", () => {
+  for (const [rare, radii] of [[false, RADII], [true, RARE_RADII]]) {
+    for (const radius of [null, radii[0]]) {
+      const km = searchRadius({ rare, status: "none_left", radius });
+      assert.equal(km, radii.at(-1));
+      for (const t of Object.values(FAMILY)) assert.ok(t.noneLeft(km).includes(String(km)));
+    }
+  }
+  assert.equal(searchRadius({ rare: false, status: "asking", radius: 10 }), 10);
+});
 
 test("every history line of a real request has Hindi", async () => {
   const s = createService({ store: memoryStore(), startWaves: async () => {} });

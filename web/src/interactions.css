@@ -1,0 +1,126 @@
+/* Individual transforms leave the entrance, navigation and selection animations intact. */
+@media screen {
+  :root {
+    --glide: cubic-bezier(.2,.75,.24,1);
+    --raised: 0 3px 7px -4px #5010281c, 0 14px 30px -15px #68102736;
+  }
+  .landing-links button { position: relative; }
+  .landing-links button::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 4px;
+    height: 2px;
+    background: var(--red);
+    border-radius: 2px;
+    scale: 0 1;
+    transform-origin: left;
+    pointer-events: none;
+  }
+  .landing-links button:focus-visible::after { scale: 1; }
+  .page .btn.main:focus-visible, .page .btn.main:enabled:active {
+    box-shadow: inset 0 1px #ffffff40, 0 6px 18px -6px #a9063059;
+  }
+  .page a.card:focus-visible, .choices input:focus-visible + span { border-color: var(--red); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(button, .btn, .steps a, a.card, a.row, a.link, summary, .choices label > span),
+  .top nav a, .drop-intro button {
+    transition: translate .24s var(--glide), scale .2s var(--glide),
+      box-shadow .26s ease, border-color .2s ease, background-color .2s ease,
+      color .18s ease;
+  }
+  :is(a, button, summary) > svg, .step-icon, .role-number, a.row .badge,
+  .card > strong, .card::after, .steps a::after, .landing-links button::after {
+    transition: translate .28s var(--glide), scale .28s var(--glide), rotate .35s var(--glide),
+      color .2s ease, box-shadow .25s ease, background-color .25s ease, transform .25s ease;
+  }
+  .hub .steps a::before { transition: scale .55s var(--glide); }
+  .page .field input, .page :is(.panel, .row, dl > div, .turns li) {
+    transition: box-shadow .25s ease, border-color .2s ease, background-color .2s ease;
+  }
+  .page p a:not(.btn) { transition: color .2s ease, text-underline-offset .2s ease; }
+  .brand svg { transform-origin: 50% 60%; }
+  .brand:focus-visible svg { animation: heartbeat-icon .52s ease-out; }
+  .start .actions .main:focus-visible svg, .drop-intro button:focus-visible svg { translate: 4px 0; }
+  .link:focus-visible svg { translate: -3px 0; }
+  :is(.card, .steps a):focus-visible::after { translate: 3px 0; }
+  .tick input { transition: scale .18s var(--glide); }
+  .tick input:active:enabled { scale: .9; }
+}
+
+@keyframes heartbeat-icon {
+  30% { scale: 1.11; }
+  54% { scale: .98; }
+  74% { scale: 1.05; }
+}
+
+/* A fine highlight travels across the primary action once per hover. */
+@media screen and (hover: hover) and (pointer: fine) {
+  .page .btn.main:not(:disabled):hover {
+    box-shadow: inset 0 1px #ffffff59, 0 10px 24px -8px #ab00296b;
+  }
+  :is(.lang, .signout, .motion-toggle, .drop-intro button, .btn:not(.main)):not(:disabled):hover {
+    box-shadow: var(--raised);
+    border-color: #c48d99;
+  }
+  .landing-links button:hover::after { scale: 1; }
+  .page a.card:not([aria-current]):hover, .hub .steps a:not(.next):hover {
+    border-color: #e5a1ae;
+    box-shadow: var(--raised);
+  }
+  .hub .steps a.next:hover { box-shadow: 0 16px 34px -12px #92012988; }
+  .page a.card:hover::after, .page a.row:hover b, .page p a:not(.btn):hover, .link:enabled:hover {
+    color: var(--red);
+  }
+  .page p a:not(.btn):hover { text-underline-offset: .25em; }
+  .page .row:hover, .turns li:not(.next):hover { background-color: #ce102f06; }
+  .results .panel:hover, .results > dl > div:hover, .desk dl > div:hover {
+    box-shadow: inset 0 0 0 1px #ce102f26, 0 5px 15px -10px #6810272b;
+  }
+  .start summary:hover .step-icon { box-shadow: 0 0 0 5px #ce102f0a; }
+  .page .field input:enabled:hover:not(:focus) { border-color: #aa5866; }
+}
+
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn.main { position: relative; overflow: clip; }
+  .btn.main::before {
+    content: "";
+    position: absolute;
+    inset: 0 -90%;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 40%, #ffffff25 50%, transparent 60%);
+    transform: translateX(-32.143%);
+    transition: transform .55s var(--glide);
+  }
+  .btn.main:not(:disabled):hover::before { transform: translateX(32.143%); }
+  button:enabled:not(.link, .landing-links button):hover, a.btn:hover,
+  .choices label:hover input:enabled + span { translate: 0 -2px; }
+  .page a.card:hover, .hub .steps a:hover { translate: 0 -3px; }
+  .hub .steps a:hover::before { scale: 1.12; }
+  .hub .steps a:hover .illustration { translate: 0 -4px; rotate: 4deg; }
+  .brand:hover svg, .top nav a:first-child:hover svg { animation: heartbeat-icon .52s ease-out; }
+  .top nav a:not(:first-child):hover svg, .more .card:hover svg,
+  .start summary:hover .step-icon { translate: 0 -2px; scale: 1.08; }
+  .start summary:hover > svg, .units button:enabled:hover svg { scale: 1.15; }
+  .groups button:enabled:hover svg { translate: 0 -2px; scale: 1.12; }
+  .card:hover > strong, .steps a:hover .role-number, a.row:hover .badge { scale: 1.05; }
+  :is(.card, .steps a):hover::after, .start .actions .main:enabled:hover svg,
+  .drop-intro button:hover svg { translate: 4px 0; }
+  .link:not(:disabled):hover svg { translate: -3px 0; }
+  .motion-toggle:hover svg { scale: 1.12; }
+}
+
+/* Short press feedback on both touch screens and desktop. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(button:enabled, a.btn, .top nav a, .choices label > input:enabled + span):active,
+  .choices label:active input:enabled + span {
+    scale: .975;
+    transition-duration: 80ms;
+  }
+  .page a.card:active, .hub .steps a:active, a.row:active {
+    scale: .99;
+    transition-duration: 90ms;
+  }
+  summary:active > svg, .brand:active svg { scale: .92; }
+}

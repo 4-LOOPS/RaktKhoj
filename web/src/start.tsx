@@ -2,13 +2,13 @@ import { call, useAction, useData, type City, type Overview } from "./api";
 import { CityPicker } from "./city-picker";
 import { FAMILY } from "./family-text";
 import { START } from "./start-text";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Currents, Masthead, Blood, ErrorNote, Icon, Loading, useLang } from "./ui";
 import { Ruby } from "./ruby";
 import { Illustration } from "./illustration";
 import "./landing.css";
 
-function Signal({ labels }: { labels: typeof START.en }) {
+const Signal = memo(function Signal({ labels }: { labels: typeof START.en }) {
   const [paused, setPaused] = useState(false);
   return (
     <div className={paused ? "signal paused" : "signal"}>
@@ -33,7 +33,7 @@ function Signal({ labels }: { labels: typeof START.en }) {
       </button>
     </div>
   );
-}
+});
 
 const LAST = "rakt-radar-demo";
 const remembered = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
