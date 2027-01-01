@@ -96,6 +96,7 @@ export function Start() {
             <a href="#/donor">{lang === "hi" ? "डोनर लॉगिन" : "Donor Login"}</a>
             <button className="link" onClick={choose} disabled={busy}>{busy ? t.ready : lang === "hi" ? "डेमो मोड" : "Demo Mode"}</button>
             <a href="#/dashboards">{lang === "hi" ? "डेमो डैशबोर्ड" : "Demo dashboards"}</a>
+            <a href="#/admin">{lang === "hi" ? "एडमिन लॉगिन" : "Admin Login"}</a>
           </nav>}
           <ErrorNote>{error && donor.error(error)}</ErrorNote>
           <p className="quiet">

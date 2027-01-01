@@ -23,6 +23,7 @@ export function viewerFrom(claims) {
     // Live mode: groups named after a real hospital or blood bank, such as "h-way-158038115".
     places: groups.filter((g) => /^[hb]-(node|way|relation)-\d+$/.test(g)), sub: claims.sub ?? null,
     username: claims["cognito:username"] ?? claims.username ?? null, email: claims.email ?? null,
+    admin: groups.includes("admins"), // the Rakt Radar team
   };
 }
 
@@ -41,6 +42,8 @@ const liveRoutes = (l) => [
   ["GET", "/live/mine", (_, __, ___, who) => l.mine(who)],
   ["GET", "/live/apply", (_, __, ___, who) => l.myApplications(who)],
   ["POST", "/live/apply", (_, b, __, who) => l.applyStaff(who, b)],
+  ["GET", "/live/admin/applications", (_, __, ___, who) => l.adminApplications(who)],
+  ["POST", "/live/admin/applications/decide", (_, b, __, who) => l.decideApplication(who, b)],
   ["GET", `/live/desk/${ID}`, ([id], _, __, who) => l.staffView(who, id)],
   ["POST", "/live/desk", (_, b, __, who) => l.createRequest(who, b)],
   ["POST", `/live/desk/${ID}/message`, ([id], b, __, who) => l.staffMessage(who, id, b)],

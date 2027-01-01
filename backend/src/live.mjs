@@ -51,7 +51,11 @@ const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !
  * @param tell   optional Telegram sender for live donors who linked a chat
  * @param outreach "off" | "inbox" | "on"
  */
-export function createLive({ store, push, now = Date.now, outreach = "off", startWaves = async () => {}, waitSeconds = 300, tell, validSubscription = subscriptionOf }) {
+/**
+ * @param grant  optional async ({ username, group, description }): adds a staff account to a place's group.
+ *               Only the admin page calls it, and never for the admins group itself.
+ */
+export function createLive({ store, push, now = Date.now, outreach = "off", startWaves = async () => {}, waitSeconds = 300, tell, validSubscription = subscriptionOf, grant }) {
   if (!OUTREACH.includes(outreach)) outreach = "off";
   const iso = (ms = now()) => new Date(ms).toISOString();
   const today = () => indiaDate(now());
@@ -220,6 +224,41 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     if (!viewer?.sub) fail(401, "Please sign in.");
     const rows = (await store.list("LIVE#APPLY")).filter((r) => r.sub === viewer.sub);
     return { applications: rows.map((r) => ({ placeId: r.placeId, placeName: r.placeName, kind: r.kind, status: r.status, reason: r.reason ?? null, at: r.at })) };
+  }
+
+  // ---- The Rakt Radar team (the "admins" staff group): check join requests and give access ----
+  const DEMO_PLACES = ["city", "lakeside"];
+  function mustBeAdmin(viewer) {
+    if (!viewer?.sub) fail(401, "Please sign in.");
+    if (!viewer.admin) fail(403, "Only the Rakt Radar team can open this page.");
+  }
+  async function adminApplications(viewer) {
+    mustBeAdmin(viewer);
+    const rows = (await store.list("LIVE#APPLY")).sort((a, b) => b.at.localeCompare(a.at));
+    return { applications: rows.map((r) => ({
+      id: r.sk, name: r.name, role: r.role, phone: r.phone, email: r.email ?? null, registration: r.registration ?? null, note: r.note ?? null,
+      placeId: r.placeId, placeName: r.placeName, kind: r.kind, city: PLACE.get(r.placeId)?.city ?? null,
+      status: r.status, reason: r.reason ?? null, at: r.at, decidedAt: r.decidedAt ?? null,
+    })) };
+  }
+  async function decideApplication(viewer, { id, action, reason } = {}) {
+    mustBeAdmin(viewer);
+    const row = typeof id === "string" ? await store.get("LIVE#APPLY", id) : null;
+    if (!row) fail(404, "This request was not found.");
+    if (row.status !== "waiting") fail(409, "This request was already decided.");
+    const decided = { decidedAt: iso(), decidedBy: hash(viewer.sub) };
+    if (action === "approve") {
+      // Only a real place or a demo hospital. The admins group can never be given from the website.
+      if (!PLACE.has(row.placeId) && !DEMO_PLACES.includes(row.placeId)) fail(400, "This place is not on the list.");
+      if (!grant) fail(503, "Approving from the website is not set up here. Use backend/dev/staff-requests.mjs.");
+      await grant({ username: row.username ?? row.sub, group: row.placeId, description: row.placeName });
+      await store.transact([{ pk: row.pk, sk: row.sk, set: { status: "approved", ...decided } }, audit(viewer.sub, "approve-staff", row.placeId)]);
+    } else if (action === "reject") {
+      const why = text(reason, 200);
+      if (!why) fail(400, "Give a reason, so the person knows why.");
+      await store.transact([{ pk: row.pk, sk: row.sk, set: { status: "rejected", reason: why, ...decided } }, audit(viewer.sub, "reject-staff", row.placeId)]);
+    } else fail(400, "Unknown action.");
+    return adminApplications(viewer);
   }
 
   async function loadRequest(id) {
@@ -879,7 +918,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
 
   return {
     info, cities, nearby, searchPlaces, banksFor, createRequest,
-    queue, mine, applyStaff, myApplications, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
+    queue, mine, applyStaff, myApplications, adminApplications, decideApplication, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,
     ask, check, invitation, shown, respond, onTheWay, staffMessage, donorMessages, donorMessage, setPlace,
     _direction: roughDirection,

@@ -120,6 +120,7 @@ The brief asks for this: a hospital needs blood, willing donors nearby are asked
 
 
 - **Staff:** anyone can make a staff account (email, password and an authenticator app). It opens nothing until the team adds it to a place's group. After signing in, a new account sees "Ask to join your hospital" and picks the place. The team checks by calling the place's own number, then runs `node backend/dev/staff-requests.mjs list`, `approve <number>` or `reject <number> "reason"`. The script uses the owner's AWS CLI sign-in; the website has no power to grant access. The two demo hospitals can be asked for too.
+- **Admin page (`#/admin`, "Admin Login" on the homepage):** the team approves or refuses join requests there instead of in the terminal. Only staff accounts in the `admins` group can open it; the backend checks every call. Approving adds the person to that place's group (the API function may create groups and add users in the staff pool, nothing else), and it never gives the `admins` group. The owner adds themselves once, from the terminal: `node backend/dev/staff-requests.mjs make-admin <email>`, then signs out and in again. The terminal commands still work.
 
 ## Backups
 

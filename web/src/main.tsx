@@ -19,6 +19,7 @@ import { ErrorNote, Icon, clock, useLang } from "./ui";
 import { DropIntro } from "./drop-intro";
 import { DonorCertificate, DonorHome, DonorRequest } from "./donor-live";
 import { LiveDesk, StockPage } from "./desk-live";
+import { AdminPage } from "./admin";
 import "./live.css";
 import "./style.css";
 import "./motion.css";
@@ -88,6 +89,7 @@ function App({ problem }: { problem: string }) {
   if (area === "donor" && run === "request" && view) screen = <DonorRequest key={view} id={view} />;
   else if (area === "donor" && run === "certificate" && view) screen = <DonorCertificate index={Number(view)} />;
   else if (area === "donor") screen = <DonorHome view={run} />;
+  else if (area === "admin") screen = <AdminPage />;
   else if (area === "hospital-desk") screen = <LiveDesk key={run ?? "queue"} id={run} />;
   else if (area === "stock") screen = <StockPage bankId={run} />;
   else if (area === "a" && run && view === "certificate") screen = <Certificate key={run} code={run} />;

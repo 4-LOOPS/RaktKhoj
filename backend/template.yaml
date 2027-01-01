@@ -205,6 +205,11 @@ Resources:
     Type: AWS::Cognito::UserPoolGroup
     Properties: { UserPoolId: !Ref StaffPool, GroupName: lakeside, Description: Lakeside Clinic }
 
+  # The Rakt Radar team. Only the owner adds people here, from the terminal (staff-requests.mjs make-admin).
+  AdminStaff:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref StaffPool, GroupName: admins, Description: Rakt Radar team (approves staff) }
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -219,10 +224,15 @@ Resources:
           REMINDERS: !Ref Reminders
           REMINDER_ARN: !GetAtt ReminderFunction.Arn
           REMINDER_ROLE: !GetAtt ReminderRole.Arn
+          STAFF_POOL: !Ref StaffPool
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - StepFunctionsExecutionPolicy: { StateMachineName: !GetAtt Workflow.Name }
         - Statement:
+            # The admin page approves staff. The code never gives the admins group.
+            - Effect: Allow
+              Action: [cognito-idp:CreateGroup, cognito-idp:AdminAddUserToGroup]
+              Resource: !GetAtt StaffPool.Arn
             - Effect: Allow
               Action: [scheduler:CreateSchedule, scheduler:DeleteSchedule]
               Resource: !Sub "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/${Reminders}/*"

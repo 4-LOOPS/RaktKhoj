@@ -43,6 +43,8 @@ const telegram = createTelegram({ service, store, webUrl: "http://localhost:5173
 // Live mode on this computer: outreach "inbox" by default, so nothing leaves the machine.
 const live = createLive({
   store, outreach: process.env.LIVE_OUTREACH ?? "inbox", waitSeconds,
+  // Practice accounts have fixed groups, so approving here only records the decision.
+  grant: async ({ username, group }) => console.log(`(practice) would add ${username} to ${group}`),
   push: process.env.LOCAL_PUSH_SUBJECT ? createPush(store, process.env.LOCAL_PUSH_SUBJECT) : undefined,
   startWaves: async (input) => {
     const step = async (state) => {

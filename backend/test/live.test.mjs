@@ -348,3 +348,43 @@ test("staff who made their own account can ask to join, but get no access until 
   assert.equal(row.username, "new-1");
   assert.equal((await call("POST", "/staff/live/apply", { placeId: "city", name: "Neha", role: "Friend trying the demo", phone: "011 2575 0000" }, newStaff)).status, 200);
 });
+
+test("only the team's admins can see and decide join requests, and approving adds the person to that place", async () => {
+  const store = memoryStore();
+  const granted = [];
+  const live = createLive({ store, outreach: "inbox", grant: async (g) => { granted.push(g); } });
+  const route = createRouter(createService({ store, startWaves: async () => {} }), { live });
+  const call = (method, path, body, claims) => route({ method, path, body: body && JSON.stringify(body), claims, ip: "9.9.9.9" });
+  const admin = { sub: "team-1", "cognito:groups": "[admins]" };
+  const newStaff = { sub: "new-1", "cognito:username": "new-1", email: "n@hospital.test" };
+  const apply = (placeId) => call("POST", "/staff/live/apply", { placeId, name: "Neha", role: "Nurse", phone: "011 2575 0000" }, newStaff);
+  await apply(GANGA_RAM);
+  await apply(OTHER);
+  assert.equal((await call("GET", "/live/admin/applications")).status, 401);
+  assert.equal((await call("GET", "/staff/live/admin/applications", null, newStaff)).status, 403, "ordinary staff cannot open it");
+  assert.equal((await call("GET", "/staff/live/admin/applications", null, { sub: "s", "cognito:groups": `[${GANGA_RAM}]` })).status, 403);
+  const list = (await call("GET", "/staff/live/admin/applications", null, admin)).body.applications;
+  assert.equal(list.length, 2);
+  const [first, second] = [list.find((a) => a.placeId === GANGA_RAM), list.find((a) => a.placeId === OTHER)];
+  assert.equal(first.city, "Delhi");
+  const decide = (body, who = admin) => call("POST", "/staff/live/admin/applications/decide", body, who);
+  assert.equal((await decide({ id: first.id, action: "approve" }, newStaff)).status, 403, "nobody approves themselves");
+  assert.equal((await decide({ id: first.id, action: "approve" })).status, 200);
+  assert.deepEqual(granted, [{ username: "new-1", group: GANGA_RAM, description: hospital.name }]);
+  assert.equal((await decide({ id: first.id, action: "approve" })).status, 409, "decided once");
+  assert.equal((await decide({ id: second.id, action: "reject" })).status, 400, "a reason is needed");
+  const after = (await decide({ id: second.id, action: "reject", reason: "The hospital did not know this person" })).body.applications;
+  assert.deepEqual(after.map((a) => [a.placeId, a.status]).sort(), [[GANGA_RAM, "approved"], [OTHER, "rejected"]].sort());
+  assert.equal((await call("GET", "/staff/live/apply", null, newStaff)).body.applications.find((a) => a.placeId === OTHER).reason, "The hospital did not know this person");
+  assert.equal((await decide({ id: "nope", action: "approve" })).status, 404);
+  assert.equal(granted.length, 1);
+});
+
+test("without a way to grant access, approving from the website is refused and nothing changes", async () => {
+  const live = createLive({ store: memoryStore(), outreach: "inbox" });
+  await live.applyStaff({ sub: "n" }, { placeId: GANGA_RAM, name: "N", role: "Nurse", phone: "011 2575 0000" });
+  const admin = { sub: "a", admin: true };
+  const [row] = (await live.adminApplications(admin)).applications;
+  await assert.rejects(live.decideApplication(admin, { id: row.id, action: "approve" }), { status: 503 });
+  assert.equal((await live.adminApplications(admin)).applications[0].status, "waiting");
+});

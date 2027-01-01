@@ -11,7 +11,7 @@ import { createLive } from "./live.mjs";
 
 const {
   TABLE, WORKFLOW, TOPIC, WEB_URL = "", TEAM_KEY = "", WAIT_SECONDS = "20", N8N_URL = "", N8N_KEY = "", TELEGRAM_BOT = "",
-  REMINDERS = "", REMINDER_ARN = "", REMINDER_ROLE = "", LIVE_OUTREACH = "off",
+  REMINDERS = "", REMINDER_ARN = "", REMINDER_ROLE = "", LIVE_OUTREACH = "off", STAFF_POOL = "",
 } = process.env;
 const sfn = new SFNClient({});
 const scheduler = new SchedulerClient({});
@@ -63,8 +63,17 @@ const service = createService({
   })),
 });
 // Live mode: permanent donors and real requests. Demo runs never reach it.
+// The admin page approves staff by adding them to their place's group. Loaded only when used.
+async function grant({ username, group, description }) {
+  if (!STAFF_POOL || group === "admins") throw new Error("Not allowed.");
+  const { AdminAddUserToGroupCommand, CognitoIdentityProviderClient, CreateGroupCommand } = await import("@aws-sdk/client-cognito-identity-provider");
+  const cognito = new CognitoIdentityProviderClient({});
+  try { await cognito.send(new CreateGroupCommand({ UserPoolId: STAFF_POOL, GroupName: group, Description: String(description).slice(0, 2048) })); }
+  catch (e) { if (e.name !== "GroupExistsException") throw e; }
+  await cognito.send(new AdminAddUserToGroupCommand({ UserPoolId: STAFF_POOL, Username: username, GroupName: group }));
+}
 const live = createLive({
-  store, outreach: LIVE_OUTREACH, waitSeconds: 300,
+  store, outreach: LIVE_OUTREACH, waitSeconds: 300, grant,
   push: WEB_URL.startsWith("https://") ? createPush(store, WEB_URL) : undefined,
   startWaves: (input) => sfn.send(new StartExecutionCommand({
     stateMachineArn: WORKFLOW, name: `live-${input.requestId}-${input.starts}`, input: JSON.stringify(input),

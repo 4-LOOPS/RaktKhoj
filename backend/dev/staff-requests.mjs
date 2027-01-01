@@ -4,6 +4,7 @@
 //   node backend/dev/staff-requests.mjs list
 //   node backend/dev/staff-requests.mjs approve <number from the list>
 //   node backend/dev/staff-requests.mjs reject <number from the list> "reason"
+//   node backend/dev/staff-requests.mjs make-admin <email>   (lets that staff account open the admin page)
 //
 // Before approving, call the hospital's own published number and check that this person works there.
 import { execFileSync } from "node:child_process";
@@ -63,7 +64,11 @@ if (command === "list" || !command) {
   if (!reason) { console.error('Give a reason, in quotes.'); process.exit(1); }
   mark(row, "rejected", reason.slice(0, 200));
   console.log(`Refused: ${row.name} for ${row.placeName}.`);
+} else if (command === "make-admin") {
+  if (!number?.includes("@")) { console.error("Give the email of an existing staff account."); process.exit(1); }
+  aws("cognito-idp", "admin-add-user-to-group", { UserPoolId: poolId, Username: number, GroupName: "admins" });
+  console.log(`${number} can now open the admin page after signing in again.`);
 } else {
-  console.error("Use: list, approve <number>, or reject <number> \"reason\"");
+  console.error("Use: list, approve <number>, reject <number> \"reason\", or make-admin <email>");
   process.exit(1);
 }
