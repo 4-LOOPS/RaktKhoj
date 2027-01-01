@@ -3,7 +3,7 @@ import type { Lang } from "./donor-text";
 const en = {
   title: "Become a donor",
   lead: "We ask you only when someone nearby needs your blood group. You can say no, pause or delete yourself at any time.",
-  demo: "This is a demo. Use a made-up name. We do not ask for a phone number or an address.",
+  demo: "This uses sample data. Use a made-up name. We do not ask for a phone number or an address.",
   name: "First name (made up)",
   group: "Blood group",
   bombay: "My blood group report says Bombay (Oh). This rare group is kept only for Bombay patients.",
@@ -31,18 +31,18 @@ const en = {
   turns: "Your turns", noTurns: "You have no turns now.",
   turn: (date: string, hospital: string) => `Give blood by ${date} at ${hospital}`, cannot: "I cannot make this turn",
   connect: "Connect Telegram", disconnect: "Disconnect Telegram", connected: "Connected. We will ask you in Telegram if you are chosen.",
-  connectHelp: "Get requests on your own phone. We save your Telegram chat number with this demo, for up to 24 hours. Your answers pass through Telegram, so use made-up ones.",
+  connectHelp: "Get requests on your own phone. We save your Telegram chat number with this sample desk, for up to 24 hours. Your answers pass through Telegram, so use made-up ones.",
   openTelegram: "Open Telegram", openHelp: "Press Start in the chat. The link works once, for 15 minutes. If it stops working, reload this page.",
   settings: "Your settings", pause: "Pause", resume: "Start asking me again",
   remove: "Delete me", removeSure: "Delete yourself from the list? If you said yes to a request, the hospital will be told you cannot come. You cannot undo this.",
   gone: "You have been deleted", goneMore: "Your name and details have been removed. Thank you for your help.",
-  back: "Back to the demo",
+  back: "Back to the steps",
 };
 
 const hi: typeof en = {
   title: "रक्तदाता बनें",
   lead: "जब आस-पास किसी को आपके ब्लड ग्रुप की ज़रूरत होगी, तभी हम आपसे पूछेंगे। आप कभी भी मना कर सकते हैं, रुक सकते हैं या अपना नाम हटा सकते हैं।",
-  demo: "यह एक डेमो है। कोई काल्पनिक नाम लिखें। हम फ़ोन नंबर या पता नहीं पूछते।",
+  demo: "यहाँ नमूना डेटा है। कोई काल्पनिक नाम लिखें। हम फ़ोन नंबर या पता नहीं पूछते।",
   name: "पहला नाम (काल्पनिक)",
   group: "ब्लड ग्रुप",
   bombay: "मेरी ब्लड ग्रुप रिपोर्ट में बॉम्बे (Oh) लिखा है। यह दुर्लभ ग्रुप सिर्फ़ बॉम्बे ग्रुप वाले मरीज़ों के लिए रखा जाता है।",
@@ -70,12 +70,12 @@ const hi: typeof en = {
   turns: "आपकी बारी", noTurns: "अभी आपकी कोई बारी नहीं है।",
   turn: (date, hospital) => `${date} तक ${hospital} में रक्तदान करें`, cannot: "इस बार मेरा आना नहीं हो पाएगा",
   connect: "Telegram जोड़ें", disconnect: "Telegram हटाएँ", connected: "Telegram जुड़ गया है। चुने जाने पर हम आपसे वहीं पूछेंगे।",
-  connectHelp: "ज़रूरत का संदेश अपने फ़ोन पर पाएँ। हम आपका Telegram चैट नंबर इस डेमो के साथ 24 घंटे तक सेव रखते हैं। आपके जवाब Telegram से होकर जाते हैं, इसलिए काल्पनिक जवाब दें।",
+  connectHelp: "ज़रूरत का संदेश अपने फ़ोन पर पाएँ। हम आपका Telegram चैट नंबर इस नमूना डेस्क के साथ 24 घंटे तक सेव रखते हैं। आपके जवाब Telegram से होकर जाते हैं, इसलिए काल्पनिक जवाब दें।",
   openTelegram: "Telegram खोलें", openHelp: "चैट में Start दबाएँ। यह लिंक 15 मिनट तक और एक ही बार काम करता है। काम न करे, तो यह पेज फिर से खोलें।",
   settings: "आपकी सेटिंग", pause: "कुछ समय के लिए रोकें", resume: "फिर से पूछना शुरू करें",
   remove: "मेरी जानकारी हटाएँ", removeSure: "सूची से अपनी जानकारी हटाएँ? अगर आपने किसी ज़रूरत के लिए हाँ कहा है, तो अस्पताल को बता दिया जाएगा कि आपका आना नहीं हो पाएगा। इसे बदला नहीं जा सकेगा।",
   gone: "आपकी जानकारी हटा दी गई है", goneMore: "आपका नाम और जानकारी हटा दी गई है। मदद के लिए धन्यवाद।",
-  back: "डेमो पर वापस",
+  back: "चरणों पर वापस",
 };
 
 export const JOIN: Record<Lang, typeof en> = { en, hi };

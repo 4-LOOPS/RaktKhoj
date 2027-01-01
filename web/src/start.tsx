@@ -184,8 +184,10 @@ export function Hub({ run }: { run: string }) {
   const latest = data.requests[0];
   const base = `#/d/${run}`;
   const steps = [
-    { icon: "hospital", who: t.tabs.hospital, text: t.steps.ask, href: `${base}/ask`, done: Boolean(latest) },
-    { icon: "hospital", who: t.tabs.hospital, text: t.steps.hospital, href: `${base}/hospital`, done: Boolean(latest && latest.status !== "waiting" && latest.status !== "cancelled") },
+    // One hospital step: make the request, then confirm it on the desk so donors are asked.
+    { icon: "hospital", who: t.tabs.hospital, text: t.steps.ask,
+      href: !latest || latest.status === "cancelled" ? `${base}/ask` : latest.status === "waiting" ? `${base}/hospital/${latest.id}` : `${base}/hospital`,
+      done: Boolean(latest && latest.status !== "waiting" && latest.status !== "cancelled") },
     { icon: "phone", who: t.tabs.donors, text: t.steps.donors, href: `${base}/donors`, done: Boolean(latest && latest.accepted >= latest.target) },
   ] as const;
   const next = steps.findIndex((s) => !s.done);

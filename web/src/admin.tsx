@@ -81,7 +81,7 @@ function Waiting({ a, onDone }: { a: Application; onDone: () => void }) {
     <div className="place-card stack">
       <div>
         <b>{a.name}</b> · {a.role}
-        <p>{a.placeName}{a.city && `, ${a.city}`} <span className="quiet">({a.kind === "bank" ? "blood bank" : a.kind === "demo" ? "demo hospital" : "hospital"})</span></p>
+        <p>{a.placeName}{a.city && `, ${a.city}`} <span className="quiet">({a.kind === "bank" ? "blood bank" : a.kind === "demo" ? "sample-desk hospital" : "hospital"})</span></p>
         <dl className="facts">
           <dt>Work phone they gave</dt><dd><a href={`tel:${a.phone}`}>{a.phone}</a></dd>
           <dt>Email</dt><dd>{a.email ?? "—"}</dd>
@@ -90,7 +90,7 @@ function Waiting({ a, onDone }: { a: Application; onDone: () => void }) {
           <dt>Asked</dt><dd>{when(a.at)}</dd>
         </dl>
         {a.kind !== "demo" && <a className="link" href={lookUp(a)} target="_blank" rel="noreferrer">Find {a.placeName}'s own phone number</a>}
-        {a.kind === "demo" && <p className="quiet">A demo hospital: there is nobody to call. Approve only someone you know.</p>}
+        {a.kind === "demo" && <p className="quiet">A sample-desk hospital: there is nobody to call. Approve only someone you know.</p>}
       </div>
       <div className="choices-row">
         <button className="btn" disabled={act.busy}

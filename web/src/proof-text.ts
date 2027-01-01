@@ -1,7 +1,7 @@
 // The words of the proof page, in English and Hindi.
 export const PROOF_TEXT = {
   en: {
-    back: "Back to the demo",
+    back: "Back to the steps",
     title: "Asking a few at a time, against calling everyone",
     lead: (requests: number, donors: number) => `We ran ${requests} invented requests on an invented city of ${donors} donors, both ways, with the same people giving the same answers. These are not results from real patients.`,
     yes: "Donors who say yes", miss: "Donors who never answer",
@@ -22,7 +22,7 @@ export const PROOF_TEXT = {
     loading: "Working it out…",
   },
   hi: {
-    back: "डेमो पर वापस जाएँ",
+    back: "चरणों पर वापस जाएँ",
     title: "एक बार में कुछ लोगों से पूछना, बनाम सबको फ़ोन करना",
     lead: (requests: number, donors: number) => `हमने ${donors} काल्पनिक रक्तदाताओं वाले एक काल्पनिक शहर में ${requests} काल्पनिक अनुरोध दोनों तरीकों से चलाए। दोनों में वही लोग वही जवाब देते हैं। ये असली मरीज़ों के नतीजे नहीं हैं।`,
     yes: "हाँ कहने वाले रक्तदाता", miss: "कभी जवाब न देने वाले रक्तदाता",

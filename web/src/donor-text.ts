@@ -38,14 +38,14 @@ const en = {
   seeCertificate: "See my thank-you certificate",
   reminder: (date: string, sent: boolean, telegram: boolean) => sent
     ? `Reminder sent: you can give blood again from ${date}.${telegram ? " It went to your Telegram." : ""}`
-    : `We will remind you that you can give again from ${date}.${telegram ? " It will come on Telegram." : ""} In the demo, the reminder comes 2 minutes after the donation.`,
+    : `We will remind you that you can give again from ${date}.${telegram ? " It will come on Telegram." : ""} Here, the reminder comes 2 minutes after the donation.`,
   certificate: {
     title: "Thank you for giving blood",
     body: (hospital: string, date: string) => `gave blood at ${hospital} on ${date}, freely and without payment.`,
-    sample: "Sample certificate from a demo. The donor and donation are fictional.",
+    sample: "Sample certificate. The donor and donation are fictional.",
     print: "Print or save as PDF", back: "Back", none: "There is no certificate for this message",
   },
-  allDonors: "Back to all donors (demo)",
+  allDonors: "Back to all donors",
   error: (message: string) => message,
   today: "today",
   tomorrow: "tomorrow",
@@ -63,7 +63,7 @@ const en = {
 
 const hi: typeof en = {
   locale: "hi-IN",
-  messageFor: (name, group) => `${name}, ${group} के लिए संदेश (सिर्फ़ डेमो)`,
+  messageFor: (name, group) => `${name}, ${group} के लिए संदेश (सिर्फ़ नमूना)`,
   need: (group, km) => `करीब ${km} किमी दूर ${group} खून चाहिए`,
   details: (units, hospital, by) => `${hospital} में एक मरीज़ को ${by} तक ${units} यूनिट खून चाहिए। अस्पताल ने इसकी पुष्टि की है।`,
   yes: "हाँ, मैं तैयार हूँ",
@@ -91,14 +91,14 @@ const hi: typeof en = {
   seeCertificate: "मेरा धन्यवाद प्रमाणपत्र देखें",
   reminder: (date, sent, telegram) => sent
     ? `याद दिला दिया गया: आप ${date} से फिर रक्तदान कर सकते हैं।${telegram ? " यह संदेश आपके Telegram पर गया।" : ""}`
-    : `हम आपको याद दिलाएँगे कि आप ${date} से फिर रक्तदान कर सकते हैं।${telegram ? " यह संदेश Telegram पर आएगा।" : ""} डेमो में यह संदेश रक्तदान के 2 मिनट बाद आता है।`,
+    : `हम आपको याद दिलाएँगे कि आप ${date} से फिर रक्तदान कर सकते हैं।${telegram ? " यह संदेश Telegram पर आएगा।" : ""} यहाँ यह संदेश रक्तदान के 2 मिनट बाद आता है।`,
   certificate: {
     title: "रक्तदान के लिए धन्यवाद",
     body: (hospital, date) => `ने ${date} को ${hospital} में बिना किसी भुगतान के, अपनी इच्छा से रक्तदान किया।`,
-    sample: "यह डेमो का नमूना प्रमाणपत्र है। रक्तदाता और रक्तदान काल्पनिक हैं।",
+    sample: "यह नमूना प्रमाणपत्र है। रक्तदाता और रक्तदान काल्पनिक हैं।",
     print: "प्रिंट करें या PDF बनाएँ", back: "वापस", none: "इस संदेश का कोई प्रमाणपत्र नहीं है",
   },
-  allDonors: "सभी रक्तदाताओं पर वापस (डेमो)",
+  allDonors: "सभी रक्तदाताओं पर वापस",
   error: () => "कुछ गड़बड़ हुई। इंटरनेट और तारीख जाँचें, फिर कोशिश करें।",
   today: "आज",
   tomorrow: "कल",

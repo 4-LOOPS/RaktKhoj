@@ -17,7 +17,7 @@ const en = {
   levels: "Your place is saved. If you know them from a recent test report, you can add these. Only the hospital's staff will use them. You can skip this.",
   hb: "Haemoglobin (g/dL)", platelets: "Platelets (per µL)", wbc: "WBC (per µL)", skip: "Skip",
   certificate: "Have you given blood before? You can choose a photo or PDF of your donation certificate. You can skip this.",
-  choose: "Choose a file", file: "In this demo the file stays on your phone and is not sent. Please do not use a real certificate.", tooBig: "Choose a photo or PDF smaller than 5 MB.",
+  choose: "Choose a file", file: "Here the file stays on your phone and is not sent. Please do not use a real certificate.", tooBig: "Choose a photo or PDF smaller than 5 MB.",
   send: "Send", sending: "Sending…",
   said: { answered: "Answered privately", given: "Shared", certificate: "Certificate chosen", skipped: "Skipped", weightOk: "45 kg or more", weightLow: "Less than 45 kg", never: "No" },
   low: "Your haemoglobin is below 12.5 g/dL, which blood centres usually need. Please call the centre before you travel. They will test it again and decide.",
@@ -33,13 +33,13 @@ const en = {
     other: "Thank you. This request is settled.",
   },
   see: "See my thank-you certificate",
-  more: "Directions, on the way, or cannot come", back: "Back to all donors (demo)",
+  more: "Directions, on the way, or cannot come", back: "Back to all donors",
   error: (m: string) => m, today: "today", tomorrow: "tomorrow",
 };
 
 const hi: typeof en = {
   locale: "hi-IN",
-  title: "WhatsApp का नमूना", sample: "सिर्फ़ डेमो। कोई असली संदेश नहीं जाता।",
+  title: "WhatsApp का नमूना", sample: "सिर्फ़ नमूना। कोई असली संदेश नहीं जाता।",
   realTitle: "क्या आप मदद कर सकते हैं?", realSample: "यह एक टेस्ट है और जानकारी काल्पनिक है।",
   hello: (c, by) => `नमस्ते ${c.name}। आपसे करीब ${c.km} किमी दूर ${plain(c.group)} खून चाहिए: ${c.hospital.name} में ${c.units} यूनिट, ${by} तक। अस्पताल ने इसकी पुष्टि की है। क्या आप मदद कर सकते हैं?`,
   yes: "हाँ, मैं तैयार हूँ", no: "इस बार नहीं",
@@ -52,7 +52,7 @@ const hi: typeof en = {
   levels: "आपकी जगह पक्की हो गई है। अगर हाल की जाँच रिपोर्ट से पता हो, तो ये जानकारी दे सकते हैं। इसे सिर्फ़ अस्पताल के कर्मचारी इस्तेमाल करेंगे। आप इसे छोड़ भी सकते हैं।",
   hb: "हीमोग्लोबिन (g/dL)", platelets: "प्लेटलेट्स (प्रति µL)", wbc: "WBC (प्रति µL)", skip: "छोड़ें",
   certificate: "क्या आपने पहले रक्तदान किया है? आप अपने प्रमाणपत्र की फ़ोटो या PDF चुन सकते हैं। आप इसे छोड़ भी सकते हैं।",
-  choose: "फ़ाइल चुनें", file: "इस डेमो में फ़ाइल आपके फ़ोन में ही रहती है, भेजी नहीं जाती। कृपया असली प्रमाणपत्र न चुनें।", tooBig: "5 MB से छोटी फ़ोटो या PDF चुनें।",
+  choose: "फ़ाइल चुनें", file: "यहाँ फ़ाइल आपके फ़ोन में ही रहती है, भेजी नहीं जाती। कृपया असली प्रमाणपत्र न चुनें।", tooBig: "5 MB से छोटी फ़ोटो या PDF चुनें।",
   send: "भेजें", sending: "भेज रहे हैं…",
   said: { answered: "निजी जवाब दिया", given: "जानकारी दी", certificate: "प्रमाणपत्र चुना", skipped: "छोड़ दिया", weightOk: "45 किलो या ज़्यादा", weightLow: "45 किलो से कम", never: "नहीं" },
   low: "आपका हीमोग्लोबिन 12.5 g/dL से कम है, जबकि ब्लड सेंटर को आम तौर पर इतना चाहिए होता है। निकलने से पहले सेंटर को फ़ोन करें। वे फिर से जाँचकर तय करेंगे।",
@@ -68,7 +68,7 @@ const hi: typeof en = {
     other: "धन्यवाद। यह ज़रूरत अब पूरी हो चुकी है।",
   },
   see: "मेरा धन्यवाद प्रमाणपत्र देखें",
-  more: "रास्ता, रास्ते में हूँ, या नहीं आ सकता", back: "सभी रक्तदाताओं पर वापस (डेमो)",
+  more: "रास्ता, रास्ते में हूँ, या नहीं आ सकता", back: "सभी रक्तदाताओं पर वापस",
   error: () => "कुछ गड़बड़ हुई। अपना जवाब और इंटरनेट जाँचें, फिर कोशिश करें।", today: "आज", tomorrow: "कल",
 };
 export const CHAT: Record<Lang, typeof en> = { en, hi };

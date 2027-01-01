@@ -41,7 +41,7 @@ export function Bridges({ run }: { run: string }) {
           <div className="choices four">
             {GROUPS.map((g) => <label key={g}><input type="radio" name="group" checked={group === g} onChange={() => setGroup(g)} /><span><Blood group={g} /></span></label>)}
           </div>
-          {!workspace(run) && <p className="quiet">For the demo, try B+. It has enough invented donors.</p>}
+          {!workspace(run) && <p className="quiet">To try it, choose B+. It has enough invented donors.</p>}
         </fieldset>
         <fieldset>
           <legend>How often is blood needed?</legend>
@@ -56,7 +56,7 @@ export function Bridges({ run }: { run: string }) {
         <button className="btn main" disabled={send.busy}>{send.busy ? "Finding donors…" : "Find the group"}</button>
       </form>
       <p className="note">{workspace(run) ? "Only donors who signed up for regular donations in this city can take turns."
-        : "In this demo, the invented donors agree at once. In real use, each donor is asked first, and a doctor decides who is a good match for this patient."}</p>
+        : "Here, the invented donors agree at once. In real use, each donor is asked first, and a doctor decides who is a good match for this patient."}</p>
     </div>
   );
 }
@@ -115,7 +115,7 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
           </li>
         ))}
       </ol>
-      <p className="quiet">Demo: recording a turn pretends that its day has come.</p>
+      <p className="quiet">With sample data, recording a turn pretends that its day has come.</p>
       </section>
 
       <section className="bridge-group" aria-labelledby="bridge-group">
