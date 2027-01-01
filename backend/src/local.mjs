@@ -39,12 +39,12 @@ const service = createService({
     setImmediate(() => step(input).catch(console.error));
   },
 });
-const telegram = createTelegram({ service, store, webUrl: "http://localhost:5173" });
 // Live mode on this computer: outreach "inbox" by default, so nothing leaves the machine.
 const live = createLive({
   store, outreach: process.env.LIVE_OUTREACH ?? "inbox", waitSeconds,
   // Practice accounts have fixed groups, so approving here only records the decision.
   grant: async ({ username, group }) => console.log(`(practice) would add ${username} to ${group}`),
+  botUrl: `http://localhost:${PORT}/telegram-test`, // the same stand-in bot as the sample donors
   push: process.env.LOCAL_PUSH_SUBJECT ? createPush(store, process.env.LOCAL_PUSH_SUBJECT) : undefined,
   startWaves: async (input) => {
     const step = async (state) => {
@@ -62,6 +62,7 @@ const live = createLive({
 // so their practice staff accounts can be tried. No phone numbers are set.
 await live.setPlace("h-way-158038115", { staffed: true });
 await live.setPlace("b-node-6888422313", { staffed: true });
+const telegram = createTelegram({ service, store, webUrl: "http://localhost:5173", live });
 const route = createRouter(service, { telegram, key: "local", live });
 const signIn = localSignIn();
 

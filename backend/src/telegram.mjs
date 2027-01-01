@@ -110,7 +110,8 @@ export function typed(step, raw) {
   return undefined; // the other questions have buttons
 }
 
-export function createTelegram({ service, store, webUrl = "", now = Date.now }) {
+/** `live`: optional, so a real donor account can link its chat with the same bot. */
+export function createTelegram({ service, store, webUrl = "", now = Date.now, live }) {
   // Typed words carry no code, so remember which request this chat is answering.
   const place = (chat) => ({ pk: chatKey(chat), sk: "CHAT" });
 
@@ -152,7 +153,8 @@ export function createTelegram({ service, store, webUrl = "", now = Date.now }) 
     const start = /^\/start(?:@\w+)?\s+([\w-]{10,64})$/.exec(text ?? "");
     if (start) {
       // Only a private chat: in a group, everyone would see that person's questions.
-      const name = String(chat).startsWith("-") ? null : await service.linkChat(start[1], chat);
+      const name = String(chat).startsWith("-") ? null
+        : (await service.linkChat(start[1], chat)) ?? (live ? await live.linkChat(start[1], chat) : null);
       return { buttons: [], text: name
         ? both(`You are connected, ${name}. If you are chosen for a request, we will ask you here. To stop, send /stop.`,
           `${name}, आप जुड़ गए हैं। किसी ज़रूरत के लिए आपको चुना गया, तो हम यहीं पूछेंगे। बंद करने के लिए /stop भेजें।`)
@@ -160,7 +162,9 @@ export function createTelegram({ service, store, webUrl = "", now = Date.now }) 
           "यह लिंक पुराना है या इस्तेमाल हो चुका है। अपना रक्तदाता पेज खोलकर फिर से Telegram जोड़ें दबाएँ।") };
     }
     if (/^\/stop(@\w+)?$/i.test(String(text ?? "").trim())) {
-      return { buttons: [], text: await service.unlinkChat(chat)
+      const sample = await service.unlinkChat(chat);
+      const real = live ? await live.unlinkChat(chat) : false;
+      return { buttons: [], text: sample || real
         ? both("You are disconnected. We will not write to you here again.", "Telegram हटा दिया गया है। अब हम आपको यहाँ नहीं लिखेंगे।")
         : both("This chat is not connected.", "यह चैट जुड़ी हुई नहीं है।") };
     }

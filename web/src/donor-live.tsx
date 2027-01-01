@@ -16,6 +16,7 @@ interface Profile {
   quiet: { from: string; to: string } | null; availability: { mode: string; confirmedAt: string; dates?: string[]; until?: string | null } | null;
   available: boolean; paused: boolean; eligibility: { ok: boolean; code?: string; text: string; until?: string };
   consent: { matching: string | null }; sharePhone: boolean; referral: string; referredCount: number;
+  telegram: boolean; telegramReady: boolean; outreach: string;
   donations: { date: string; hospital?: string; recordedBy: string }[]; devices: { id: string; label: string; addedAt: string; lastOkAt: string | null }[];
   requests: { requestId: string; at: string; state: string; km: number; group: string; component: Component; units: number; hospital: string; neededBy: string }[];
   openRequest: string | null; badges: string[]; rulesReviewed: boolean;
@@ -183,6 +184,7 @@ function Dashboard({ p, reload }: { p: Profile; reload: () => void }) {
         <section aria-labelledby="alerts">
           <h2 id="alerts">Notifications</h2>
           <Devices p={p} reload={reload} />
+          <TelegramLink p={p} reload={reload} />
         </section>
         <section aria-labelledby="invite">
           <h2 id="invite">Invite a friend</h2>
@@ -348,4 +350,27 @@ export function DonorCertificate({ index }: { index: number }) {
       <button className="btn ghost" onClick={() => print()}>Print or save as PDF</button>
     </div>
   );
+}
+
+/** Links the donor's own Telegram chat: a one-time link opens the bot, and pressing Start there connects it. */
+function TelegramLink({ p, reload }: { p: Profile; reload: () => void }) {
+  const act = useAction();
+  const [url, setUrl] = useState<string | null>(null);
+  if (!p.telegramReady && !p.telegram) return null;
+  const off = p.outreach !== "on" && <p className="quiet fine">Real requests are not being sent yet, so no blood request will come here for now.</p>;
+  if (p.telegram) return <div className="stack">
+    <p><b>Telegram connected.</b> Blood requests can reach you in your Telegram chat. To stop, send /stop there or press Disconnect.</p>
+    {off}
+    <button className="btn ghost small" disabled={act.busy} onClick={() => act.run(async () => { await call("/donor/me/telegram/off", {}); setUrl(null); reload(); })}>Disconnect Telegram</button>
+    <ErrorNote>{act.error}</ErrorNote>
+  </div>;
+  return <div className="stack">
+    {url
+      ? <><a className="btn main" href={url} target="_blank" rel="noreferrer">Open Telegram</a>
+        <p className="quiet">Press Start in the chat. The link works once, for 15 minutes. Then come back and press "I pressed Start".</p>
+        <button className="btn ghost small" onClick={reload}>I pressed Start</button></>
+      : <button className="btn" disabled={act.busy} onClick={() => act.run(async () => setUrl((await call<{ url: string }>("/donor/me/telegram", {})).url))}>Connect to Telegram</button>}
+    {off}
+    <ErrorNote>{act.error}</ErrorNote>
+  </div>;
 }

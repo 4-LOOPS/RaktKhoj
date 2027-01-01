@@ -5,6 +5,7 @@ import { createLive, ALL_PLACES } from "../src/live.mjs";
 import { createService } from "../src/service.mjs";
 import { createRouter } from "../src/http.mjs";
 import { memoryStore } from "../src/store-memory.mjs";
+import { createTelegram } from "../src/telegram.mjs";
 import { donorGroupsFor, notEligible, screen } from "../src/rules.mjs";
 import { cellsAround, geohash } from "../src/geo.mjs";
 
@@ -387,4 +388,31 @@ test("without a way to grant access, approving from the website is refused and n
   const [row] = (await live.adminApplications(admin)).applications;
   await assert.rejects(live.decideApplication(admin, { id: row.id, action: "approve" }), { status: 503 });
   assert.equal((await live.adminApplications(admin)).applications[0].status, "waiting");
+});
+
+test("a real donor links their own Telegram chat with a one-time link, and can stop it", async () => {
+  const store = memoryStore();
+  const live = createLive({ store, outreach: "inbox", botUrl: "https://t.me/test_bot" });
+  const service = createService({ store, startWaves: async () => {} });
+  const telegram = createTelegram({ service, store, live });
+  const donor = { donor: "tg-donor", email: "t@example.test" };
+  await assert.rejects(live.connectTelegram(donor), { status: 404 }, "a profile comes first");
+  await live.saveProfile(donor, { name: "Tara", birthDate: "1995-05-05", sex: "F", group: "B-", weightOk: true, place: { lat: 28.64, lon: 77.19 }, maxKm: 10, consent: true });
+  assert.equal((await live.me(donor)).profile.telegram, false);
+  assert.equal((await live.me(donor)).profile.telegramReady, true);
+  const { url } = await live.connectTelegram(donor);
+  const start = new URL(url).searchParams.get("start");
+  assert.match(url, /^https:\/\/t\.me\/test_bot\?start=[\w-]{20,}$/);
+  const reply = await telegram({ chat: "5005", text: `/start ${start}` });
+  assert.match(reply.text, /You are connected, Tara/);
+  assert.equal((await live.me(donor)).profile.telegram, true);
+  assert.match((await telegram({ chat: "5005", text: `/start ${start}` })).text, /old or already used/, "the link works once");
+  assert.match((await telegram({ chat: "-77", text: `/start ${(await live.connectTelegram(donor)).url.split("=")[1]}` })).text, /old or already used/, "never a group chat");
+  assert.match((await telegram({ chat: "5005", text: "/stop" })).text, /disconnected/);
+  assert.equal((await live.me(donor)).profile.telegram, false);
+  // Connect again, then disconnect from the website.
+  await telegram({ chat: "5005", text: `/start ${(await live.connectTelegram(donor)).url.split("=")[1]}` });
+  assert.equal((await live.disconnectTelegram(donor)).profile.telegram, false);
+  assert.match((await telegram({ chat: "5005", text: "/stop" })).text, /not connected/);
+  await assert.rejects(createLive({ store, outreach: "inbox" }).connectTelegram(donor), { status: 403 }, "no bot set up");
 });

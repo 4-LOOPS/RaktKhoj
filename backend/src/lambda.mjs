@@ -73,13 +73,13 @@ async function grant({ username, group, description }) {
   await cognito.send(new AdminAddUserToGroupCommand({ UserPoolId: STAFF_POOL, Username: username, GroupName: group }));
 }
 const live = createLive({
-  store, outreach: LIVE_OUTREACH, waitSeconds: 300, grant,
+  store, outreach: LIVE_OUTREACH, waitSeconds: 300, grant, botUrl: TELEGRAM_BOT && `https://t.me/${TELEGRAM_BOT}`,
   push: WEB_URL.startsWith("https://") ? createPush(store, WEB_URL) : undefined,
   startWaves: (input) => sfn.send(new StartExecutionCommand({
     stateMachineArn: WORKFLOW, name: `live-${input.requestId}-${input.starts}`, input: JSON.stringify(input),
   })),
 });
-const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: WEB_URL }), key: N8N_KEY, live });
+const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: WEB_URL, live }), key: N8N_KEY, live });
 
 export async function api(event) {
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString() : event.body;

@@ -55,7 +55,7 @@ const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !
  * @param grant  optional async ({ username, group, description }): adds a staff account to a place's group.
  *               Only the admin page calls it, and never for the admins group itself.
  */
-export function createLive({ store, push, now = Date.now, outreach = "off", startWaves = async () => {}, waitSeconds = 300, tell, validSubscription = subscriptionOf, grant }) {
+export function createLive({ store, push, now = Date.now, outreach = "off", startWaves = async () => {}, waitSeconds = 300, tell, validSubscription = subscriptionOf, grant, botUrl = "" }) {
   if (!OUTREACH.includes(outreach)) outreach = "off";
   const iso = (ms = now()) => new Date(ms).toISOString();
   const today = () => indiaDate(now());
@@ -471,6 +471,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
       consent: p.consent, sharePhone: Boolean(p.sharePhone), referral: p.referral, referredCount: p.referredCount ?? 0,
       donations: gave, devices, requests: asks, openRequest: p.openRequest ?? null, createdAt: p.createdAt,
       badges: badges(gave.length), rulesReviewed: RULES.reviewed,
+      telegram: Boolean(p.telegram), telegramReady: Boolean(botUrl), outreach,
     };
   }
   const badges = (n) => [[1, "First donation"], [3, "Three donations"], [5, "Five donations"], [10, "Ten donations"]].filter(([k]) => n >= k).map(([, b]) => b);
@@ -598,7 +599,51 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     }
     for (const r of rows) await store.remove(r.pk, r.sk);
     if (profile.referral) await store.remove(`LIVE#REFCODE#${profile.referral}`, "OWNER");
+    if (profile.telegram) await store.remove(tgChat(profile.telegram), "OWNER");
     return { deleted: true };
+  }
+
+  // ---- Telegram: a real donor links their own chat with a one-time link (the bot's /start) ----
+  // The chat number is stored only as a hash in the key that finds its donor; the profile keeps it to send to.
+  const TG_LINK_SECONDS = 15 * 60;
+  const tgChat = (chat) => `LIVE#TGCHAT#${hash(String(chat))}`;
+  async function connectTelegram(viewer) {
+    const { profile } = await profileOf(viewer?.donor);
+    if (!profile) fail(404, "Make your donor profile first.");
+    if (!botUrl) fail(403, "Telegram is not set up here.");
+    const t = token(18);
+    await store.putMany([{ pk: `LIVE#TGLINK#${t}`, sk: "LINK", donor: profile.pk, expires: Math.floor(now() / 1000) + TG_LINK_SECONDS }]);
+    return { url: `${botUrl}?start=${t}` };
+  }
+  /** The donor pressed Start in Telegram. Returns their name, or null if the link is not a live one, used or old. */
+  async function linkChat(t, chat) {
+    const link = await store.get(`LIVE#TGLINK#${t}`, "LINK");
+    if (!link || link.used || link.expires <= now() / 1000) return null;
+    const profile = await store.get(link.donor, "PROFILE");
+    if (!profile || profile.deleted) return null;
+    const before = await store.get(tgChat(chat), "OWNER");
+    if (before?.donor && before.donor !== profile.pk) await unlinkChat(chat); // one chat speaks for one donor
+    if (profile.telegram && profile.telegram !== String(chat)) await store.remove(tgChat(profile.telegram), "OWNER");
+    const ok = await store.transact([
+      { pk: link.pk, sk: link.sk, when: { used: null }, set: { used: true } },
+      { pk: profile.pk, sk: "PROFILE", when: { deleted: null }, set: { telegram: String(chat) } },
+      { put: { pk: tgChat(chat), sk: "OWNER", donor: profile.pk } },
+    ]);
+    return ok ? profile.name : null;
+  }
+  /** /stop in Telegram. Returns whether this chat belonged to a real donor. */
+  async function unlinkChat(chat) {
+    const owner = await store.get(tgChat(chat), "OWNER");
+    if (!owner) return false;
+    await store.transact([{ pk: owner.donor, sk: "PROFILE", when: { telegram: String(chat) }, set: { telegram: null } }]);
+    await store.remove(owner.pk, owner.sk);
+    return true;
+  }
+  async function disconnectTelegram(viewer) {
+    const { profile } = await profileOf(viewer?.donor);
+    if (!profile) fail(404, "Make your donor profile first.");
+    if (profile.telegram) await unlinkChat(profile.telegram);
+    return me(viewer);
   }
 
   // ---- Devices for Web Push ----
@@ -918,6 +963,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
 
   return {
     info, cities, nearby, searchPlaces, banksFor, createRequest,
+    connectTelegram, disconnectTelegram, linkChat, unlinkChat,
     queue, mine, applyStaff, myApplications, adminApplications, decideApplication, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,
     ask, check, invitation, shown, respond, onTheWay, staffMessage, donorMessages, donorMessage, setPlace,
