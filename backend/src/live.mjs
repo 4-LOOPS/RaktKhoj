@@ -471,7 +471,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
       consent: p.consent, sharePhone: Boolean(p.sharePhone), referral: p.referral, referredCount: p.referredCount ?? 0,
       donations: gave, devices, requests: asks, openRequest: p.openRequest ?? null, createdAt: p.createdAt,
       badges: badges(gave.length), rulesReviewed: RULES.reviewed,
-      telegram: Boolean(p.telegram), telegramReady: Boolean(botUrl), outreach,
+      telegram: Boolean(p.telegram), telegramReady: Boolean(botUrl), outreach, sampleDesk: Boolean(p.sampleDesk),
     };
   }
   const badges = (n) => [[1, "First donation"], [3, "Three donations"], [5, "Five donations"], [10, "Ten donations"]].filter(([k]) => n >= k).map(([, b]) => b);
@@ -600,6 +600,8 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     for (const r of rows) await store.remove(r.pk, r.sk);
     if (profile.referral) await store.remove(`LIVE#REFCODE#${profile.referral}`, "OWNER");
     if (profile.telegram) await store.remove(tgChat(profile.telegram), "OWNER");
+    await leaveSampleDesks(rows, { deleted: true });
+    await store.remove("LIVE#SAMPLEDESK", profile.pk);
     return { deleted: true };
   }
 
@@ -637,8 +639,51 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     if (!owner) return false;
     await store.transact([{ pk: owner.donor, sk: "PROFILE", when: { telegram: String(chat) }, set: { telegram: null } }]);
     await store.remove(owner.pk, owner.sk);
+    await leaveSampleDesks(await store.list(owner.donor), { telegram: null }); // no sample desk writes to them either
     return true;
   }
+  // ---- The sample desk: a real donor may choose to appear on new sample desks, e.g. to show judges ----
+  // They appear with their first name, group and rough age, about 3 km from the desk's hospital, and
+  // sample requests may message their own connected Telegram chat. Turning it off takes them off every desk.
+  async function setSampleDesk(viewer, { on } = {}) {
+    const { rows, profile } = await profileOf(viewer?.donor);
+    if (!profile) fail(404, "Make your donor profile first.");
+    if (on === true) {
+      if (!ALL_GROUPS.includes(profile.group)) fail(400, "Set your blood group first. The sample desk needs it.");
+      await store.putMany([{ pk: "LIVE#SAMPLEDESK", sk: profile.pk, at: iso() }]);
+    } else {
+      await store.remove("LIVE#SAMPLEDESK", profile.pk);
+      await leaveSampleDesks(rows, { deleted: true });
+    }
+    await store.transact([{ pk: profile.pk, sk: "PROFILE", set: { sampleDesk: on === true ? iso() : null } }]);
+    return me(viewer);
+  }
+  /** For a new sample desk: the opted-in donors who can be shown. */
+  async function sampleDeskDonors() {
+    const out = [];
+    for (const m of (await store.list("LIVE#SAMPLEDESK")).slice(0, 20)) {
+      const p = await store.get(m.sk, "PROFILE");
+      if (!p || p.deleted || !p.sampleDesk || !ALL_GROUPS.includes(p.group)) continue;
+      const first = String(p.name).normalize("NFC").split(/\s+/)[0].replace(/[^\p{L}\p{M}.'-]/gu, "").slice(0, 20) || "Donor";
+      out.push({
+        owner: p.pk, key: hash(p.pk).slice(0, 10), name: first, group: p.group, sex: p.sex === "M" || p.sex === "F" ? p.sex : "X",
+        birthYear: Number(String(p.birthDate).slice(0, 4)), lastDonation: p.lastDonation ?? null, weightOk: p.weightOk === true, telegram: p.telegram ?? null,
+      });
+    }
+    return out;
+  }
+  /** Remembers which sample desks hold a copy, so turning it off or /stop reaches them. */
+  async function sampleDeskCopied(items) {
+    await store.putMany(items.map((c) => ({ pk: c.owner, sk: `SAMPLECOPY#${c.run}`, run: c.run, id: c.id, expires: c.expires })));
+  }
+  async function leaveSampleDesks(rows, set) {
+    for (const c of rows.filter((r) => r.sk.startsWith("SAMPLECOPY#"))) {
+      const change = set.deleted ? { deleted: true, telegram: null, consent: false, secret: null } : set;
+      await store.transact([{ pk: `RUN#${c.run}`, sk: `DONOR#${c.id}`, when: { id: c.id }, set: change }]).catch(() => false); // never make a row for an ended desk
+      if (set.deleted) await store.remove(c.pk, c.sk);
+    }
+  }
+
   /** Sends one test message to the donor's own connected chat. */
   async function testTelegram(viewer) {
     const { profile } = await profileOf(viewer?.donor);
@@ -976,7 +1021,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
 
   return {
     info, cities, nearby, searchPlaces, banksFor, createRequest,
-    connectTelegram, disconnectTelegram, testTelegram, linkChat, unlinkChat,
+    connectTelegram, disconnectTelegram, testTelegram, linkChat, unlinkChat, setSampleDesk, sampleDeskDonors, sampleDeskCopied,
     queue, mine, applyStaff, myApplications, adminApplications, decideApplication, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,
     ask, check, invitation, shown, respond, onTheWay, staffMessage, donorMessages, donorMessage, setPlace,

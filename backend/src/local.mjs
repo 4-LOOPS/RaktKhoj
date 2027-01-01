@@ -16,6 +16,8 @@ const timers = new Map();
 
 const service = createService({
   store,
+  // Real donor accounts that chose to appear on new sample desks. `live` is made below; this runs only later.
+  realDonors: { list: () => live.sampleDeskDonors(), copied: (items) => live.sampleDeskCopied(items) },
   push: process.env.LOCAL_PUSH_SUBJECT ? createPush(store, process.env.LOCAL_PUSH_SUBJECT) : undefined,
   waitSeconds,
   reminderSeconds: Number(process.env.REMINDER_SECONDS ?? 120), // how long after a donation the "you can give again" message comes

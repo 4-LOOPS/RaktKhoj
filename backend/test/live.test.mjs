@@ -434,3 +434,32 @@ test("a connected real donor can send themself one Telegram test message", async
   await assert.rejects(live.testTelegram(donor), { status: 429 }, "three tests per 10 minutes");
   await assert.rejects(createLive({ store, outreach: "inbox" }).testTelegram(donor), { status: 503 }, "no sender set up");
 });
+
+test("a real donor who opts in appears on new sample desks, and leaves them when they opt out", async () => {
+  const store = memoryStore();
+  let live;
+  const service = createService({ store, startWaves: async () => {}, realDonors: { list: () => live.sampleDeskDonors(), copied: (i) => live.sampleDeskCopied(i) } });
+  live = createLive({ store, outreach: "inbox", botUrl: "https://t.me/test_bot" });
+  const telegram = createTelegram({ service, store, live });
+  const donor = { donor: "desk-donor", email: "d@example.test" };
+  await live.saveProfile(donor, { name: "Ayan Kumar", birthDate: "2003-05-05", sex: "M", group: "B-", weightOk: true, place: { lat: 22.5, lon: 88.3 }, maxKm: 10, consent: true });
+  const names = async (run) => (await store.list(`RUN#${run}`)).filter((r) => r.sk.startsWith("DONOR#") && !r.deleted).map((r) => r.name);
+  const before = (await service.createDemo({ city: "delhi" })).run;
+  assert.ok(!(await names(before)).includes("Ayan"), "not without opting in");
+
+  await telegram({ chat: "7007", text: `/start ${(await live.connectTelegram(donor)).url.split("=")[1]}` });
+  assert.equal((await live.setSampleDesk(donor, { on: true })).profile.sampleDesk, true);
+  const run = (await service.createDemo({ city: "delhi" })).run;
+  const copy = (await store.list(`RUN#${run}`)).find((r) => r.name === "Ayan");
+  assert.ok(copy, "first name only");
+  assert.equal(copy.group, "B-");
+  assert.equal(copy.telegram, "7007", "sample requests can reach their own chat");
+  assert.equal(copy.joined, true);
+  assert.ok(!(await names(before)).includes("Ayan"), "older desks are not changed");
+
+  await telegram({ chat: "7007", text: "/stop" });
+  assert.equal((await store.get(`RUN#${run}`, copy.sk)).telegram, null, "/stop reaches the sample desks too");
+  assert.equal((await live.setSampleDesk(donor, { on: false })).profile.sampleDesk, false);
+  assert.equal((await store.get(`RUN#${run}`, copy.sk)).deleted, true, "off takes them off every desk");
+  assert.ok(!(await names((await service.createDemo({ city: "delhi" })).run)).includes("Ayan"));
+});

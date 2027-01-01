@@ -16,7 +16,7 @@ interface Profile {
   quiet: { from: string; to: string } | null; availability: { mode: string; confirmedAt: string; dates?: string[]; until?: string | null } | null;
   available: boolean; paused: boolean; eligibility: { ok: boolean; code?: string; text: string; until?: string };
   consent: { matching: string | null }; sharePhone: boolean; referral: string; referredCount: number;
-  telegram: boolean; telegramReady: boolean; outreach: string;
+  telegram: boolean; telegramReady: boolean; outreach: string; sampleDesk: boolean;
   donations: { date: string; hospital?: string; recordedBy: string }[]; devices: { id: string; label: string; addedAt: string; lastOkAt: string | null }[];
   requests: { requestId: string; at: string; state: string; km: number; group: string; component: Component; units: number; hospital: string; neededBy: string }[];
   openRequest: string | null; badges: string[]; rulesReviewed: boolean;
@@ -185,6 +185,10 @@ function Dashboard({ p, reload }: { p: Profile; reload: () => void }) {
           <h2 id="alerts">Notifications</h2>
           <Devices p={p} reload={reload} />
           <TelegramLink p={p} reload={reload} />
+        </section>
+        <section aria-labelledby="sample-desk">
+          <h2 id="sample-desk">Sample hospital desk</h2>
+          <SampleDesk p={p} reload={reload} />
         </section>
         <section aria-labelledby="invite">
           <h2 id="invite">Invite a friend</h2>
@@ -376,6 +380,22 @@ function TelegramLink({ p, reload }: { p: Profile; reload: () => void }) {
         <button className="btn ghost small" onClick={reload}>I pressed Start</button></>
       : <button className="btn" disabled={act.busy} onClick={() => act.run(async () => setUrl((await call<{ url: string }>("/donor/me/telegram", {})).url))}>Connect to Telegram</button>}
     {off}
+    <ErrorNote>{act.error}</ErrorNote>
+  </div>;
+}
+
+/** Lets a real donor appear on new sample desks, for example to show the judges a request arriving. */
+function SampleDesk({ p, reload }: { p: Profile; reload: () => void }) {
+  const act = useAction();
+  const set = (on: boolean) => act.run(async () => { await call("/donor/me/sample-desk", { on }); reload(); });
+  return <div className="stack">
+    {p.sampleDesk
+      ? <><p><b>You are on the sample desk.</b> Every new sample hospital desk lists you by your first name, about 3 km from its hospital. Sample requests for your group can ask you{p.telegram ? " in your Telegram chat" : ""}.</p>
+        <p className="quiet fine">Open a new desk from Hospital Login to see yourself. Desks opened before you turned this on don't list you.</p>
+        <button className="btn ghost small" disabled={act.busy} onClick={() => set(false)}>Take me off the sample desk</button></>
+      : <><p className="quiet">Show yourself on the hospital desk with sample data, next to the invented donors. Sample requests for your group can then ask you{p.telegram ? " in your Telegram chat" : ""}. Only your first name, blood group and age are used.</p>
+        <button className="btn" disabled={act.busy} onClick={() => set(true)}>Show me on the sample desk</button></>}
+    {!p.weightOk && <p className="quiet fine">You are marked below 45 kg, so the desk lists you under "Not asked now". Change it in Edit profile if that is wrong.</p>}
     <ErrorNote>{act.error}</ErrorNote>
   </div>;
 }

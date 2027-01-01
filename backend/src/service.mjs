@@ -39,6 +39,8 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 export function createService({
   store, startWaves, notify = async () => {}, tell = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "",
   schedule = async () => {}, unschedule = async () => {}, reminderSeconds = 120, sandbox, push,
+  // Real donor accounts that chose to appear on new sample desks: { list(), copied(items) }.
+  realDonors,
 }) {
   const expires = () => Math.floor(now() / 1000) + KEEP_SECONDS;
 
@@ -182,10 +184,20 @@ export function createService({
     if (!isCity(city)) throw new UserError(400, "Choose a city.");
     const run = secret(12);
     const pk = runKey(run);
+    const hospital = cityOf(city).hospitals[0];
+    // A real donor who opted in joins this desk as a donor about 3 km from its hospital, with their own Telegram chat.
+    const real = (realDonors ? await realDonors.list().catch(() => []) : []).map((r) => ({
+      pk, sk: `DONOR#r${r.key}`, id: `r${r.key}`, name: r.name, group: r.group, sex: r.sex, birthYear: r.birthYear, maxKm: 25,
+      lastDonation: r.lastDonation, weightOk: r.weightOk, consent: true, regular: false, joined: true, realAccount: true,
+      numberStatus: "ok", numberWorks: true, missed: 0, openRequest: null, lastAskedAt: null, telegram: r.telegram,
+      secret: secret(12), ...placeAt(hospital, 3, Math.random() * 360), expires: expires(), owner: r.owner,
+    }));
     await store.putMany([
-      ...sampleDonors(now(), cityOf(city).hospitals[0]).map((d) => ({ pk, sk: `DONOR#${d.id}`, ...d, expires: expires() })),
+      ...sampleDonors(now(), hospital).map((d) => ({ pk, sk: `DONOR#${d.id}`, ...d, expires: expires() })),
+      ...real.map(({ owner, ...row }) => row),
       { pk, sk: "META", real: Boolean(key), city, createdAt: new Date(now()).toISOString(), expires: expires() },
     ]);
+    if (real.length) await realDonors.copied(real.map((r) => ({ owner: r.owner, run, id: r.id, expires: r.expires })));
     return { run };
   }
 

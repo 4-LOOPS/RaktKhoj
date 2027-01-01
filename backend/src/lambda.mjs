@@ -23,6 +23,8 @@ const store = dynamoStore(TABLE);
 
 const service = createService({
   store,
+  // Real donor accounts that chose to appear on new sample desks. `live` is made below; this runs only later.
+  realDonors: { list: () => live.sampleDeskDonors(), copied: (items) => live.sampleDeskCopied(items) },
   push: WEB_URL.startsWith("https://") ? createPush(store, WEB_URL) : undefined,
   waitSeconds: Number(WAIT_SECONDS),
   teamKey: TEAM_KEY,
