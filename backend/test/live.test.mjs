@@ -22,6 +22,9 @@ function setup({ outreach = "inbox", pushStatus = 201 } = {}) {
   const waves = [], pushed = [];
   const push = { send: async (sub, payload) => { pushed.push({ sub, payload }); return typeof pushStatus === "function" ? pushStatus(sub) : pushStatus; } };
   const live = createLive({ store, push, outreach, now: () => time, startWaves: async (w) => { waves.push(w); }, validSubscription: (x) => x });
+  // Every request needs a signed-in account; most tests send as the same family.
+  const send = live.createRequest;
+  live.createRequest = (body, opts = {}) => send(body, { owner: { donor: "family-1", email: "f@example.test" }, ...opts });
   return { store, live, waves, pushed, later: (ms) => { time += ms; }, at: () => time };
 }
 
@@ -325,8 +328,13 @@ test("the router keeps donor, staff and family apart, and the demo still works",
   const live = createLive({ store, outreach: "inbox" });
   const route = createRouter(createService({ store, startWaves: async () => {} }), { live });
   const call = (method, path, body, claims) => route({ method, path, body: body && JSON.stringify(body), claims, ip: "9.9.9.9" });
-  const made = await call("POST", "/live/requests", need());
+  assert.equal((await call("POST", "/live/requests", need())).status, 401, "no account, no request");
+  const made = await call("POST", "/donor/family/requests", need(), { sub: "fam", email: "f@b.test" });
   assert.equal(made.status, 200);
+  const mineList = (await call("GET", "/donor/family/requests", null, { sub: "fam", email: "f@b.test" })).body.requests;
+  assert.deepEqual(mineList.map((r) => [r.id, r.status]), [[made.body.id, "pending"]]);
+  assert.equal(mineList[0].token, made.body.token, "the account can open its own request on another device");
+  assert.equal((await call("GET", "/donor/family/requests", null, { sub: "other" })).body.requests.length, 0);
   assert.equal((await call("POST", `/live/requests/${made.body.id}/track`, { token: "nope-nope-nope" })).status, 403);
   assert.equal((await call("GET", "/live/queue")).status, 403, "no staff sign-in, no queue");
   assert.equal((await call("GET", "/staff/live/queue", null, { "cognito:groups": `[${GANGA_RAM}]`, sub: "s" })).body.waiting.length, 1);
@@ -342,4 +350,32 @@ test("staff see only their own places in the place list", async () => {
   const mine = live.mine({ places: ["h-way-158038115", "b-node-6888422313", "h-way-0"] });
   assert.deepEqual(mine.places.map((p) => p.kind), ["hospital", "bank"]);
   assert.deepEqual(live.mine(null).places, []);
+});
+
+test("a request needs an account, and one account can send only a few a day", async () => {
+  const { live } = setup();
+  const send = (body, opts) => live.createRequest(body, opts);
+  await assert.rejects(send(need(), { owner: null }), { status: 401 });
+  for (let i = 0; i < 5; i++) await send(need({ contactPhone: `+9198200000${i}0` }), { owner: { donor: "busy" }, ip: `7.7.7.${i}` });
+  await assert.rejects(send(need({ contactPhone: "+919820000099" }), { owner: { donor: "busy" }, ip: "7.7.7.9" }), { status: 429 });
+});
+
+test("staff who made their own account can ask to join, but get no access until the team adds them", async () => {
+  const store = memoryStore();
+  const live = createLive({ store, outreach: "inbox" });
+  const route = createRouter(createService({ store, startWaves: async () => {} }), { live });
+  const call = (method, path, body, claims) => route({ method, path, body: body && JSON.stringify(body), claims, ip: "9.9.9.9" });
+  const newStaff = { sub: "new-1", "cognito:username": "new-1", email: "n@hospital.test" };
+  assert.equal((await call("GET", "/staff/live/queue", null, newStaff)).status, 403, "a new account opens nothing");
+  assert.equal((await call("POST", "/live/apply", { placeId: GANGA_RAM })).status, 401);
+  assert.equal((await call("POST", "/staff/live/apply", { placeId: "h-way-0", name: "N", role: "Nurse", phone: "011 2575 0000" }, newStaff)).status, 400);
+  assert.equal((await call("POST", "/staff/live/apply", { placeId: GANGA_RAM, name: "N", role: "Nurse", phone: "12" }, newStaff)).status, 400);
+  assert.equal((await call("POST", "/staff/live/apply", { placeId: GANGA_RAM, name: "Neha", role: "Blood bank nurse", phone: "011 2575 0000" }, newStaff)).status, 200);
+  const mine = (await call("GET", "/staff/live/apply", null, newStaff)).body.applications;
+  assert.deepEqual(mine.map((a) => [a.placeId, a.status]), [[GANGA_RAM, "waiting"]]);
+  assert.equal((await call("GET", "/staff/live/apply", null, { sub: "someone-else" })).body.applications.length, 0);
+  assert.equal((await call("GET", "/staff/live/queue", null, newStaff)).status, 403, "still nothing until the team approves");
+  const [row] = await store.list("LIVE#APPLY");
+  assert.equal(row.username, "new-1");
+  assert.equal((await call("POST", "/staff/live/apply", { placeId: "city", name: "Neha", role: "Friend trying the demo", phone: "011 2575 0000" }, newStaff)).status, 200);
 });

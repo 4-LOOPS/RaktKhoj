@@ -6,6 +6,7 @@ import {
   type Bank, type Component, type LiveRequest, type Place, type Point, type Urgency,
 } from "./live-api";
 import { MapView } from "./map";
+import { donorAccount } from "./signin";
 import { Blood, ErrorNote, Icon, Loading, clock, plain, useLang, useStep } from "./ui";
 import type { Lang } from "./donor-text";
 
@@ -35,6 +36,9 @@ const T = {
     consent: "I agree that the hospital sees these details, and that donors see only the blood needed, the hospital and the time. No names or phone numbers are shown to donors.",
     preview: "Check the request", previewHelp: "This is what donors will see after the hospital confirms it.",
     send: "Send to the hospital", sending: "Sending…", back: "Back", next: "Continue",
+    account: "Sign in to ask for donors", accountHelp: "A request to donors needs a Rakt Radar account with your email, so the hospital knows who sent it and you can follow it on any phone. It takes a minute, and what you chose so far is kept.",
+    signIn: "Sign in", signUp: "Create an account", accountNote: "You sign in on Amazon's secure page with your email and a code sent to it. Sign-in by phone number is not offered, because text messages cost money.",
+    noAccount: "No account on this website. Sign in is not set up yet.", signedInAs: "Signed in", myAccountRequests: "Sent from your account",
     msgTitle: "Blood donation request", msgLine: "A hospital-confirmed blood requirement needs volunteer donors. If you are available, please respond through the secure link.",
     needLabel: { group: "Blood group", component: "Component", units: "Units required", hospital: "Hospital", by: "Required by" },
     unknown: "To be confirmed by the hospital",
@@ -62,6 +66,9 @@ const T = {
     consent: "मैं सहमत हूँ कि अस्पताल यह जानकारी देखे, और डोनर केवल ज़रूरी खून, अस्पताल और समय देखें। डोनरों को कोई नाम या फ़ोन नंबर नहीं दिखता।",
     preview: "अनुरोध जाँचें", previewHelp: "अस्पताल की पुष्टि के बाद डोनर यही देखेंगे।",
     send: "अस्पताल को भेजें", sending: "भेज रहे हैं…", back: "पीछे", next: "आगे",
+    account: "डोनर से पूछने के लिए साइन इन करें", accountHelp: "डोनर से अनुरोध के लिए आपके ईमेल से रक्त रडार खाता चाहिए, ताकि अस्पताल जाने कि किसने भेजा, और आप किसी भी फ़ोन पर इसे देख सकें। एक मिनट लगता है, और अब तक का चुना हुआ बचा रहता है।",
+    signIn: "साइन इन करें", signUp: "खाता बनाएँ", accountNote: "आप Amazon के सुरक्षित पेज पर अपने ईमेल और उस पर भेजे गए कोड से साइन इन करते हैं। फ़ोन नंबर से साइन इन नहीं है, क्योंकि SMS का खर्च होता है।",
+    noAccount: "इस वेबसाइट पर खाता अभी सेट नहीं है।", signedInAs: "साइन इन है", myAccountRequests: "आपके खाते से भेजे गए",
     msgTitle: "रक्तदान अनुरोध", msgLine: "अस्पताल द्वारा पुष्टि की गई खून की ज़रूरत के लिए स्वयंसेवी डोनर चाहिए। अगर आप उपलब्ध हैं, तो सुरक्षित लिंक से जवाब दें।",
     needLabel: { group: "ब्लड ग्रुप", component: "कंपोनेंट", units: "ज़रूरी यूनिट", hospital: "अस्पताल", by: "कब तक" },
     unknown: "अस्पताल पुष्टि करेगा",
@@ -205,19 +212,41 @@ export function BankList({ at, group, component, units, lang }: { at: Point; gro
 
 const localInput = (ms: number) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+const DRAFT = "rakt-find-draft";
+interface NeedForm {
+  patientRef: string; patientAge: string; component: Component; units: number; neededBy: string;
+  urgency: Urgency; hospitalRef: string; contactName: string; contactPhone: string; consent: boolean;
+}
+interface Draft { step: "details"; group: string | null; rare: boolean; where: Where | null; hospital: Place | null; form: NeedForm; key: string }
+function readDraft(): Draft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT);
+    if (!raw) return null;
+    sessionStorage.removeItem(DRAFT);
+    return JSON.parse(raw);
+  } catch { return null; }
+}
+
 export function FindBlood() {
   const { lang, button } = useLang();
   const t = T[lang];
-  const [step, setStep] = useState<"group" | "where" | "hospital" | "banks" | "details" | "preview">("group");
-  const [group, setGroup] = useState<string | null>(null);
-  const [rare, setRare] = useState(false);
-  const [where, setWhere] = useState<Where | null>(null);
-  const [hospital, setHospital] = useState<Place | null>(null);
-  const [form, setForm] = useState({
-    patientRef: "", patientAge: "", component: "red-cells" as Component, units: 1, neededBy: localInput(Date.now() + 4 * 3600e3),
-    urgency: "now" as Urgency, hospitalRef: "", contactName: "", contactPhone: "", consent: false,
+  // What was chosen before going to sign in comes back afterwards (this tab only).
+  const [draft] = useState(readDraft);
+  const [step, setStep] = useState<"group" | "where" | "hospital" | "banks" | "details" | "preview">(draft?.step ?? "group");
+  const [group, setGroup] = useState<string | null>(draft?.group ?? null);
+  const [rare, setRare] = useState(draft?.rare ?? false);
+  const [where, setWhere] = useState<Where | null>(draft?.where ?? null);
+  const [hospital, setHospital] = useState<Place | null>(draft?.hospital ?? null);
+  const [form, setForm] = useState<NeedForm>(draft?.form ?? {
+    patientRef: "", patientAge: "", component: "red-cells", units: 1, neededBy: localInput(Date.now() + 4 * 3600e3),
+    urgency: "now", hospitalRef: "", contactName: "", contactPhone: "", consent: false,
   });
-  const [key] = useState(newKey);
+  const [key] = useState(() => draft?.key ?? newKey());
+  const signedIn = donorAccount.useSignedIn();
+  const goSignIn = (signUp: boolean) => {
+    try { sessionStorage.setItem(DRAFT, JSON.stringify({ step: "details", group, rare, where, hospital, form, key })); } catch { /* storage off */ }
+    donorAccount.signIn("#/find", signUp);
+  };
   const send = useAction();
   useStep(step);
   const order = ["group", "where", "hospital", "banks", "details", "preview"];
@@ -280,6 +309,17 @@ export function FindBlood() {
     </div>
   );
 
+  if ((step === "details" || step === "preview") && hospital && !signedIn) return (
+    <div className="page narrow find" lang={lang}>
+      {head(t.account, t.accountHelp, () => setStep("banks"))}
+      {donorAccount.canSignIn ? <div className="stack">
+        <button className="btn big" onClick={() => goSignIn(false)}>{t.signIn}</button>
+        <button className="btn ghost big" onClick={() => goSignIn(true)}>{t.signUp}</button>
+      </div> : <p className="note">{t.noAccount}</p>}
+      <p className="quiet fine">{t.accountNote}</p>
+    </div>
+  );
+
   if (step === "details" && hospital) {
     const okPhone = /^\+?\d{10,13}$/.test(form.contactPhone.replace(/[^\d+]/g, ""));
     const ready = okPhone && form.consent && form.units >= 1 && !!form.neededBy;
@@ -319,11 +359,12 @@ export function FindBlood() {
     const needBy = new Date(form.neededBy);
     const locale = lang === "hi" ? "hi-IN" : "en-IN";
     const submit = () => send.run(async () => {
-      const r = await call<{ id: string; token: string }>("/live/requests", {
+      const r = await call<{ id: string; token: string }>("/donor/family/requests", {
         key, group: group ?? "unknown", hospitalId: hospital.id, ...form,
         units: form.units, neededBy: needBy.toISOString(), patientAge: form.patientAge || null,
       });
       saveTrack(r.id, r.token);
+      try { sessionStorage.removeItem(DRAFT); } catch { /* storage off */ }
       location.hash = `#/track/${r.id}~${r.token}`;
     });
     return (
@@ -501,14 +542,33 @@ export function Track({ link, shared = false }: { link: string; shared?: boolean
 /** "Track Request": the requests made in this browser. */
 export function MyRequests() {
   const { lang } = useLang();
+  const t = T[lang];
   const ids = useMemo(myTracks, []);
+  const signedIn = donorAccount.useSignedIn();
   return (
     <div className="page narrow" lang={lang}>
       <h1>{lang === "hi" ? "अनुरोध ट्रैक करें" : "Track a request"}</h1>
-      {!ids.length && <p className="quiet">{lang === "hi" ? "इस ब्राउज़र में कोई अनुरोध नहीं। अनुरोध भेजने पर मिला निजी लिंक खोलें।" : "No requests in this browser. Open the private link you got when you sent the request."}</p>}
-      <ul className="place-list">{ids.map((id) => { const s = readTrack(id); return s && <li key={id}><a className="row" href={`#/track/${id}~${s}`}><Icon name="drop" size={20} /><span>{lang === "hi" ? "अनुरोध" : "Request"} <b>{id}</b></span></a></li>; })}</ul>
+      {signedIn && <AccountRequests lang={lang} />}
+      {!signedIn && !ids.length && <p className="quiet">{lang === "hi" ? "इस ब्राउज़र में कोई अनुरोध नहीं। साइन इन करें, या अनुरोध भेजने पर मिला निजी लिंक खोलें।" : "No requests in this browser. Sign in, or open the private link you got when you sent the request."}</p>}
+      {!signedIn && donorAccount.canSignIn && <button className="btn ghost" onClick={() => donorAccount.signIn("#/track")}>{t.signIn}</button>}
+      {!signedIn && <ul className="place-list">{ids.map((id) => { const s = readTrack(id); return s && <li key={id}><a className="row" href={`#/track/${id}~${s}`}><Icon name="drop" size={20} /><span>{lang === "hi" ? "अनुरोध" : "Request"} <b>{id}</b></span></a></li>; })}</ul>}
       <a className="btn" href="#/find">{lang === "hi" ? "खून खोजें" : "Find blood now"}</a>
     </div>
+  );
+}
+
+function AccountRequests({ lang }: { lang: Lang }) {
+  const { data, error } = useData<{ requests: { id: string; token: string; hospital: string; group: string; units: number; createdAt: string; status: string }[] }>("/donor/family/requests");
+  if (!data) return <Loading error={error} lang={lang} />;
+  if (!data.requests.length) return <p className="quiet">{lang === "hi" ? "आपके खाते से अभी कोई अनुरोध नहीं भेजा गया।" : "No requests sent from your account yet."}</p>;
+  return (
+    <section>
+      <h2>{T[lang].myAccountRequests}</h2>
+      <ul className="place-list">{data.requests.map((r) => (
+        <li key={r.id}><a className="row" href={`#/track/${r.id}~${r.token}`} onClick={() => saveTrack(r.id, r.token)}><Icon name="drop" size={20} />
+          <span><b><Blood group={r.group} /> · {r.units}</b> · {r.hospital}<br />{STATUS[r.status]?.[lang] ?? r.status} · {new Date(r.createdAt).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN")}</span></a></li>
+      ))}</ul>
+    </section>
   );
 }
 

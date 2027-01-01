@@ -49,11 +49,22 @@ export function subscribeToRoute(notify: () => void) {
       : to.order > from.order ? "forward" : "back";
     const controller = new AbortController();
     active = controller;
+    let updated = false;
     const transition = document.startViewTransition(() => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || updated) return;
+      updated = true;
       flushSync(notify);
       return firstContent(controller.signal);
     });
+    // A transition only starts when the browser paints. If it paints no frame (a hidden pane, a busy phone),
+    // show the new page anyway instead of waiting.
+    window.setTimeout(() => {
+      if (updated || active !== controller) return;
+      updated = true;
+      controller.abort();
+      delete root.dataset.travel;
+      notify();
+    }, 400);
     controller.signal.addEventListener("abort", () => transition.skipTransition(), { once: true });
     // Resizing or interrupting a snapshot can skip the visual transition.
     // The DOM update still runs and finished handles cleanup and update errors.

@@ -16,10 +16,11 @@ const fail = (status, message) => { throw new LiveError(status, message); };
 const PLACES = JSON.parse(readFileSync(new URL("./places.json", import.meta.url)));
 const placeId = (kind, osm) => `${kind}-${osm.replace("/", "-")}`;
 /** Every real hospital and blood bank, from OpenStreetMap. No phone numbers or stock: those come from staff. */
-export const ALL_PLACES = PLACES.cities.flatMap((c) => [
+// A place near two cities is listed under both; keep it once, under the first.
+export const ALL_PLACES = [...new Map(PLACES.cities.flatMap((c) => [
   ...c.hospitals.map((h) => ({ id: placeId("h", h.osm), kind: "hospital", name: h.name, lat: h.lat, lon: h.lon, city: c.name, state: c.state })),
   ...c.banks.map((b) => ({ id: placeId("b", b.osm), kind: "bank", name: b.name, lat: b.lat, lon: b.lon, city: c.name, state: c.state })),
-]);
+]).reverse().map((p) => [p.id, p])).values()].reverse();
 const PLACE = new Map(ALL_PLACES.map((p) => [p.id, p]));
 
 const hash = (s) => createHash("sha256").update(String(s)).digest("base64url");
@@ -169,7 +170,9 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     };
   }
 
-  async function createRequest(body = {}, { ip = "" } = {}) {
+  async function createRequest(body = {}, { ip = "", owner = null } = {}) {
+    // A request needs a Rakt Radar account (email), so the family can find it again on any device.
+    if (!owner?.donor) fail(401, "Sign in or create an account with your email to send a request.");
     const key = typeof body.key === "string" && /^[\w-]{16,64}$/.test(body.key) ? body.key : null;
     if (key) {
       const seen = await store.get("LIVE#KEY", key);
@@ -178,10 +181,11 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     const r = readRequest(body);
     await limit(`ip#${hash(ip)}`, 5, 3600);
     await limit(`phone#${hash(r.contact.phone)}`, 5, 24 * 3600);
+    await limit(`owner#${hash(owner.donor)}`, 5, 24 * 3600);
     const id = shortId(), secret = token();
     const createdAt = iso();
     const request = {
-      pk: reqPk(id), sk: "META", id, ...r, status: "pending", createdAt, tokenHash: hash(secret),
+      pk: reqPk(id), sk: "META", id, ...r, status: "pending", createdAt, tokenHash: hash(secret), owner: hash(owner.donor),
       wave: 0, starts: 0, accepted: 0, onWay: 0, donated: 0, target: r.units + SPARE,
       // Kept for 30 days after it is needed, then removed by the table's TTL.
       expires: Math.floor(Date.parse(r.neededBy) / 1000) + 30 * 86400,
@@ -192,9 +196,44 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
       { put: { pk: hospPk(r.hospital.id), sk: `REQ#${id}`, id, status: "pending", urgency: r.urgency, group: r.group, component: r.component,
         units: r.units, neededBy: r.neededBy, createdAt, expires: request.expires } },
       event(id, `Request sent to ${r.hospital.name} for checking`),
+      // The owner's own list. It keeps the private link so the account can open it on another device.
+      { put: { pk: donorPk(owner.donor), sk: `MYREQ#${createdAt}#${id}`, id, token: secret, hospital: r.hospital.name, group: r.group, units: r.units,
+        createdAt, expires: request.expires } },
     ]);
     if (!ok) fail(409, "This request was already sent.");
     return { id, token: secret, status: "pending" };
+  }
+
+  /** The requests this account sent, newest first, with each one's current status. */
+  async function myRequests(viewer) {
+    if (!viewer?.donor) fail(401, "Please sign in.");
+    const rows = (await store.list(donorPk(viewer.donor))).filter((r) => r.sk.startsWith("MYREQ#")).reverse().slice(0, 30);
+    const metas = await Promise.all(rows.map((r) => store.get(reqPk(r.id), "META")));
+    return { requests: rows.map((r, i) => ({ id: r.id, token: r.token, hospital: r.hospital, group: r.group, units: r.units, createdAt: r.createdAt, status: metas[i]?.status ?? "expired" })) };
+  }
+
+  // Staff who made their own account ask to join for one hospital or blood bank. The team checks
+  // each one and adds the account to that place's group by hand (backend/dev/staff-requests.mjs).
+  async function applyStaff(viewer, body = {}) {
+    if (!viewer?.sub) fail(401, "Please sign in.");
+    // The demo's two hospitals can be asked for too, so friends can try the hospital side of the demo.
+    const DEMO = { city: "City Hospital (demo)", lakeside: "Lakeside Clinic (demo)" };
+    const place = PLACE.get(body.placeId) ?? (DEMO[body.placeId] ? { id: body.placeId, name: DEMO[body.placeId], kind: "demo" } : null);
+    if (!place) fail(400, "Choose your hospital or blood bank from the list.");
+    const name = text(body.name, 80), role = text(body.role, 80), phone = text(body.phone, 20);
+    if (!name || !role) fail(400, "Add your name and your role.");
+    if (!/^\+?[\d\s-]{8,16}$/.test(phone)) fail(400, "Add a work phone number the team can call to check.");
+    await limit(`apply#${hash(viewer.sub)}`, 5, 24 * 3600);
+    const row = { pk: "LIVE#APPLY", sk: `${hash(viewer.sub)}#${place.id}`, sub: viewer.sub, username: viewer.username ?? null, email: viewer.email ?? null,
+      placeId: place.id, placeName: place.name, kind: place.kind, name, role, phone, registration: text(body.registration, 60) || null,
+      note: text(body.note, 300) || null, status: "waiting", at: iso() };
+    await store.putMany([row]);
+    return { status: "waiting" };
+  }
+  async function myApplications(viewer) {
+    if (!viewer?.sub) fail(401, "Please sign in.");
+    const rows = (await store.list("LIVE#APPLY")).filter((r) => r.sub === viewer.sub);
+    return { applications: rows.map((r) => ({ placeId: r.placeId, placeName: r.placeName, kind: r.kind, status: r.status, reason: r.reason ?? null, at: r.at })) };
   }
 
   async function loadRequest(id) {
@@ -957,7 +996,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
 
   return {
     info, cities, nearby, searchPlaces, banksFor, createRequest, track, shareLink, revokeShares, shared, cancel, answerQuestion, report,
-    queue, mine, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
+    queue, mine, myRequests, applyStaff, myApplications, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,
     ask, check, invitation, shown, respond, onTheWay, familyMessage, donorMessages, donorMessage, setPlace,
     _direction: roughDirection,

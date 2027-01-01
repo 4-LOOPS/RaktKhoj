@@ -133,7 +133,8 @@ Resources:
       EnabledMfas: [SOFTWARE_TOKEN_MFA]
       UsernameAttributes: [email]
       AutoVerifiedAttributes: [email]
-      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      # Staff may make their own account, but it opens nothing until the team adds it to a hospital group.
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
       AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
       Policies: { PasswordPolicy: { MinimumLength: 12, TemporaryPasswordValidityDays: 3 } }
 

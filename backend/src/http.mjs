@@ -22,6 +22,7 @@ export function viewerFrom(claims) {
     hospitals: HOSPITALS.map((h) => h.id).filter((id) => groups.includes(id)),
     // Live mode: groups named after a real hospital or blood bank, such as "h-way-158038115".
     places: groups.filter((g) => /^[hb]-(node|way|relation)-\d+$/.test(g)), sub: claims.sub ?? null,
+    username: claims["cognito:username"] ?? claims.username ?? null, email: claims.email ?? null,
   };
 }
 
@@ -35,7 +36,7 @@ const liveRoutes = (l) => [
   ["GET", "/live/places", (_, __, q) => l.nearby(q)],
   ["GET", "/live/places/search", (_, __, q) => l.searchPlaces(q)],
   ["GET", "/live/banks", (_, __, q) => l.banksFor(q)],
-  ["POST", "/live/requests", (_, b, __, ___, ____, ip) => l.createRequest(b, { ip })],
+  ["POST", "/live/requests", (_, b, __, ___, ____, ip) => l.createRequest(b, { ip })], // refuses: no account
   ["POST", `/live/requests/${ID}/track`, ([id], b) => l.track(id, b.token)],
   ["POST", `/live/requests/${ID}/share`, ([id], b) => l.shareLink(id, b.token)],
   ["POST", `/live/requests/${ID}/unshare`, ([id], b) => l.revokeShares(id, b.token)],
@@ -47,6 +48,8 @@ const liveRoutes = (l) => [
   // Hospital and blood centre staff, behind /staff.
   ["GET", "/live/queue", (_, __, ___, who) => l.queue(who)],
   ["GET", "/live/mine", (_, __, ___, who) => l.mine(who)],
+  ["GET", "/live/apply", (_, __, ___, who) => l.myApplications(who)],
+  ["POST", "/live/apply", (_, b, __, who) => l.applyStaff(who, b)],
   ["GET", `/live/desk/${ID}`, ([id], _, __, who) => l.staffView(who, id)],
   ["POST", `/live/desk/${ID}/decide`, ([id], b, __, who) => l.decide(who, id, b)],
   ["POST", `/live/desk/${ID}/stop`, ([id], _, __, who) => l.stopOutreach(who, id)],
@@ -59,6 +62,9 @@ const liveRoutes = (l) => [
 
 // Signed-in donors, behind /donor. `who` here is the donor.
 const donorRoutes = (l) => [
+  // A family's own requests: sending one needs an account.
+  ["GET", "/family/requests", (_, __, ___, who) => l.myRequests(who)],
+  ["POST", "/family/requests", (_, b, __, who, ____, ip) => l.createRequest(b, { ip, owner: who })],
   ["GET", "/me", (_, __, ___, who) => l.me(who)],
   ["POST", "/me", (_, b, __, who) => l.saveProfile(who, b)],
   ["POST", "/me/availability", (_, b, __, who) => l.setAvailability(who, b)],

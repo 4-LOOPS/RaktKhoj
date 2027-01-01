@@ -19,8 +19,12 @@ function StaffSignIn() {
     <div className="page narrow">
       <h1>Hospital and blood bank staff</h1>
       <p>Sign in to check requests, manage your blood stock and see donors who are coming.</p>
-      {staff.canSignIn ? <button className="btn big" onClick={() => staff.signIn()}>Sign in</button> : <p className="note">Staff sign-in is not set up on this website.</p>}
-      <p className="quiet">Accounts are made only by the Rakt Radar team, for staff whose hospital has joined. To try it without an account, use <a href="#/dashboards">Demo Mode</a>.</p>
+      {staff.canSignIn ? <div className="stack">
+        <button className="btn big" onClick={() => staff.signIn()}>Sign in</button>
+        <button className="btn ghost big" onClick={() => staff.signIn("#/hospital-desk", true)}>Create a staff account</button>
+      </div> : <p className="note">Staff sign-in is not set up on this website.</p>}
+      <p className="quiet">A new account opens nothing by itself. After you create it, you ask to join your hospital or blood bank, and the Rakt Radar team calls the hospital to check before giving access. Every staff account uses a code from an authenticator app too.</p>
+      <p className="quiet">Only want to look around? Use <a href="#/dashboards">Demo Mode</a>.</p>
     </div>
   );
 }
@@ -43,7 +47,7 @@ const Line = ({ r }: { r: Row }) => (
 function DeskQueue() {
   const { data, error, status } = useData<Queue>("/staff/live/queue", 10000);
   if (status === 401) return <StaffSignIn />;
-  if (status === 403) return <div className="page narrow"><h1>Not linked to a hospital</h1><p>Your account isn't linked to a hospital in live mode yet. Ask the Rakt Radar team to add you.</p><BankLinks /></div>;
+  if (status === 403) return <JoinRequest />;
   if (!data) return <div className="page narrow"><Loading error={error} /></div>;
   return (
     <div className="page desk-live">
@@ -147,6 +151,53 @@ function DeskRequest({ id }: { id: string }) {
         <section aria-labelledby="log"><h2 id="log">Activity</h2>
           <ol className="events">{[...data.events].reverse().map((e, i) => <li key={i} className={e.kind}><time>{clock(e.at)}</time> {e.text}</li>)}</ol></section>
       </div>
+    </div>
+  );
+}
+
+interface Application { placeId: string; placeName: string; kind: string; status: string; reason: string | null; at: string }
+interface Found { id: string; name: string; city: string; state: string; kind: string }
+
+/** A staff account with no hospital yet: ask to join one. The team checks it by phone and grants access by hand. */
+function JoinRequest() {
+  const { data, reload } = useData<{ applications: Application[] }>("/staff/live/apply");
+  const act = useAction();
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Found[]>([]);
+  const [place, setPlace] = useState<{ id: string; name: string } | null>(null);
+  const [f, setF] = useState({ name: "", role: "", phone: "", registration: "", note: "" });
+  const search = () => act.run(async () => {
+    setFound((await call<{ places: Found[] }>(`/live/places/search?${new URLSearchParams({ q })}`)).places);
+  });
+  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const apps = data?.applications ?? [];
+  return (
+    <div className="page narrow desk-live">
+      <h1>Ask to join your hospital</h1>
+      <p>Your staff account works, but it isn't linked to a hospital or blood bank yet. Tell us where you work. The Rakt Radar team calls the place's own number to check, then gives you access. Sign in again after that.</p>
+      {apps.length > 0 && <section><h2>Your requests</h2><ul className="events">{apps.map((a) => <li key={a.placeId}>
+        <b>{a.placeName}</b>: {a.status === "waiting" ? "waiting for the team to check" : a.status === "approved" ? "approved. Sign out and sign in again" : `not approved${a.reason ? ` (${a.reason})` : ""}`}</li>)}</ul></section>}
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (place) act.run(async () => { await call("/staff/live/apply", { placeId: place.id, ...f }); setPlace(null); reload(); }); }}>
+        <fieldset><legend>Where do you work?</legend>
+          <div className="inline"><label>Name of the hospital or blood bank<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
+            <button type="button" className="btn small" disabled={q.trim().length < 3} onClick={search}>Search</button></div>
+          <ul className="place-list">{found.slice(0, 12).map((p) => <li key={p.id}><button type="button" className="row" aria-pressed={place?.id === p.id} onClick={() => setPlace(p)}>
+            <Icon name={p.kind === "bank" ? "drop" : "hospital"} size={20} /><span><b>{p.name}</b><br />{p.kind === "bank" ? "Blood bank" : "Hospital"} · {p.city}</span></button></li>)}</ul>
+          <div className="choices-row">
+            <button type="button" className="btn ghost small" aria-pressed={place?.id === "city"} onClick={() => setPlace({ id: "city", name: "City Hospital (demo)" })}>City Hospital (demo)</button>
+            <button type="button" className="btn ghost small" aria-pressed={place?.id === "lakeside"} onClick={() => setPlace({ id: "lakeside", name: "Lakeside Clinic (demo)" })}>Lakeside Clinic (demo)</button>
+          </div>
+          {place && <p className="status-line">Chosen: {place.name}</p>}
+        </fieldset>
+        <label>Your full name<input required autoComplete="name" value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
+        <label>Your role (for example, blood bank technician)<input required value={f.role} onChange={(e) => set("role", e.target.value)} /></label>
+        <label>Work phone the team can call<input required type="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} /></label>
+        <label>Staff or registration number (optional)<input value={f.registration} onChange={(e) => set("registration", e.target.value)} /></label>
+        <label>Anything else (optional)<textarea maxLength={300} value={f.note} onChange={(e) => set("note", e.target.value)} /></label>
+        <ErrorNote>{act.error}</ErrorNote>
+        <button className="btn big" disabled={!place || act.busy}>Send my request</button>
+      </form>
+      <BankLinks />
     </div>
   );
 }

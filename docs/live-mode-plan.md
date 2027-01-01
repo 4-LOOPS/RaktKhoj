@@ -108,6 +108,11 @@ Tick a box only when the feature works end to end and has a test.
 | Judges: donors won't install an app; message them on WhatsApp | No app to install: web push from the website. WhatsApp needs a paid business account, so it is not used. Telegram works in the demo |
 | Judges: should it be paid? | Kept free, as the team answered |
 
+## Accounts (changed 1 January 2027)
+
+- **Families:** searching hospitals and blood banks needs no account. Asking donors does: the family signs in or makes an account with their email (the same account a donor uses) before the request form. What they chose so far is kept. Their requests are listed under Track Request on any device. Sign-in by phone number is not offered, because Cognito sends text messages through SNS, which costs money; email codes are free up to 50 a day.
+- **Staff:** anyone can make a staff account (email, password and an authenticator app). It opens nothing until the team adds it to a place's group. After signing in, a new account sees "Ask to join your hospital" and picks the place. The team checks by calling the place's own number, then runs `node backend/dev/staff-requests.mjs list`, `approve <number>` or `reject <number> "reason"`. The script uses the owner's AWS CLI sign-in; the website has no power to grant access. The two demo hospitals can be asked for too.
+
 ## Backups
 
 DynamoDB point-in-time recovery is off, because it is not free. A wrong write or a deleted table cannot be rolled back. Before real use, either turn recovery on (a small monthly cost) or export the table by hand from time to time.
