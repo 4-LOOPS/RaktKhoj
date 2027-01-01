@@ -17,7 +17,7 @@ export function SignIn() {
         </>
         : <p className="note">Staff sign-in is not set up on this website yet.</p>}
       <ErrorNote>{error}</ErrorNote>
-      <p className="quiet">A new account opens nothing by itself. After you create it, you ask to join your hospital, and the Rakt Radar team checks with the hospital before giving access. Family members and donors don't need a staff account.</p>
+      <p className="quiet">A new account opens nothing by itself. After you create it, you ask to join your hospital, and the Rakt Radar team checks with the hospital before giving access. Donors don't need a staff account.</p>
     </div>
   );
 }

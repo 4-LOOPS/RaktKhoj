@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
 import { HospitalChoice } from "./hospital-choice";
+import { SignIn } from "./signin-page";
 import { FAMILY, eventInHindi, searchRadius } from "./family-text";
 import { Masthead, Radar, Blood, ErrorNote, Icon, Loading, NeverPay, clock, dateIn, day, plain, useLang, useStep, when } from "./ui";
 
@@ -30,11 +31,12 @@ export function NewRequest({ run }: { run: string }) {
   };
   useStep(group ? "details" : "group");
   if (!data) return <Loading error={error} lang={lang} />;
+  if (!workspace(run) && !data.staffAt) return <SignIn />; // only the hospital asks for blood
 
   if (!group) {
     return (
       <div className="page narrow ask" lang={lang}>
-        <Masthead art="family">
+        <Masthead hospital>
           <p className="quiet">{t.step1}</p>
           <h1>{t.whichGroup}</h1>
         </Masthead>
@@ -43,14 +45,12 @@ export function NewRequest({ run }: { run: string }) {
           {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Icon name="drop" size={20} /><Blood group={g} /></button>)}
         </div>
         <Speak t={t} hospital={data.hospitals[0]?.name ?? ""} onSpeech={(speech) => fill(speech, understand(speech, data.hospitals))} />
-        <p className="quiet">{workspace(run)
-          ? lang === "hi" ? "पक्का नहीं पता? अस्पताल से पूछें। आपके अनुरोध केवल इसी टैब में दिखेंगे।" : "Unsure of the group? Ask the hospital. Your request history is private to this tab."
-          : t.notSure}</p>
+        <p className="quiet">{t.notSure}</p>
         {data.requests.length > 0 && (
           <section>
             <h2>{t.yours}</h2>
             {data.requests.map((r) => (
-              <a key={r.id} className="row" href={`${baseFor(run)}/live/${r.id}`}>
+              <a key={r.id} className="row" href={`${baseFor(run)}/hospital/${r.id}`}>
                 <span className="badge"><Blood group={r.group} /></span>
                 <span><b>{r.hospital.name}</b><br />{t.status[r.status]}</span>
               </a>
@@ -72,11 +72,11 @@ export function NewRequest({ run }: { run: string }) {
     const { id } = await call<{ id: string }>(`${familyPath(run)}/requests`, {
       group, units, hospitalId: chosen, key, ...(hours === "date" ? { date } : { hours }),
     });
-    location.hash = `${baseFor(run)}/live/${id}`;
+    location.hash = `${baseFor(run)}/hospital/${id}`; // the hospital confirms it there
   });
   return (
     <div className="page narrow request-details" lang={lang}>
-      <Masthead art="family">
+      <Masthead hospital>
         <button className="link" onClick={() => setGroup(null)}><Icon name="back" />{t.step2}</button>
         <h1>{heard === null ? t.whatNeeded : t.check}</h1>
       </Masthead>

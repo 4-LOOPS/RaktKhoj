@@ -1,6 +1,6 @@
-// Live mode, staff side: the hospital's verification queue and a blood bank's own stock.
+// Live mode, staff side: the hospital asks for blood and follows its requests; a blood bank keeps its own stock.
 import { useState } from "react";
-import { call, useAction, useData } from "./api";
+import { call, newKey, useAction, useData } from "./api";
 import { COMPONENTS, STOCK_TEXT, type Bank, type Component } from "./live-api";
 import { staff } from "./signin";
 import { Blood, ErrorNote, Icon, Loading, clock, plain } from "./ui";
@@ -8,17 +8,57 @@ import { Blood, ErrorNote, Icon, Loading, clock, plain } from "./ui";
 const GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Oh+", "Oh-"];
 const URGENT: Record<string, string> = { now: "Right now", today: "Today", planned: "Planned" };
 const STATUS: Record<string, string> = {
-  pending: "Waiting for a check", info: "Waiting for the family's answer", approved: "Confirmed (not asking donors)", asking: "Asking donors",
-  enough: "Enough donors", none_left: "All nearby donors asked", closed: "Closed", cancelled: "Cancelled by the family", rejected: "Rejected",
+  pending: "Starting", approved: "Made (not asking donors)", asking: "Asking donors",
+  enough: "Enough donors", none_left: "All nearby donors asked", closed: "Closed", cancelled: "Cancelled", rejected: "Rejected",
 };
 interface Row { id: string; status: string; urgency: string; group: string; component: Component; units: number; neededBy: string; createdAt: string; waitingMinutes?: number }
-interface Queue { hospitals: { id: string; name: string }[]; outreach: string; waiting: Row[]; active: Row[]; history: Row[] }
+interface Queue { hospitals: { id: string; name: string }[]; outreach: string; active: Row[]; history: Row[] }
+
+const inHours = (h: number) => {
+  const d = new Date(Date.now() + h * 3600e3);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); // for a datetime-local field
+};
+
+/** The hospital asks for blood. Making it is the confirmation: nearby donors are asked at once, nearest first. */
+function NewRequest({ hospitals, onMade }: { hospitals: { id: string; name: string }[]; onMade: () => void }) {
+  const act = useAction();
+  const blank = () => ({ hospitalId: hospitals[0]?.id ?? "", group: "", component: "red-cells" as Component, units: 2, urgency: "today",
+    neededBy: inHours(6), patientRef: "", hospitalRef: "", contactName: "", contactPhone: "", key: newKey() });
+  const [f, setF] = useState(blank);
+  const set = (k: string, v: string | number) => setF((x) => ({ ...x, [k]: v }));
+  const submit = () => act.run(async () => {
+    const { id } = await call<{ id: string }>("/staff/live/desk", { ...f, neededBy: new Date(f.neededBy).toISOString() });
+    setF(blank()); onMade();
+    location.hash = `#/hospital-desk/${id}`;
+  });
+  return (
+    <section aria-labelledby="new"><h2 id="new">Ask for blood</h2>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {hospitals.length > 1 && <label>Hospital<select value={f.hospitalId} onChange={(e) => set("hospitalId", e.target.value)}>
+          {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>}
+        <label>Blood group (confirmed by your lab)<select required value={f.group} onChange={(e) => set("group", e.target.value)}>
+          <option value="" disabled>Choose</option>{GROUPS.map((g) => <option key={g} value={g}>{g.startsWith("Oh") ? `Bombay (${g})` : plain(g)}</option>)}</select></label>
+        <label>Component<select value={f.component} onChange={(e) => set("component", e.target.value)}>{COMPONENTS.map((c) => <option key={c.id} value={c.id}>{c.en}</option>)}</select></label>
+        <label>Units<input type="number" min={1} max={10} required value={f.units} onChange={(e) => set("units", Number(e.target.value))} /></label>
+        <label>How urgent<select value={f.urgency} onChange={(e) => set("urgency", e.target.value)}>{Object.entries(URGENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label>Needed by<input type="datetime-local" required value={f.neededBy} min={inHours(0)} max={inHours(24 * 30)} onChange={(e) => set("neededBy", e.target.value)} /></label>
+        <label>Patient reference (initials or bed, no name)<input value={f.patientRef} maxLength={12} onChange={(e) => set("patientRef", e.target.value)} /></label>
+        <label>Your requisition number (optional)<input value={f.hospitalRef} maxLength={40} onChange={(e) => set("hospitalRef", e.target.value)} /></label>
+        <label>Where donors should come (ward or desk)<input value={f.contactName} maxLength={60} onChange={(e) => set("contactName", e.target.value)} /></label>
+        <label>Desk phone for donors who said yes<input type="tel" value={f.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} /></label>
+        <button className="btn big" disabled={act.busy || !f.group}>{act.busy ? "Starting…" : "Ask nearby donors"}</button>
+        <ErrorNote>{act.error}</ErrorNote>
+        <p className="quiet">The nearest willing donors are asked first, a few at a time. Anyone who gave blood recently, is paused or has a number that does not work is skipped. Asking stops once enough say yes, plus one spare.</p>
+      </form>
+    </section>
+  );
+}
 
 function StaffSignIn() {
   return (
     <div className="page narrow">
       <h1>Hospital and blood bank staff</h1>
-      <p>Sign in to check requests, manage your blood stock and see donors who are coming.</p>
+      <p>Sign in to ask nearby donors for blood, manage your blood stock and see donors who are coming.</p>
       {staff.canSignIn ? <div className="stack">
         <button className="btn big" onClick={() => staff.signIn()}>Sign in</button>
         <button className="btn ghost big" onClick={() => staff.signIn("#/hospital-desk", true)}>Create a staff account</button>
@@ -40,12 +80,12 @@ const Line = ({ r }: { r: Row }) => (
     <span className="badge">{r.group === "unknown" ? "?" : <Blood group={r.group} />}</span>
     <span><b>{r.units} {r.units === 1 ? "unit" : "units"} · {COMPONENTS.find((c) => c.id === r.component)?.en}</b> · <span className={`pill ${r.urgency === "now" ? "bad" : "quiet"}`}>{URGENT[r.urgency]}</span><br />
       {STATUS[r.status] ?? r.status} · needed by {new Date(r.neededBy).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-      {r.waitingMinutes !== undefined && <> · <b>waiting {r.waitingMinutes} min</b></>}</span>
+</span>
   </a>
 );
 
 function DeskQueue() {
-  const { data, error, status } = useData<Queue>("/staff/live/queue", 10000);
+  const { data, error, status, reload } = useData<Queue>("/staff/live/queue", 10000);
   if (status === 401) return <StaffSignIn />;
   if (status === 403) return <JoinRequest />;
   if (!data) return <div className="page narrow"><Loading error={error} /></div>;
@@ -54,13 +94,12 @@ function DeskQueue() {
       <header className="step-head">
         <p className="quiet">Staff desk</p>
         <h1>{data.hospitals.map((h) => h.name).join(" and ")}</h1>
-        {data.outreach !== "on" && <p className="note">Donor outreach is <b>{data.outreach === "off" ? "off" : "inbox only"}</b> on this website. {data.outreach === "off" ? "Confirming a request does not ask any donor." : "Matched donors see requests on their own page; no notifications are sent."}</p>}
+        {data.outreach !== "on" && <p className="note">Donor outreach is <b>{data.outreach === "off" ? "off" : "inbox only"}</b> on this website. {data.outreach === "off" ? "Making a request does not ask any donor yet." : "Matched donors see requests on their own page; no notifications are sent."}</p>}
       </header>
       <div className="dash-grid">
-        <section aria-labelledby="w"><h2 id="w">Waiting for a check ({data.waiting.length})</h2>
-          {!data.waiting.length && <p className="quiet">Nothing waiting.</p>}
-          <ul className="place-list">{data.waiting.map((r) => <li key={r.id}><Line r={r} /></li>)}</ul></section>
+        <NewRequest hospitals={data.hospitals} onMade={reload} />
         <section aria-labelledby="a"><h2 id="a">Active ({data.active.length})</h2>
+          {!data.active.length && <p className="quiet">No open requests.</p>}
           <ul className="place-list">{data.active.map((r) => <li key={r.id}><Line r={r} /></li>)}</ul></section>
         <section aria-labelledby="h"><h2 id="h">History</h2>
           <ul className="place-list">{data.history.map((r) => <li key={r.id}><Line r={r} /></li>)}</ul></section>
@@ -70,11 +109,12 @@ function DeskQueue() {
 }
 
 interface Desk extends Row {
-  hospital: { id: string; name: string }; contact: { name: string | null; phone: string }; patientRef: string | null; patientAge: number | null;
-  hospitalRef: string | null; componentNote: string | null; answer?: string; question?: string; reason?: string; ackAt?: string; outreach: string;
+  hospital: { id: string; name: string }; contact: { name: string | null; phone: string | null }; patientRef: string | null;
+  hospitalRef: string | null; componentNote: string | null; reason?: string; outreach: string;
   accepted: number; target: number; donated: number; radius: number | null; wave: number;
   events: { at: string; text: string; kind: string }[];
-  donors: { ref: string; km: number; state: string; delivery: string; attempts: { via: string; result: string; at: string }[]; eta: number | null; name: string | null; phone: string | null }[];
+  donors: { ref: string; km: number; state: string; delivery: string; attempts: { via: string; result: string; at: string }[]; eta: number | null; name: string | null; phone: string | null; canMessage: boolean }[];
+  messages: { at: string; from: "hospital" | "donor"; ref: string; text: string }[];
   banks: Bank[];
 }
 const DELIVERY: Record<string, string> = {
@@ -85,50 +125,30 @@ const DELIVERY: Record<string, string> = {
 function DeskRequest({ id }: { id: string }) {
   const { data, error, reload, status } = useData<Desk>(`/staff/live/desk/${id}`, 8000);
   const act = useAction();
-  const [why, setWhy] = useState("");
-  const [question, setQuestion] = useState("");
-  const [fix, setFix] = useState<{ group?: string; units?: number; component?: Component }>({});
+  const [note, setNote] = useState({ ref: "", text: "" });
   if (status === 401) return <StaffSignIn />;
   if (!data) return <div className="page narrow"><Loading error={error} /></div>;
   const post = (path: string, body: object = {}) => act.run(async () => { await call(`/staff/live/desk/${id}/${path}`, body); reload(); });
-  const waiting = ["pending", "info"].includes(data.status);
-  const group = fix.group ?? data.group;
   return (
     <div className="page desk-live">
       <a className="link" href="#/hospital-desk"><Icon name="back" />All requests</a>
       <header className="step-head">
-        <p className="quiet">Request {data.id} · sent {clock(data.createdAt)} · <span className={`pill ${data.urgency === "now" ? "bad" : "quiet"}`}>{URGENT[data.urgency]}</span></p>
+        <p className="quiet">Request {data.id} · made {clock(data.createdAt)} · <span className={`pill ${data.urgency === "now" ? "bad" : "quiet"}`}>{URGENT[data.urgency]}</span></p>
         <h1>{data.group === "unknown" ? "Group unknown" : <Blood group={data.group} />} · {data.units} {data.units === 1 ? "unit" : "units"} · {COMPONENTS.find((c) => c.id === data.component)?.en}</h1>
         <p className="status-line">{STATUS[data.status]}</p>
       </header>
       <ErrorNote>{act.error}</ErrorNote>
       <div className="dash-grid">
-        <section aria-labelledby="who"><h2 id="who">From the family</h2>
+        <section aria-labelledby="who"><h2 id="who">Request details</h2>
           <dl className="facts">
-            <dt>Patient</dt><dd>{data.patientRef ?? "—"}{data.patientAge !== null && `, ${data.patientAge} years`}</dd>
+            <dt>Patient</dt><dd>{data.patientRef ?? "—"}</dd>
             <dt>Hospital request no.</dt><dd>{data.hospitalRef ?? "—"}</dd>
             <dt>Needed by</dt><dd>{new Date(data.neededBy).toLocaleString("en-IN")}</dd>
-            <dt>Contact</dt><dd>{data.contact.name ?? "—"} · <a href={`tel:${data.contact.phone}`}>{data.contact.phone}</a></dd>
+            <dt>Donors come to</dt><dd>{data.contact.name ?? "—"}{data.contact.phone && <> · <a href={`tel:${data.contact.phone}`}>{data.contact.phone}</a></>}</dd>
             {data.componentNote && <><dt>Component note</dt><dd>{data.componentNote}</dd></>}
-            {data.answer && <><dt>Family's answer</dt><dd>{data.answer}</dd></>}
           </dl>
-          {waiting && !data.ackAt && <button className="btn ghost" onClick={() => post("decide", { action: "acknowledge" })}>I'm checking this</button>}
         </section>
-        {waiting && <section aria-labelledby="check"><h2 id="check">Check and confirm</h2>
-          <p className="quiet">Confirm only after checking the patient and the requisition. Nothing is sent to donors before you confirm.</p>
-          <label>Blood group<select value={group} onChange={(e) => setFix((f) => ({ ...f, group: e.target.value }))}>
-            <option value="unknown" disabled>Confirm the group</option>{GROUPS.map((g) => <option key={g} value={g}>{g.startsWith("Oh") ? `Bombay (${g})` : plain(g)}</option>)}</select></label>
-          <label>Component<select value={fix.component ?? data.component} onChange={(e) => setFix((f) => ({ ...f, component: e.target.value as Component }))}>{COMPONENTS.map((c) => <option key={c.id} value={c.id}>{c.en}</option>)}</select></label>
-          <label>Units<input type="number" min={1} max={10} value={fix.units ?? data.units} onChange={(e) => setFix((f) => ({ ...f, units: Number(e.target.value) }))} /></label>
-          <button className="btn big" disabled={act.busy || group === "unknown"} onClick={() => post("decide", { action: "approve", ...fix })}><Icon name="check" size={20} />Confirm request</button>
-          <form className="inline" onSubmit={(e) => { e.preventDefault(); post("decide", { action: "info", question }); }}>
-            <label>Ask the family<input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300} /></label><button className="btn ghost small" disabled={!question.trim()}>Ask</button>
-          </form>
-          <form className="inline" onSubmit={(e) => { e.preventDefault(); post("decide", { action: "reject", reason: why }); }}>
-            <label>Reject, with the reason<input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={200} /></label><button className="btn ghost small danger" disabled={!why.trim()}>Reject</button>
-          </form>
-        </section>}
-        {!waiting && <section aria-labelledby="donors"><h2 id="donors">Donors ({data.accepted} of {data.target} needed said yes)</h2>
+        <section aria-labelledby="donors"><h2 id="donors">Donors ({data.accepted} of {data.target} needed said yes)</h2>
           {data.radius && <p className="quiet">Asked within {data.radius} km, round {data.wave}.</p>}
           <table className="table"><thead><tr><th>Donor</th><th>Distance</th><th>Answer</th><th>Message</th><th></th></tr></thead><tbody>
             {data.donors.map((d) => <tr key={d.ref}>
@@ -143,6 +163,16 @@ function DeskRequest({ id }: { id: string }) {
             {data.status === "asking" && <button className="btn ghost" onClick={() => post("stop")}>Stop asking donors</button>}
             {!["closed", "cancelled", "rejected"].includes(data.status) && <button className="btn ghost" onClick={() => { if (confirm("Close this request? Donors still coming are told they're not needed.")) post("close"); }}>Close request</button>}
           </div>
+        </section>
+        {(data.messages.length > 0 || data.donors.some((d) => d.canMessage)) && <section aria-labelledby="msgs"><h2 id="msgs">Messages with donors</h2>
+          <ol className="events">{data.messages.map((m, i) => <li key={i}><time>{clock(m.at)}</time> <b>{m.from === "hospital" ? `You to ${m.ref}` : m.ref}:</b> {m.text}</li>)}</ol>
+          {data.donors.some((d) => d.canMessage) && <form className="stack" onSubmit={(e) => { e.preventDefault(); act.run(async () => { await call(`/staff/live/desk/${id}/message`, note); setNote((n) => ({ ...n, text: "" })); reload(); }); }}>
+            <label>To<select required value={note.ref} onChange={(e) => setNote((n) => ({ ...n, ref: e.target.value }))}><option value="" disabled>Choose a donor</option>
+              {data.donors.filter((d) => d.canMessage).map((d) => <option key={d.ref} value={d.ref}>{d.name ? `${d.name} (${d.ref})` : d.ref}</option>)}</select></label>
+            <label>Message<input value={note.text} maxLength={500} onChange={(e) => setNote((n) => ({ ...n, text: e.target.value }))} /></label>
+            <button className="btn ghost small" disabled={act.busy || !note.ref || !note.text.trim()}>Send</button>
+          </form>}
+          <p className="quiet">Only donors who said yes and allowed messages can be written to.</p>
         </section>}
         <section aria-labelledby="banks"><h2 id="banks">Blood banks near you</h2>
           <ul className="place-list">{data.banks.map((b) => <li key={b.id} className="place-card"><div><b>{b.name}</b><p className="quiet">{b.km} km · <span className={`pill ${STOCK_TEXT[b.state].tone}`}>{STOCK_TEXT[b.state].en}</span>{b.units !== null && ` · ${b.units} units`}</p></div>
@@ -246,7 +276,7 @@ function Stock({ id }: { id: string }) {
   return (
     <div className="page desk-live">
       <header className="step-head"><p className="quiet">Blood bank stock</p><h1>{data.bank.name}</h1>
-        <p className="quiet">Families see these figures with the time you entered them. After 6 hours they show "Call to confirm", after 24 hours "Information outdated".</p></header>
+        <p className="quiet">Hospitals nearby see these figures with the time you entered them. After 6 hours they show "Call to confirm", after 24 hours "Information outdated".</p></header>
       <div className="seg wrap">{COMPONENTS.map((c) => <button key={c.id} aria-pressed={component === c.id} onClick={() => setComponent(c.id)}>{c.en}</button>)}</div>
       <table className="table"><thead><tr><th>Group</th><th>Units now</th><th>Reserved</th><th>Updated</th><th>New figure</th><th></th></tr></thead><tbody>
         {GROUPS.map((g) => { const r = row(g); return <tr key={g} className={r?.low ? "low" : ""}>

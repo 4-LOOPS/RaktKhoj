@@ -29,29 +29,21 @@ export function viewerFrom(claims) {
 /** A signed-in donor, from the donor pool's checked claims. */
 const donorFrom = (claims) => claims?.sub ? { donor: String(claims.sub), email: claims.email ?? null } : null;
 
-// Live mode. Family links carry their secret in the body, never in the address.
+// Live mode. Anyone may look up places and stock; making a request needs a hospital staff sign-in.
 const liveRoutes = (l) => [
   ["GET", "/live/info", () => l.info()],
   ["GET", "/live/cities", () => l.cities()],
   ["GET", "/live/places", (_, __, q) => l.nearby(q)],
   ["GET", "/live/places/search", (_, __, q) => l.searchPlaces(q)],
   ["GET", "/live/banks", (_, __, q) => l.banksFor(q)],
-  ["POST", "/live/requests", (_, b, __, ___, ____, ip) => l.createRequest(b, { ip })], // refuses: no account
-  ["POST", `/live/requests/${ID}/track`, ([id], b) => l.track(id, b.token)],
-  ["POST", `/live/requests/${ID}/share`, ([id], b) => l.shareLink(id, b.token)],
-  ["POST", `/live/requests/${ID}/unshare`, ([id], b) => l.revokeShares(id, b.token)],
-  ["POST", `/live/requests/${ID}/shared`, ([id], b) => l.shared(id, b.share)],
-  ["POST", `/live/requests/${ID}/cancel`, ([id], b) => l.cancel(id, b.token, b)],
-  ["POST", `/live/requests/${ID}/answer`, ([id], b) => l.answerQuestion(id, b.token, b)],
-  ["POST", `/live/requests/${ID}/report`, ([id], b) => l.report(id, b.token, b)],
-  ["POST", `/live/requests/${ID}/message`, ([id], b) => l.familyMessage(id, b.token, b)],
   // Hospital and blood centre staff, behind /staff.
   ["GET", "/live/queue", (_, __, ___, who) => l.queue(who)],
   ["GET", "/live/mine", (_, __, ___, who) => l.mine(who)],
   ["GET", "/live/apply", (_, __, ___, who) => l.myApplications(who)],
   ["POST", "/live/apply", (_, b, __, who) => l.applyStaff(who, b)],
   ["GET", `/live/desk/${ID}`, ([id], _, __, who) => l.staffView(who, id)],
-  ["POST", `/live/desk/${ID}/decide`, ([id], b, __, who) => l.decide(who, id, b)],
+  ["POST", "/live/desk", (_, b, __, who) => l.createRequest(who, b)],
+  ["POST", `/live/desk/${ID}/message`, ([id], b, __, who) => l.staffMessage(who, id, b)],
   ["POST", `/live/desk/${ID}/stop`, ([id], _, __, who) => l.stopOutreach(who, id)],
   ["POST", `/live/desk/${ID}/close`, ([id], _, __, who) => l.closeRequest(who, id)],
   ["POST", `/live/desk/${ID}/donors`, ([id], b, __, who) => l.recordDonor(who, id, b)],
@@ -62,9 +54,6 @@ const liveRoutes = (l) => [
 
 // Signed-in donors, behind /donor. `who` here is the donor.
 const donorRoutes = (l) => [
-  // A family's own requests: sending one needs an account.
-  ["GET", "/family/requests", (_, __, ___, who) => l.myRequests(who)],
-  ["POST", "/family/requests", (_, b, __, who, ____, ip) => l.createRequest(b, { ip, owner: who })],
   ["GET", "/me", (_, __, ___, who) => l.me(who)],
   ["POST", "/me", (_, b, __, who) => l.saveProfile(who, b)],
   ["POST", "/me/availability", (_, b, __, who) => l.setAvailability(who, b)],

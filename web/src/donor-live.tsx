@@ -82,7 +82,7 @@ function ProfileForm({ old, done }: { old: Profile | null; done: () => void }) {
   return (
     <div className="page narrow donor-live">
       <h1>{old ? "Edit your donor profile" : "Become a donor"}</h1>
-      <p className="quiet">Your exact address is never stored: your place is rounded to about 1 km. Families never see your name or number unless you choose to share it.</p>
+      <p className="quiet">Your exact address is never stored: your place is rounded to about 1 km. The hospital sees your name only after you say yes, and your number only if you choose to share it.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label>Full name<input required autoComplete="name" value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
         <label>Date of birth<input required type="date" value={f.birthDate} onChange={(e) => set("birthDate", e.target.value)} /></label>
@@ -113,7 +113,7 @@ function ProfileForm({ old, done }: { old: Profile | null; done: () => void }) {
           {f.custom && <label>Kilometres<input type="number" min={1} max={100} value={f.maxKm} onChange={(e) => set("maxKm", Number(e.target.value))} /></label>}
         </fieldset>
         <label>Phone (optional, shared only if you allow it)<input type="tel" autoComplete="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={f.sharePhone} onChange={(e) => set("sharePhone", e.target.checked)} />After I say yes to a request, the hospital and family may see my phone number.</label>
+        <label className="check"><input type="checkbox" checked={f.sharePhone} onChange={(e) => set("sharePhone", e.target.checked)} />After I say yes to a request, the hospital may see my phone number.</label>
         <label className="check"><input type="checkbox" checked={f.regular} onChange={(e) => set("regular", e.target.checked)} />I'd like to give regularly (for example, for a thalassaemia patient's Blood Bridge).</label>
         <label className="check"><input type="checkbox" checked={f.push} onChange={(e) => set("push", e.target.checked)} />Send me notifications on my devices.</label>
         <label className="check"><input type="checkbox" checked={f.quietOn} onChange={(e) => set("quietOn", e.target.checked)} />Quiet hours (only emergencies "right now" notify me then)</label>
@@ -293,14 +293,14 @@ function Answer({ id }: { id: string }) {
           <div className="seg">{[["Yes", true], ["No", false]].map(([l, v]) => <button type="button" key={String(l)} aria-pressed={answers[q.id] === v} onClick={() => setAnswers((a) => ({ ...a, [q.id]: v as boolean }))}>{l as string}</button>)}</div>
         </fieldset>)}
         <label>How many minutes to reach the hospital?<input inputMode="numeric" value={eta} onChange={(e) => setEta(e.target.value.replace(/\D/g, ""))} /></label>
-        <label className="check"><input type="checkbox" checked={messages} onChange={(e) => setMessages(e.target.checked)} />The family may send me messages here.</label>
-        <label className="check"><input type="checkbox" checked={sharePhone} onChange={(e) => setSharePhone(e.target.checked)} />Share my phone number with the hospital and family (only if it is in my profile).</label>
+        <label className="check"><input type="checkbox" checked={messages} onChange={(e) => setMessages(e.target.checked)} />The hospital may send me messages here.</label>
+        <label className="check"><input type="checkbox" checked={sharePhone} onChange={(e) => setSharePhone(e.target.checked)} />Share my phone number with the hospital (only if it is in my profile).</label>
         <p className="quiet fine">This is not a medical check. The blood centre decides whether you can give.</p>
         <button className="btn big" disabled={!all || act.busy}>Confirm I can come</button>
         <button type="button" className="link" onClick={() => setStep("ask")}>Back</button>
       </form>}
       {data.state === "yes" && <div className="stack">
-        <p className="status-line" role="status">Thank you. The hospital and family can see you're coming.</p>
+        <p className="status-line" role="status">Thank you. The hospital can see you're coming.</p>
         <button className="btn big" onClick={() => post("on-way", { eta: Number(eta) })} disabled={act.busy}>I'm on my way</button>
         <button className="btn ghost" onClick={() => { if (confirm("Tell the hospital you can't come?")) post("respond", { answer: "no" }); }}>Unable to attend</button>
       </div>}
@@ -322,13 +322,13 @@ function Messages({ id }: { id: string }) {
   if (!data) return null;
   return (
     <section aria-labelledby="msgs">
-      <h2 id="msgs">Messages with the family</h2>
+      <h2 id="msgs">Messages with the hospital</h2>
       {data.messages.map((m, i) => <p key={i} className={`msg ${m.from}`}><time className="quiet fine">{clock(m.at)}</time> {m.text}</p>)}
       {!data.blocked && <form className="inline" onSubmit={(e) => { e.preventDefault(); act.run(async () => { await call(`/donor/requests/${id}/messages`, { text }); setText(""); reload(); }); }}>
         <input aria-label="Message" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} />
         <button className="btn small" disabled={!text.trim()}>Send</button>
       </form>}
-      {!data.blocked && <button className="link" onClick={() => { if (confirm("Stop messages from this family and report them?")) act.run(async () => { await call(`/donor/requests/${id}/messages`, { block: true }); reload(); }); }}>Block and report</button>}
+      {!data.blocked && <button className="link" onClick={() => { if (confirm("Stop messages for this request and report them?")) act.run(async () => { await call(`/donor/requests/${id}/messages`, { block: true }); reload(); }); }}>Block and report</button>}
       <ErrorNote>{act.error}</ErrorNote>
     </section>
   );

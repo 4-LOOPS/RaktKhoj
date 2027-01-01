@@ -31,7 +31,7 @@ export const Currents = memo(function Currents() {
   );
 });
 
-/** Decorative example only. Live requests use the actual donor distances in Family. */
+/** Decorative example only. Live requests use the actual donor distances. */
 export const Radar = memo(function Radar() {
   return (
     <div className="radar compact" aria-hidden="true">

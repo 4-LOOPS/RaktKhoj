@@ -83,8 +83,8 @@ export function Start() {
             </section>
           ) : (
           <div className="actions">
-            {!team && <a className="btn main" href="#/find">
-              {lang === "hi" ? "अभी खून खोजें" : "Find Blood Now"}
+            {!team && <a className="btn main" href="#/hospital-desk">
+              {lang === "hi" ? "अस्पताल लॉगिन" : "Hospital Login"}
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </a>}
             {!team && <a className="btn" href="#/donor">{lang === "hi" ? "रक्तदाता बनें" : "Become a Donor"}</a>}
@@ -93,9 +93,6 @@ export function Start() {
           </div>
           )}
           {!cities && !team && <nav className="quick-links" aria-label={lang === "hi" ? "और विकल्प" : "More options"}>
-            <a href="#/track">{lang === "hi" ? "अनुरोध ट्रैक करें" : "Track Request"}</a>
-            <a href="#/blood-banks">{lang === "hi" ? "ब्लड बैंक" : "Blood Banks"}</a>
-            <a href="#/hospital-desk">{lang === "hi" ? "अस्पताल लॉगिन" : "Hospital Login"}</a>
             <a href="#/donor">{lang === "hi" ? "डोनर लॉगिन" : "Donor Login"}</a>
             <button className="link" onClick={choose} disabled={busy}>{busy ? t.ready : lang === "hi" ? "डेमो मोड" : "Demo Mode"}</button>
             <a href="#/dashboards">{lang === "hi" ? "डेमो डैशबोर्ड" : "Demo dashboards"}</a>
@@ -110,7 +107,7 @@ export function Start() {
       </div>
       <section className="guide" id="how" tabIndex={-1} aria-label={t.how}>
         <ol className="process">
-          {(["family", "hospital", "phone"] as const).map((name, i) => (
+          {(["hospital", "donors", "phone"] as const).map((name, i) => (
             <li key={name}>
               <details onToggle={revealAnswer}>
                 <summary>
@@ -140,8 +137,7 @@ export function Dashboards() {
   const { lang } = useLang();
   const hi = lang === "hi";
   const roles = [
-    ["family", "ask", hi ? "परिवार" : "Family", hi ? "खून माँगें और अपने अनुरोध देखें" : "Request blood and track your requests"],
-    ["hospital", "hospital", hi ? "अस्पताल" : "Hospital", hi ? "स्टाफ़ साइन इन और अनुरोधों की जाँच" : "Sign in to review requests and record donations"],
+    ["hospital", "hospital", hi ? "अस्पताल" : "Hospital", hi ? "स्टाफ़ साइन इन, खून माँगें और रक्तदान दर्ज करें" : "Sign in, ask for blood and record donations"],
     ["phone", "donor", hi ? "रक्तदाता" : "Donor", hi ? "जुड़ें, संदेश और रक्तदान देखें" : "Register, answer invitations and view your donations"],
   ] as const;
   return <div className="page hub" lang={lang}>
@@ -187,7 +183,7 @@ export function Hub({ run }: { run: string }) {
   const latest = data.requests[0];
   const base = `#/d/${run}`;
   const steps = [
-    { icon: "family", who: t.tabs.ask, text: t.steps.ask, href: `${base}/ask`, done: Boolean(latest) },
+    { icon: "hospital", who: t.tabs.hospital, text: t.steps.ask, href: `${base}/ask`, done: Boolean(latest) },
     { icon: "hospital", who: t.tabs.hospital, text: t.steps.hospital, href: `${base}/hospital`, done: Boolean(latest && latest.status !== "waiting" && latest.status !== "cancelled") },
     { icon: "phone", who: t.tabs.donors, text: t.steps.donors, href: `${base}/donors`, done: Boolean(latest && latest.accepted >= latest.target) },
   ] as const;
@@ -201,7 +197,7 @@ export function Hub({ run }: { run: string }) {
       {data.city && <p className="quiet city-note">{t.setIn(lang === "hi" ? data.city.hi : data.city.name)} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>}
       <ol className="steps">
         {steps.map((s, i) => (
-          <li key={s.icon}>
+          <li key={s.href}>
             <a href={s.href} className={i === next ? "next" : ""}>
               <span className="role-number">{s.done ? <Icon name="check" size={18} /> : `0${i + 1}`}</span>
               <Illustration kind={s.icon} />
@@ -211,7 +207,7 @@ export function Hub({ run }: { run: string }) {
         ))}
       </ol>
       {latest && (
-        <a className="btn" href={`${base}/live/${latest.id}`}>
+        <a className="btn" href={`${base}/hospital/${latest.id}`}>
           <span>{t.seeBefore} <Blood group={latest.group} /> {t.see(FAMILY[lang].status[latest.status].toLowerCase(), latest.accepted, latest.target)}</span>
         </a>
       )}

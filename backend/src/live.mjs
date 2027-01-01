@@ -61,7 +61,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
   const bankPk = (id) => `LIVE#BANK#${id}`;
   const event = (id, said, kind = "info") => ({ put: { pk: reqPk(id), sk: `EVENT#${iso()}#${token(4)}`, at: iso(), text: said, kind } });
   const audit = (who, action, target) => ({
-    put: { pk: `LIVE#AUDIT#${iso().slice(0, 7)}`, sk: `${iso()}#${token(4)}`, who: who ? hash(who) : "family", action, target },
+    put: { pk: `LIVE#AUDIT#${iso().slice(0, 7)}`, sk: `${iso()}#${token(4)}`, who: who ? hash(who) : "system", action, target },
   });
 
   // ---- Limits: a small counter per window, so one person cannot flood hospitals or donors ----
@@ -101,7 +101,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     const details = await placeDetails();
     let list = ALL_PLACES.filter((p) => p.kind === kind).map((p) => ({ p, d: distanceKm(from, p) }))
       .filter((x) => x.d <= km).sort((a, b) => a.d - b.d).slice(0, Math.min(50, max));
-    // Nothing close: show the nearest few anyway, so a family is never left with an empty page.
+    // Nothing close: show the nearest few anyway, so nobody is left with an empty page.
     if (!list.length) {
       list = ALL_PLACES.filter((p) => p.kind === kind).map((p) => ({ p, d: distanceKm(from, p) }))
         .sort((a, b) => a.d - b.d).slice(0, 5);
@@ -145,47 +145,43 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     return { banks: list, widened, note: "Stock is shown only when the blood centre's own staff entered it. Always call before you go." };
   }
 
-  // ---- Family: make a request, then follow it with a private link ----
+  // ---- The hospital makes a request. Donors nearby are then asked in waves until enough say yes ----
   function readRequest(body) {
-    const group = ALL_GROUPS.includes(body.group) ? body.group : "unknown";
+    const group = ALL_GROUPS.includes(body.group) ? body.group : "";
+    if (!group) fail(400, "Choose the patient's confirmed blood group.");
     const component = COMPONENTS.includes(body.component) ? body.component : "red-cells";
     const units = Math.round(Number(body.units));
     if (!(units >= 1 && units <= 10)) fail(400, "Choose 1 to 10 units.");
     const hospital = PLACE.get(body.hospitalId);
-    if (!hospital || hospital.kind !== "hospital") fail(400, "Choose the hospital from the list.");
+    if (!hospital || hospital.kind !== "hospital") fail(400, "Choose your hospital.");
     const urgency = URGENCY.includes(body.urgency) ? body.urgency : "today";
     const neededBy = Date.parse(body.neededBy);
     if (!Number.isFinite(neededBy) || neededBy < now() - 3600000 || neededBy > now() + 30 * DAY) fail(400, "Choose when the blood is needed, within 30 days.");
-    const phone = phoneOf(body.contactPhone);
-    if (!phone) fail(400, "Enter a phone number the hospital can call.");
-    if (body.consent !== true) fail(400, "Please agree to how the request is shared.");
-    const age = body.patientAge === undefined || body.patientAge === "" || body.patientAge === null ? null : Math.round(Number(body.patientAge));
-    if (age !== null && !(age >= 0 && age <= 120)) fail(400, "Check the patient's age.");
     return {
       group, component, units, urgency, neededBy: iso(neededBy),
       hospital: { id: hospital.id, name: hospital.name, lat: hospital.lat, lon: hospital.lon, city: hospital.city },
-      patientRef: text(body.patientRef, 12).toUpperCase() || null, patientAge: age,
+      patientRef: text(body.patientRef, 12).toUpperCase() || null,
       hospitalRef: text(body.hospitalRef, 40) || null, componentNote: component === "other" ? text(body.componentNote, 80) || null : null,
-      contact: { name: text(body.contactName, 60) || null, phone },
+      // The ward or desk donors should come to and call. Shown to donors who said yes.
+      contact: { name: text(body.contactName, 60) || null, phone: phoneOf(body.contactPhone) || null },
     };
   }
 
-  async function createRequest(body = {}, { ip = "", owner = null } = {}) {
-    // A request needs a Rakt Radar account (email), so the family can find it again on any device.
-    if (!owner?.donor) fail(401, "Sign in or create an account with your email to send a request.");
+  /** Staff of a hospital make the request; it is confirmed by making it, so asking donors starts at once. */
+  async function createRequest(viewer, body = {}) {
+    if (!viewer?.sub) fail(401, "Please sign in.");
+    if (!mayWork(viewer, body.hospitalId)) fail(403, "You can only ask for blood for your own hospital.");
     const key = typeof body.key === "string" && /^[\w-]{16,64}$/.test(body.key) ? body.key : null;
     if (key) {
       const seen = await store.get("LIVE#KEY", key);
-      if (seen) fail(409, "This request was already sent. Open it from your tracking link.");
+      if (seen) return { id: seen.id, status: (await store.get(reqPk(seen.id), "META"))?.status ?? "pending" };
     }
     const r = readRequest(body);
-    await limit(`ip#${hash(ip)}`, 5, 3600);
-    await limit(`phone#${hash(r.contact.phone)}`, 5, 24 * 3600);
-    await limit(`owner#${hash(owner.donor)}`, 5, 24 * 3600);
-    const id = shortId(), secret = token();
+    await limit(`staff#${hash(viewer.sub)}`, 20, 24 * 3600);
+    const id = shortId();
     const createdAt = iso();
     const request = {
-      pk: reqPk(id), sk: "META", id, ...r, status: "pending", createdAt, tokenHash: hash(secret), owner: hash(owner.donor),
+      pk: reqPk(id), sk: "META", id, ...r, status: "pending", createdAt, createdBy: hash(viewer.sub),
       wave: 0, starts: 0, accepted: 0, onWay: 0, donated: 0, target: r.units + SPARE,
       // Kept for 30 days after it is needed, then removed by the table's TTL.
       expires: Math.floor(Date.parse(r.neededBy) / 1000) + 30 * 86400,
@@ -195,21 +191,11 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
       ...(key ? [{ put: { pk: "LIVE#KEY", sk: key, id, expires: Math.floor(now() / 1000) + 86400 } }] : []),
       { put: { pk: hospPk(r.hospital.id), sk: `REQ#${id}`, id, status: "pending", urgency: r.urgency, group: r.group, component: r.component,
         units: r.units, neededBy: r.neededBy, createdAt, expires: request.expires } },
-      event(id, `Request sent to ${r.hospital.name} for checking`),
-      // The owner's own list. It keeps the private link so the account can open it on another device.
-      { put: { pk: donorPk(owner.donor), sk: `MYREQ#${createdAt}#${id}`, id, token: secret, hospital: r.hospital.name, group: r.group, units: r.units,
-        createdAt, expires: request.expires } },
+      event(id, `Request made by ${r.hospital.name} staff`),
     ]);
-    if (!ok) fail(409, "This request was already sent.");
-    return { id, token: secret, status: "pending" };
-  }
-
-  /** The requests this account sent, newest first, with each one's current status. */
-  async function myRequests(viewer) {
-    if (!viewer?.donor) fail(401, "Please sign in.");
-    const rows = (await store.list(donorPk(viewer.donor))).filter((r) => r.sk.startsWith("MYREQ#")).reverse().slice(0, 30);
-    const metas = await Promise.all(rows.map((r) => store.get(reqPk(r.id), "META")));
-    return { requests: rows.map((r, i) => ({ id: r.id, token: r.token, hospital: r.hospital, group: r.group, units: r.units, createdAt: r.createdAt, status: metas[i]?.status ?? "expired" })) };
+    if (!ok) fail(409, "This request was already made.");
+    const { status } = await decide(viewer, id, { action: "approve" });
+    return { id, status };
   }
 
   // Staff who made their own account ask to join for one hospital or blood bank. The team checks
@@ -244,94 +230,6 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     const of = (p) => rows.filter((r) => r.sk.startsWith(p));
     return { request: meta, events: of("EVENT#"), matches: of("MATCH#"), messages: of("MSG#"), shares: of("SHARE#") };
   }
-  const isFamily = (request, secret) => typeof secret === "string" && secret.length > 10 && hash(secret) === request.tokenHash;
-
-  /** The family's view: status, counts, donor cards without names, nearby centres. */
-  function familyView({ request, events, matches, messages }, readOnly) {
-    const count = (f) => matches.filter(f).length;
-    const willing = matches.filter((m) => ["yes", "on-way", "arrived", "donated"].includes(m.state))
-      .sort((a, b) => (a.answeredAt ?? "").localeCompare(b.answeredAt ?? ""));
-    return {
-      id: request.id, status: request.status, group: request.group, component: request.component,
-      componentName: COMPONENT_NAME[request.component], units: request.units, urgency: request.urgency, neededBy: request.neededBy,
-      hospital: { id: request.hospital.id, name: request.hospital.name, city: request.hospital.city, lat: request.hospital.lat, lon: request.hospital.lon },
-      createdAt: request.createdAt, checkedAt: request.checkedAt ?? null, reason: request.reason ?? null,
-      question: request.status === "info" ? request.question : null, outreach: request.outreachMode ?? null,
-      counts: {
-        matched: matches.length,
-        told: count((m) => ["provider-accepted", "shown", "telegram-sent"].includes(m.delivery)),
-        dashboardOnly: count((m) => m.delivery === "dashboard"),
-        willing: willing.length, onWay: count((m) => m.state === "on-way"), donated: count((m) => m.state === "donated"),
-      },
-      donors: willing.map((m) => ({
-        ref: m.ref, km: m.km, state: m.state, eta: m.eta ?? null, since: m.answeredAt,
-        canMessage: !readOnly && Boolean(m.messages) && !m.blocked, phone: !readOnly && m.sharePhone ? m.phone : null,
-      })),
-      events: events.map((e) => ({ at: e.at, text: e.text, kind: e.kind })).slice(-30),
-      ...(readOnly ? { readOnly: true } : {
-        patientRef: request.patientRef, hospitalRef: request.hospitalRef, contactName: request.contact.name,
-        messages: messages.map((m) => ({ at: m.at, from: m.from, ref: m.ref, text: m.text })),
-      }),
-      donorGroups: donorGroupsFor(request.group, request.component),
-    };
-  }
-
-  async function track(id, secret) {
-    const data = await loadRequest(id);
-    if (!isFamily(data.request, secret)) fail(403, "This link is not right. Use the private link you were given.");
-    return familyView(data, false);
-  }
-
-  async function shareLink(id, secret) {
-    const data = await loadRequest(id);
-    if (!isFamily(data.request, secret)) fail(403, "Only the family can share this request.");
-    if (data.shares.filter((s) => !s.revoked).length >= 5) fail(429, "Remove an old shared link first.");
-    const share = token(12);
-    await store.transact([{ put: { pk: reqPk(id), sk: `SHARE#${hash(share)}`, at: iso(), expires: Math.floor(now() / 1000) + 7 * 86400 } }]);
-    return { share, expiresAt: iso(now() + 7 * DAY) };
-  }
-  async function revokeShares(id, secret) {
-    const data = await loadRequest(id);
-    if (!isFamily(data.request, secret)) fail(403, "Only the family can change sharing.");
-    for (const s of data.shares) await store.transact([{ pk: s.pk, sk: s.sk, set: { revoked: true } }]);
-    return { revoked: data.shares.length };
-  }
-  async function shared(id, share) {
-    const data = await loadRequest(id);
-    const row = typeof share === "string" && data.shares.find((s) => s.sk === `SHARE#${hash(share)}`);
-    if (!row || row.revoked || row.expires * 1000 < now()) fail(403, "This shared link has ended. Ask the family for a new one.");
-    return familyView(data, true);
-  }
-
-  async function cancel(id, secret, { reason } = {}) {
-    const { request, matches } = await loadRequest(id);
-    if (!isFamily(request, secret)) fail(403, "Only the family can cancel this request.");
-    if (["cancelled", "closed", "rejected"].includes(request.status)) return { status: request.status };
-    const ok = await setStatus(request, "cancelled", { nextCheckAt: null }, [event(id, `Cancelled by the family${text(reason, 80) ? `: ${text(reason, 80)}` : ""}`, "stop")]);
-    if (!ok) fail(409, "The request changed. Please try again.");
-    await standDown(request, matches, "The family cancelled this request. Thank you.");
-    return { status: "cancelled" };
-  }
-
-  async function answerQuestion(id, secret, { answer } = {}) {
-    const { request } = await loadRequest(id);
-    if (!isFamily(request, secret)) fail(403, "Only the family can answer.");
-    if (request.status !== "info") fail(409, "The hospital is not waiting for an answer.");
-    const said = text(answer, 300);
-    if (!said) fail(400, "Write your answer.");
-    const ok = await setStatus(request, "pending", { answer: said }, [event(id, `The family answered: ${said}`)]);
-    if (!ok) fail(409, "The request changed. Please try again.");
-    return { status: "pending" };
-  }
-
-  async function report(id, secret, { what } = {}) {
-    const { request } = await loadRequest(id);
-    if (!isFamily(request, secret)) fail(403, "Only the family can report here.");
-    await limit(`report#${id}`, 5, 3600);
-    await store.transact([{ put: { pk: "LIVE#REPORT", sk: `${iso()}#${token(4)}`, requestId: id, from: "family", text: text(what, 500) } }]);
-    return { ok: true };
-  }
-
   // ---- Hospital staff ----
   const mayWork = (viewer, placeId) => Boolean(viewer?.places?.includes(placeId));
   async function staffRequest(viewer, id) {
@@ -370,7 +268,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
   const strip = ({ pk, sk, expires, ...r }) => r;
 
   async function staffView(viewer, id) {
-    const { request, events, matches } = await staffRequest(viewer, id);
+    const { request, events, matches, messages } = await staffRequest(viewer, id);
     const { banks } = await banksFor({ ...request.hospital, group: request.group, component: request.component, units: request.units, km: 25 });
     return {
       ...strip(request), tokenHash: undefined, outreach,
@@ -379,32 +277,18 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
         ref: m.ref, km: m.km, state: m.state, delivery: m.delivery, attempts: m.attempts ?? [], eta: m.eta ?? null,
         name: ["yes", "on-way", "arrived", "donated", "no-show"].includes(m.state) ? m.name : null,
         phone: ["yes", "on-way", "arrived"].includes(m.state) && m.sharePhone ? m.phone : null,
+        canMessage: Boolean(m.messages) && !m.blocked && ["yes", "on-way", "arrived"].includes(m.state),
       })),
+      messages: messages.map((x) => ({ at: x.at, from: x.from, ref: x.ref, text: x.text })),
       banks: banks.slice(0, 8),
     };
   }
 
-  async function decide(viewer, id, { action, reason, question, group, component, units } = {}) {
-    const { request, matches } = await staffRequest(viewer, id);
+  /** Starts asking donors for a request the hospital just made. */
+  async function decide(viewer, id, { action, group, component, units } = {}) {
+    const { request } = await staffRequest(viewer, id);
     const who = viewer.sub;
-    if (action === "acknowledge") {
-      if (request.ackAt) return { status: request.status };
-      await store.transact([{ pk: request.pk, sk: "META", set: { ackAt: iso() } }, event(id, "A staff member is checking this request"), audit(who, "acknowledge", id)]);
-      return { status: request.status };
-    }
-    if (!["pending", "info"].includes(request.status)) fail(409, "This request is not waiting for a check.");
-    if (action === "reject") {
-      const why = text(reason, 200);
-      if (!why) fail(400, "Say why, so the family knows what to do.");
-      if (!await setStatus(request, "rejected", { reason: why, checkedAt: iso() }, [event(id, `Not confirmed by the hospital: ${why}`, "stop"), audit(who, "reject", id)])) fail(409, "The request changed. Please reload.");
-      return { status: "rejected" };
-    }
-    if (action === "info") {
-      const q = text(question, 300);
-      if (!q) fail(400, "Write the question for the family.");
-      if (!await setStatus(request, "info", { question: q }, [event(id, `The hospital needs more information: ${q}`), audit(who, "ask-info", id)])) fail(409, "The request changed. Please reload.");
-      return { status: "info" };
-    }
+    if (request.status !== "pending") fail(409, "This request has already started.");
     if (action !== "approve") fail(400, "Unknown action.");
     // Staff may correct the need while confirming it. The group must be known before any donor is asked.
     const fixed = {
@@ -954,17 +838,16 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     return invitation(viewer, requestId);
   }
 
-  // ---- Messages between the family and a donor who chose to allow them ----
-  async function familyMessage(id, secret, { ref, text: said } = {}) {
-    const { request, matches } = await loadRequest(id);
-    if (!isFamily(request, secret)) fail(403, "Only the family can send messages here.");
+  // ---- Messages between the hospital and a donor who chose to allow them ----
+  async function staffMessage(viewer, id, { ref, text: said } = {}) {
+    const { request, matches } = await staffRequest(viewer, id);
     const m = matches.find((x) => x.ref === ref);
     if (!m?.messages || m.blocked) fail(403, "This donor has not allowed messages.");
     const words = text(said, 500);
     if (!words) fail(400, "Write a message.");
     await limit(`msg#${id}`, 30, 3600);
-    await store.transact([{ put: { pk: request.pk, sk: `MSG#${iso()}#${token(3)}`, at: iso(), from: "family", ref, text: words, expires: request.expires } }]);
-    return track(id, secret);
+    await store.transact([{ put: { pk: request.pk, sk: `MSG#${iso()}#${token(3)}`, at: iso(), from: "hospital", ref, text: words, expires: request.expires } }]);
+    return staffView(viewer, id);
   }
   async function donorMessages(viewer, requestId) {
     const { messages, m } = await donorMatch(viewer, requestId);
@@ -995,10 +878,10 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     components: COMPONENTS.map((c) => ({ id: c, name: COMPONENT_NAME[c] })) });
 
   return {
-    info, cities, nearby, searchPlaces, banksFor, createRequest, track, shareLink, revokeShares, shared, cancel, answerQuestion, report,
-    queue, mine, myRequests, applyStaff, myApplications, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
+    info, cities, nearby, searchPlaces, banksFor, createRequest,
+    queue, mine, applyStaff, myApplications, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,
-    ask, check, invitation, shown, respond, onTheWay, familyMessage, donorMessages, donorMessage, setPlace,
+    ask, check, invitation, shown, respond, onTheWay, staffMessage, donorMessages, donorMessage, setPlace,
     _direction: roughDirection,
   };
 }

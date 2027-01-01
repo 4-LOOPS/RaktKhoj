@@ -17,7 +17,6 @@ import { START } from "./start-text";
 import { canSignIn, finishSignIn, signOut, useSignedIn } from "./signin";
 import { ErrorNote, Icon, clock, useLang } from "./ui";
 import { DropIntro } from "./drop-intro";
-import { BloodBanks, FindBlood, MyRequests, Track } from "./find";
 import { DonorCertificate, DonorHome, DonorRequest } from "./donor-live";
 import { LiveDesk, StockPage } from "./desk-live";
 import "./live.css";
@@ -86,12 +85,7 @@ function App({ problem }: { problem: string }) {
   const dashboard = inRoles || personal || area === "dashboards" || area === "choose";
   const donorCode = inRoles && view === "donor" ? profile(run) : null;
   let screen;
-  if (area === "find") screen = <FindBlood />;
-  else if (area === "track" && run) screen = <Track key={run} link={run} />;
-  else if (area === "track") screen = <MyRequests />;
-  else if (area === "shared" && run) screen = <Track key={run} link={run} shared />;
-  else if (area === "blood-banks") screen = <BloodBanks />;
-  else if (area === "donor" && run === "request" && view) screen = <DonorRequest key={view} id={view} />;
+  if (area === "donor" && run === "request" && view) screen = <DonorRequest key={view} id={view} />;
   else if (area === "donor" && run === "certificate" && view) screen = <DonorCertificate index={Number(view)} />;
   else if (area === "donor") screen = <DonorHome view={run} />;
   else if (area === "hospital-desk") screen = <LiveDesk key={run ?? "queue"} id={run} />;
@@ -101,12 +95,12 @@ function App({ problem }: { problem: string }) {
   else if (area === "me" && run) screen = <MyPage key={run} code={run} />;
   else if (area === "a" && run) screen = <DonorReply key={run} code={run} />;
   else if (area === "dashboards") screen = <Dashboards />;
-  else if (area === "choose" && ["ask", "hospital", "donor"].includes(run)) screen = <ChooseCity key={run} role={run} />;
+  else if (area === "choose" && ["hospital", "donor"].includes(run)) screen = <ChooseCity key={run} role={run} />;
   else if (inDemo || inRoles) {
     if (view === "ask") screen = <NewRequest key={run} run={run} />;
     else if (inRoles && view === "donor") screen = donorCode ? <MyPage key={donorCode} code={donorCode} /> : <Join key={run} run={run} />;
     else if (inRoles && view === "track" && id) screen = <Live key={path} run={run} id={id} staff />;
-    else if (view === "live" && id) screen = <Live key={id} run={run} id={id} />;
+    else if (view === "live" && id) screen = <Live key={id} run={run} id={id} />; // the live radar, opened from the desk
     else if (view === "hospital") screen = <Desk run={run} selected={id} />;
     else if (view === "list") screen = <DonorListPage run={run} requestId={id} />;
     else if (inDemo && view === "join") screen = <Join key={run} run={run} />;
@@ -117,9 +111,9 @@ function App({ problem }: { problem: string }) {
     else screen = inDemo ? <Hub run={run} /> : <Dashboards />;
   } else screen = <Start />;
 
-  const tab = ["list", "bridge", "results"].includes(view) ? "hospital" : view === "join" ? "donors" : view === "live" ? "ask" : view;
+  const tab = ["list", "bridge", "results", "live"].includes(view) ? "hospital" : view === "join" ? "donors" : view;
   const tabs = [["ask", t.tabs.ask, "family"], ["hospital", t.tabs.hospital, "hospital"], ["donors", t.tabs.donors, "donors"]] as const;
-  const bilingual = [Start, FindBlood, Track, MyRequests, BloodBanks, Dashboards, ChooseCity, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat, ProofPage].includes(screen.type);
+  const bilingual = [Start, Dashboards, ChooseCity, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat, ProofPage].includes(screen.type);
   return (
     <>
       {showingIntro && <DropIntro lang={lang} finish={setIntro} />}
@@ -153,7 +147,6 @@ function App({ problem }: { problem: string }) {
         {problem && path === opened.current && <div className="page narrow"><ErrorNote>{problem}</ErrorNote></div>}
         {(inRoles || personal) && <div className="role-back">
           <a className="link" href="#/dashboards">{lang === "hi" ? "डैशबोर्ड" : "Dashboards"}</a>
-          {inRoles && view === "live" && <a className="link" href={`${baseFor(run)}/ask`}>{lang === "hi" ? "मेरे अनुरोध" : "My requests"}</a>}
           {inRoles && view === "track" && <a className="link" href={`${baseFor(run)}/hospital/${id}`}>Back to the desk</a>}
           {area === "a" && profile(run.split("~")[0]) && <a className="link" href={`${baseFor(run.split("~")[0])}/donor`}>{lang === "hi" ? "मेरी प्रोफ़ाइल" : "My profile"}</a>}
         </div>}

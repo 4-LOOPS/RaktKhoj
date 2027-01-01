@@ -5,7 +5,7 @@ Tick a box only when the feature works end to end and has a test.
 
 ## Where the project stood (audit, 1 January 2027)
 
-- **Frontend:** React 19, TypeScript, Vite, hash routes, plain CSS. English and Hindi for the family and donor parts.
+- **Frontend:** React 19, TypeScript, Vite, hash routes, plain CSS. English and Hindi for the homepage and the demo.
 - **Backend:** one Node service (`backend/src/service.mjs`) on Lambda behind an HTTP API, one DynamoDB table (`pk`, `sk`, TTL on `expires`), Step Functions for alert waves, EventBridge Scheduler for "you can give again", SNS for the team email, Cognito for hospital staff (admin-created accounts with MFA), n8n for Telegram.
 - **Data:** every record lives inside a 24-hour workspace ("run"). A run is the public demo, a team demo (`meta.real`) or a role workspace. Donors, requests, stock and alerts all expire with it.
 - **Real places:** 2,675 hospitals and 909 blood banks in 401 cities, from OpenStreetMap (`backend/src/places.json`). Phone numbers and stock are invented samples.
@@ -108,9 +108,17 @@ Tick a box only when the feature works end to end and has a test.
 | Judges: donors won't install an app; message them on WhatsApp | No app to install: web push from the website. WhatsApp needs a paid business account, so it is not used. Telegram works in the demo |
 | Judges: should it be paid? | Kept free, as the team answered |
 
+## The family part was removed (1 January 2027)
+
+The brief asks for this: a hospital needs blood, willing donors nearby are asked in order, and asking stops the moment enough say yes. So the family pages (Find Blood, Track Request, the public Blood Banks search, shared links and the family sign-in) are gone.
+
+- **Live mode:** hospital staff make the request on the desk (`POST /staff/live/desk`). Making it is the confirmation, so asking starts at once (or nothing is sent while outreach is off). Donors who said yes and allowed it can message the hospital, and the hospital can answer.
+- **Demo Mode:** the backend is unchanged. The request form is now the hospital's ("New request"); after making it, the hospital confirms it on its desk as before. The demo dashboards have Hospital and Donor only.
+- The checklist below still lists the family steps as they were built; they describe removed pages.
+
 ## Accounts (changed 1 January 2027)
 
-- **Families:** searching hospitals and blood banks needs no account. Asking donors does: the family signs in or makes an account with their email (the same account a donor uses) before the request form. What they chose so far is kept. Their requests are listed under Track Request on any device. Sign-in by phone number is not offered, because Cognito sends text messages through SNS, which costs money; email codes are free up to 50 a day.
+
 - **Staff:** anyone can make a staff account (email, password and an authenticator app). It opens nothing until the team adds it to a place's group. After signing in, a new account sees "Ask to join your hospital" and picks the place. The team checks by calling the place's own number, then runs `node backend/dev/staff-requests.mjs list`, `approve <number>` or `reject <number> "reason"`. The script uses the owner's AWS CLI sign-in; the website has no power to grant access. The two demo hospitals can be asked for too.
 
 ## Backups
@@ -119,7 +127,7 @@ DynamoDB point-in-time recovery is off, because it is not free. A wrong write or
 
 ## Known limits (1 January 2027)
 
-- Donor and staff pages are in English only. The family journey and the homepage are in English and Hindi.
+- Live donor and staff pages are in English only. The homepage and the demo request form are in English and Hindi.
 - Voice filling is in the demo only, not in Find Blood Now.
 - Live donors can get web push only. Telegram linking for live donors is not built.
 - No escalation to another staff member, and no reminder when a request waits too long. The queue shows the waiting time.

@@ -10,7 +10,7 @@ const PEOPLE = {
     ["Indian Red Cross blood bank staff, Delhi (live mode)", "[b-node-6888422313]", "staff-redcross"],
     ["Someone with no hospital", "", "staff-none"],
   ],
-  "local-donor": [["Donor Ravi", "", "donor-ravi"], ["Donor Meera", "", "donor-meera"], ["A new person (family or donor)", "", "donor-new"]],
+  "local-donor": [["Donor Ravi", "", "donor-ravi"], ["Donor Meera", "", "donor-meera"], ["A new donor", "", "donor-new"]],
 };
 const id = () => randomBytes(18).toString("base64url");
 const local = (address) => { try { return new URL(address).hostname === "localhost"; } catch { return false; } };

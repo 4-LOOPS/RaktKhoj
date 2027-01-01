@@ -23,11 +23,11 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
     return (
       <div className="page narrow hospital-welcome">
         <Masthead hospital>
-          <h1>Nothing to check yet</h1>
+          <h1>No blood requests yet</h1>
         </Masthead>
-        <p className="lead">Requests from families appear here. The hospital confirms each one before any donor is asked.</p>
+        <p className="lead">When a patient needs blood, make a request here. Nearby donors are asked only after you confirm it.</p>
         {data.staffOnly && <p className="note">You are signed in for {data.staffAt?.join(" and ")}. Requests for other hospitals are not shown.</p>}
-        {!workspace(run) && <a className="btn main" href={`${base}/ask`}>Ask for blood as a family</a>}
+        <a className="btn main" href={`${base}/ask`}>Ask for blood</a>
         <a className="btn" href={`${base}/list`}>See the donor list</a>
         <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
       </div>
@@ -50,6 +50,7 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
       </section>
       <DeskRequest key={current.id} run={run} id={current.id} onChange={reload} />
       <section>
+        <a className="btn main" href={`${base}/ask`}>Ask for blood</a>
         <a className="btn" href={`${base}/list/${current.id}`}>See the donor list</a>
         <a className="btn" href={`${base}/results`}>See the results</a>
         <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
@@ -87,7 +88,7 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
   const canRecord = ["asking", "enough", "none_left"].includes(r.status);
   return (
     <section className="panel" ref={panel} tabIndex={-1} aria-label="Selected request">
-      <h2>{r.status === "waiting" ? "Is this request real?" : STATUS[r.status]}</h2>
+      <h2>{r.status === "waiting" ? "Check before donors are asked" : STATUS[r.status]}</h2>
       <dl>
         <div><dt>Blood group</dt><dd><Blood group={r.group} /></dd></div>
         <div><dt>Component</dt><dd>Red cells</dd></div>
@@ -101,7 +102,7 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
         <p className="note">Match the group and units with the doctor's blood request slip before you confirm.</p>
         <button className="btn main" disabled={act.busy} onClick={() => post("confirm")}>{act.busy ? "Starting…" : "Confirm and find blood"}</button>
         <p className="quiet">{r.giveBy ? "Donors are asked to give by the date above." : "Nearby blood centres are checked first. Donors are asked only if none reports enough stock."}</p>
-        <button className="btn" disabled={act.busy} onClick={() => post("cancel")}>Reject</button>
+        <button className="btn" disabled={act.busy} onClick={() => post("cancel")}>Cancel request</button>
         {(r.group === "O+" || r.group === "O-") && <>
           <p className="quiet">A rare Bombay (Oh) patient's report can show group O. Ordinary O blood cannot be given to them.</p>
           <button className="btn" disabled={act.busy} onClick={() => confirm("Mark this patient as Bombay (Oh)? Only do this if your lab has confirmed it. Only Bombay donors will then be asked.") && post("bombay")}>

@@ -22,20 +22,28 @@ function setup({ outreach = "inbox", pushStatus = 201 } = {}) {
   const waves = [], pushed = [];
   const push = { send: async (sub, payload) => { pushed.push({ sub, payload }); return typeof pushStatus === "function" ? pushStatus(sub) : pushStatus; } };
   const live = createLive({ store, push, outreach, now: () => time, startWaves: async (w) => { waves.push(w); }, validSubscription: (x) => x });
-  // Every request needs a signed-in account; most tests send as the same family.
-  const send = live.createRequest;
-  live.createRequest = (body, opts = {}) => send(body, { owner: { donor: "family-1", email: "f@example.test" }, ...opts });
+  // Requests are made by the hospital's own staff; most tests make them as the same person.
+  const make = live.createRequest;
+  live.createRequest = (body, who = STAFF) => make(who, body);
   return { store, live, waves, pushed, later: (ms) => { time += ms; }, at: () => time };
 }
 
 const need = (extra = {}) => ({
   group: "B+", component: "red-cells", units: 1, hospitalId: GANGA_RAM, urgency: "now",
-  neededBy: "2027-01-01T12:00:00Z", contactPhone: "+91 98100 00000", contactName: "Asha", patientRef: "rk", consent: true, ...extra,
+  neededBy: "2027-01-01T12:00:00Z", contactPhone: "+91 98100 00000", contactName: "Ward 4 desk", patientRef: "rk", ...extra,
 });
+const needFor = (extra) => need(extra);
 const profile = (extra = {}) => ({
   name: "Ravi", birthDate: "1995-04-02", sex: "M", group: "B+", weightOk: true, place: { lat: hospital.lat + 0.01, lon: hospital.lon },
   maxKm: 10, city: "Delhi", consent: true, ...extra,
 });
+/** What the hospital's desk shows, in short. */
+async function desk(live, id) {
+  const d = await live.staffView(STAFF, id);
+  const by = (f) => d.donors.filter(f).length;
+  return { ...d, matched: d.donors.length, told: by((m) => ["provider-accepted", "shown", "telegram-sent"].includes(m.delivery)),
+    dashboardOnly: by((m) => m.delivery === "dashboard"), willing: by((m) => ["yes", "on-way", "arrived", "donated"].includes(m.state)) };
+}
 const donor = (n) => ({ donor: `donor-${n}`, email: `d${n}@example.test` });
 
 test("real places come from OpenStreetMap, without invented phones or stock", async () => {
@@ -67,101 +75,68 @@ test("stock shows only what the centre entered, and goes stale", async () => {
   assert.ok((await live.stock(BANK_STAFF, BANK)).history.length >= 1);
 });
 
-test("a family request waits for the hospital, and only its link opens it", async () => {
-  const { live, store } = setup();
-  const { id, token } = await live.createRequest(need({ key: "k".repeat(20) }));
-  const view = await live.track(id, token);
-  assert.equal(view.status, "pending");
+test("a hospital makes a request, and asking starts at once", async () => {
+  const { live, store, waves } = setup();
+  const { id, status } = await live.createRequest(need({ key: "k".repeat(20) }));
+  assert.equal(status, "asking");
+  assert.equal(waves.length, 1);
+  const view = await desk(live, id);
   assert.equal(view.hospital.id, GANGA_RAM);
-  await assert.rejects(live.track(id, "wrong-token-value"), { status: 403 });
-  await assert.rejects(live.createRequest(need({ key: "k".repeat(20) })), { status: 409 }, "the same request is not sent twice");
+  assert.equal((await live.createRequest(need({ key: "k".repeat(20) }))).id, id, "the same form is not sent twice");
+  assert.equal(waves.length, 1);
   // Nothing in live mode is stored under a demo run.
   assert.ok((await store.list(`LIVE#REQ#${id}`)).length > 0);
 });
 
-test("a request needs the basics and consent", async () => {
+test("a request needs a confirmed group and the basics", async () => {
   const { live } = setup();
-  await assert.rejects(live.createRequest(need({ consent: false })), { status: 400 });
-  await assert.rejects(live.createRequest(need({ hospitalId: BANK })), { status: 400 });
-  await assert.rejects(live.createRequest(need({ contactPhone: "12" })), { status: 400 });
+  await assert.rejects(live.createRequest(need({ group: "unknown" })), { status: 400 });
+  await assert.rejects(live.createRequest(need({ hospitalId: BANK })), { status: 403 });
   await assert.rejects(live.createRequest(need({ units: 0 })), { status: 400 });
+  await assert.rejects(live.createRequest(need({ neededBy: "2027-03-01T00:00:00Z" })), { status: 400 });
 });
 
-test("one person cannot flood a hospital with requests", async () => {
+test("only the hospital's own staff can make or open its requests", async () => {
   const { live } = setup();
-  for (let i = 0; i < 5; i++) await live.createRequest(need({ contactPhone: `+9198100000${i}0` }), { ip: "1.2.3.4" });
-  await assert.rejects(live.createRequest(need({ contactPhone: "+919810000099" }), { ip: "1.2.3.4" }), { status: 429 });
-});
-
-test("a shared link is read-only, hides private details, and can be revoked", async () => {
-  const { live } = setup();
-  const { id, token } = await live.createRequest(need());
-  const { share } = await live.shareLink(id, token);
-  const seen = await live.shared(id, share);
-  assert.equal(seen.readOnly, true);
-  assert.equal(seen.contactName, undefined);
-  assert.equal(seen.patientRef, undefined);
-  await live.revokeShares(id, token);
-  await assert.rejects(live.shared(id, share), { status: 403 });
-});
-
-test("only the hospital's own staff can check a request", async () => {
-  const { live } = setup();
+  await assert.rejects(live.createRequest(need(), null), { status: 401 });
+  await assert.rejects(live.createRequest(need(), STRANGER), { status: 403 });
+  await assert.rejects(live.createRequest(need(), BANK_STAFF), { status: 403 });
   const { id } = await live.createRequest(need());
   await assert.rejects(live.staffView(STRANGER, id), { status: 403 });
-  await assert.rejects(live.decide(STRANGER, id, { action: "approve" }), { status: 403 });
-  const q = await live.queue(STAFF);
-  assert.equal(q.waiting.length, 1);
+  assert.equal((await live.queue(STAFF)).active.length, 1);
   await assert.rejects(live.queue({ places: [], sub: "x" }), { status: 403 });
-  assert.equal((await live.queue(STRANGER)).waiting.length, 0);
+  assert.equal((await live.queue(STRANGER)).active.length, 0);
 });
 
-test("staff can ask for more information, then reject with a reason", async () => {
+test("one staff member cannot flood donors with requests", async () => {
   const { live } = setup();
-  const { id, token } = await live.createRequest(need());
-  await live.decide(STAFF, id, { action: "info", question: "Which ward is the patient in?" });
-  assert.equal((await live.track(id, token)).question, "Which ward is the patient in?");
-  await live.answerQuestion(id, token, { answer: "Ward 4" });
-  assert.equal((await live.track(id, token)).status, "pending");
-  await assert.rejects(live.decide(STAFF, id, { action: "reject" }), { status: 400 }, "a reason is needed");
-  await live.decide(STAFF, id, { action: "reject", reason: "No such patient admitted" });
-  const v = await live.track(id, token);
-  assert.equal(v.status, "rejected");
-  assert.equal(v.reason, "No such patient admitted");
+  for (let i = 0; i < 20; i++) await live.createRequest(need());
+  await assert.rejects(live.createRequest(need()), { status: 429 });
 });
 
-test("an unknown group is never sent to donors until staff confirm it", async () => {
-  const { live, waves } = setup();
-  const { id } = await live.createRequest(need({ group: "unknown" }));
-  await assert.rejects(live.decide(STAFF, id, { action: "approve" }), { status: 400 });
-  await live.decide(STAFF, id, { action: "approve", group: "B+" });
-  assert.equal(waves.length, 1);
-});
-
-test("with outreach off, a confirmed request is not sent to anyone", async () => {
+test("with outreach off, a request is not sent to anyone", async () => {
   const { live, waves } = setup({ outreach: "off" });
   await live.saveProfile(donor(1), profile());
-  const { id, token } = await live.createRequest(need());
-  assert.deepEqual(await live.decide(STAFF, id, { action: "approve" }), { status: "approved" });
+  const { id, status } = await live.createRequest(need());
+  assert.equal(status, "approved");
   assert.equal(waves.length, 0);
-  assert.equal((await live.track(id, token)).counts.matched, 0);
+  assert.equal((await desk(live, id)).matched, 0);
 });
 
 async function asked(opts = {}, donors = 3) {
   const s = setup(opts);
   for (let i = 1; i <= donors; i++) await s.live.saveProfile(donor(i), profile({ name: `D${i}` }));
-  const { id, token } = await s.live.createRequest(need(opts.need));
-  await s.live.decide(STAFF, id, { action: "approve" });
+  const { id } = await s.live.createRequest(need(opts.need));
   await s.live.ask(s.waves[0]);
-  return { ...s, id, token };
+  return { ...s, id };
 }
 
 test("inbox mode: donors see it on their page, and nobody is counted as told", async () => {
-  const { live, id, token, pushed } = await asked({ outreach: "inbox" });
-  const v = await live.track(id, token);
-  assert.equal(v.counts.matched, 3);
-  assert.equal(v.counts.told, 0);
-  assert.equal(v.counts.dashboardOnly, 3);
+  const { live, id, pushed } = await asked({ outreach: "inbox" });
+  const v = await desk(live, id);
+  assert.equal(v.matched, 3);
+  assert.equal(v.told, 0);
+  assert.equal(v.dashboardOnly, 3);
   assert.equal(pushed.length, 0);
   const me = await live.me(donor(1));
   assert.equal(me.profile.requests[0].requestId, id);
@@ -174,10 +149,9 @@ test("push accepted by the provider is not called delivered, and a failed push i
   await s.live.addDevice(donor(1), { subscription: { endpoint: "https://fcm.googleapis.com/fcm/good", keys: {} } });
   await s.live.addDevice(donor(2), { subscription: { endpoint: "https://fcm.googleapis.com/fcm/bad", keys: {} } });
   const { id } = await s.live.createRequest(need());
-  await s.live.decide(STAFF, id, { action: "approve" });
   await s.live.ask(s.waves[0]);
-  const desk = await s.live.staffView(STAFF, id);
-  const by = Object.fromEntries(desk.donors.map((d) => [d.ref, d.delivery]));
+  const seen = await s.live.staffView(STAFF, id);
+  const by = Object.fromEntries(seen.donors.map((d) => [d.ref, d.delivery]));
   assert.equal(by["Donor A"], "provider-accepted");
   assert.equal(by["Donor B"], "failed");
   assert.equal((await s.live.me(donor(2))).profile.devices.length, 0, "a device the browser dropped is removed");
@@ -186,15 +160,15 @@ test("push accepted by the provider is not called delivered, and a failed push i
 });
 
 test("a donor says yes after screening, and enough yeses stop the asking", async () => {
-  const { live, id, token } = await asked({ need: { units: 1 } });
+  const { live, id } = await asked({ need: { units: 1 } });
   const inv = await live.invitation(donor(1), id);
   assert.equal(inv.hospital.id, GANGA_RAM);
   await live.respond(donor(1), id, { answer: "yes", screening: {}, eta: 20, messages: true });
-  assert.equal((await live.track(id, token)).status, "asking", "one spare donor is also asked for");
+  assert.equal((await desk(live, id)).status, "asking", "one spare donor is also asked for");
   await live.respond(donor(2), id, { answer: "yes", screening: {} });
-  const v = await live.track(id, token);
+  const v = await desk(live, id);
   assert.equal(v.status, "enough");
-  assert.equal(v.counts.willing, 2);
+  assert.equal(v.willing, 2);
   assert.ok(v.donors.some((d) => d.eta === 20));
   assert.ok(v.donors.every((d) => d.phone === null), "no number unless the donor shares it");
   assert.equal((await live.invitation(donor(3), id)).state, "cancelled", "the others are stood down");
@@ -213,14 +187,12 @@ test("a donor is never asked for two requests at once", async () => {
   const s = setup();
   await s.live.saveProfile(donor(1), profile());
   const a = await s.live.createRequest(need());
-  const b = await s.live.createRequest(need({ contactPhone: "+919811111111" }));
-  await s.live.decide(STAFF, a.id, { action: "approve" });
-  await s.live.decide(STAFF, b.id, { action: "approve" });
+  const b = await s.live.createRequest(need());
   await s.live.ask(s.waves[0]);
   await s.live.ask(s.waves[1]);
-  const counts = await Promise.all([a, b].map(async (r) => (await s.live.track(r.id, r.token)).counts.matched));
+  const counts = await Promise.all([a, b].map(async (r) => (await desk(s.live, r.id)).matched));
   assert.deepEqual(counts, [1, 0]);
-  assert.equal((await s.live.track(b.id, b.token)).status, "none_left");
+  assert.equal((await desk(s.live, b.id)).status, "none_left");
 });
 
 test("matching follows the component: plasma reverses the groups", () => {
@@ -248,20 +220,18 @@ test("donors outside their own travel distance, paused or unavailable are not as
   await s.live.setAvailability(donor(2), { mode: "away" });
   await s.live.saveProfile(donor(3), profile());
   await s.live.setAvailability(donor(3), { mode: "any", paused: true });
-  const { id, token } = await s.live.createRequest(need());
-  await s.live.decide(STAFF, id, { action: "approve" });
+  const { id } = await s.live.createRequest(need());
   await s.live.ask(s.waves[0]);
-  assert.equal((await s.live.track(id, token)).counts.matched, 0);
+  assert.equal((await desk(s.live, id)).matched, 0);
 });
 
 test("withdrawing consent removes a donor from matching", async () => {
   const s = setup();
   await s.live.saveProfile(donor(1), profile());
   await s.live.setConsent(donor(1), { matching: false });
-  const { id, token } = await s.live.createRequest(need());
-  await s.live.decide(STAFF, id, { action: "approve" });
+  const { id } = await s.live.createRequest(need());
   await s.live.ask(s.waves[0]);
-  assert.equal((await s.live.track(id, token)).counts.matched, 0);
+  assert.equal((await desk(s.live, id)).matched, 0);
 });
 
 test("the hospital records a donation, which goes into the donor's history", async () => {
@@ -278,23 +248,29 @@ test("the hospital records a donation, which goes into the donor's history", asy
   assert.equal(me.openRequest, null);
 });
 
-test("the family can cancel, and donors who said yes are stood down", async () => {
-  const { live, id, token } = await asked();
+test("the hospital can close, and donors who said yes are stood down", async () => {
+  const { live, id } = await asked();
   await live.respond(donor(1), id, { answer: "yes", screening: {} });
-  await live.cancel(id, token, { reason: "Blood found at the hospital" });
+  await assert.rejects(live.closeRequest(STRANGER, id), { status: 403 });
+  await live.closeRequest(STAFF, id);
   assert.equal((await live.invitation(donor(1), id)).state, "cancelled");
   assert.equal((await live.me(donor(1))).profile.openRequest, null);
 });
 
 test("messages only after the donor allows them, and the donor can block", async () => {
-  const { live, id, token } = await asked();
+  const { live, id, later } = await asked();
   await live.respond(donor(1), id, { answer: "yes", screening: {}, messages: true });
   await live.respond(donor(2), id, { answer: "yes", screening: {}, messages: false });
-  await live.familyMessage(id, token, { ref: "Donor A", text: "Thank you, come to gate 2" });
-  await assert.rejects(live.familyMessage(id, token, { ref: "Donor B", text: "Hello" }), { status: 403 });
+  const after = await live.staffMessage(STAFF, id, { ref: "Donor A", text: "Thank you, come to gate 2" });
+  assert.deepEqual(after.donors.map((d) => [d.ref, d.canMessage]).sort(), [["Donor A", true], ["Donor B", false], ["Donor C", false]]);
+  await assert.rejects(live.staffMessage(STAFF, id, { ref: "Donor B", text: "Hello" }), { status: 403 });
+  await assert.rejects(live.staffMessage(STRANGER, id, { ref: "Donor A", text: "Hello" }), { status: 403 });
   assert.equal((await live.donorMessages(donor(1), id)).messages[0].text, "Thank you, come to gate 2");
+  later(60e3);
+  await live.donorMessage(donor(1), id, { text: "Parking now" });
+  assert.deepEqual((await live.staffView(STAFF, id)).messages.map((m) => m.from), ["hospital", "donor"]);
   await live.donorMessage(donor(1), id, { block: true });
-  await assert.rejects(live.familyMessage(id, token, { ref: "Donor A", text: "Again" }), { status: 403 });
+  await assert.rejects(live.staffMessage(STAFF, id, { ref: "Donor A", text: "Again" }), { status: 403 });
 });
 
 test("deleting an account removes the donor and leaves only 'Donor A' on requests", async () => {
@@ -323,21 +299,22 @@ test("geo cells cover the circle", () => {
   assert.ok(cells.includes(geohash(p.lat + 0.08, p.lon + 0.09, 4)));
 });
 
-test("the router keeps donor, staff and family apart, and the demo still works", async () => {
+test("the router keeps donor and staff apart, and the demo still works", async () => {
   const store = memoryStore();
   const live = createLive({ store, outreach: "inbox" });
   const route = createRouter(createService({ store, startWaves: async () => {} }), { live });
   const call = (method, path, body, claims) => route({ method, path, body: body && JSON.stringify(body), claims, ip: "9.9.9.9" });
-  assert.equal((await call("POST", "/live/requests", need())).status, 401, "no account, no request");
-  const made = await call("POST", "/donor/family/requests", need(), { sub: "fam", email: "f@b.test" });
+  const staff = { "cognito:groups": `[${GANGA_RAM}]`, sub: "s" };
+  const need = (extra) => ({ ...needFor(extra), neededBy: new Date(Date.now() + 6 * 3600e3).toISOString() }); // this router runs on the real clock
+  assert.equal((await call("POST", "/live/desk", need())).status, 401, "no staff sign-in, no request");
+  assert.equal((await call("POST", "/live/requests", need())).status, 404, "the family address is gone");
+  assert.equal((await call("POST", "/donor/family/requests", need(), { sub: "fam" })).status, 404);
+  assert.equal((await call("POST", "/staff/live/desk", need(), { "cognito:groups": `[${OTHER}]`, sub: "o" })).status, 403);
+  const made = await call("POST", "/staff/live/desk", need(), staff);
   assert.equal(made.status, 200);
-  const mineList = (await call("GET", "/donor/family/requests", null, { sub: "fam", email: "f@b.test" })).body.requests;
-  assert.deepEqual(mineList.map((r) => [r.id, r.status]), [[made.body.id, "pending"]]);
-  assert.equal(mineList[0].token, made.body.token, "the account can open its own request on another device");
-  assert.equal((await call("GET", "/donor/family/requests", null, { sub: "other" })).body.requests.length, 0);
-  assert.equal((await call("POST", `/live/requests/${made.body.id}/track`, { token: "nope-nope-nope" })).status, 403);
   assert.equal((await call("GET", "/live/queue")).status, 403, "no staff sign-in, no queue");
-  assert.equal((await call("GET", "/staff/live/queue", null, { "cognito:groups": `[${GANGA_RAM}]`, sub: "s" })).body.waiting.length, 1);
+  assert.equal((await call("GET", "/staff/live/queue", null, staff)).body.active.length, 1);
+  assert.equal((await call("GET", `/staff/live/desk/${made.body.id}`, null, staff)).body.status, "asking");
   assert.equal((await call("GET", "/donor/me", null, { sub: "abc", email: "a@b.test" })).body.registered, false);
   assert.equal((await call("GET", "/donor/me")).status, 401);
   assert.equal((await call("POST", "/demo", {})).status, 200, "the demo is untouched");
@@ -350,14 +327,6 @@ test("staff see only their own places in the place list", async () => {
   const mine = live.mine({ places: ["h-way-158038115", "b-node-6888422313", "h-way-0"] });
   assert.deepEqual(mine.places.map((p) => p.kind), ["hospital", "bank"]);
   assert.deepEqual(live.mine(null).places, []);
-});
-
-test("a request needs an account, and one account can send only a few a day", async () => {
-  const { live } = setup();
-  const send = (body, opts) => live.createRequest(body, opts);
-  await assert.rejects(send(need(), { owner: null }), { status: 401 });
-  for (let i = 0; i < 5; i++) await send(need({ contactPhone: `+9198200000${i}0` }), { owner: { donor: "busy" }, ip: `7.7.7.${i}` });
-  await assert.rejects(send(need({ contactPhone: "+919820000099" }), { owner: { donor: "busy" }, ip: "7.7.7.9" }), { status: 429 });
 });
 
 test("staff who made their own account can ask to join, but get no access until the team adds them", async () => {

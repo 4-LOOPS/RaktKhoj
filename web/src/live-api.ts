@@ -1,4 +1,4 @@
-// Live mode: types and small helpers shared by the family, donor and staff pages.
+// Live mode: types and small helpers shared by the donor and staff pages.
 export type Component = "whole" | "red-cells" | "platelets" | "plasma" | "other";
 export type StockState = "available" | "limited" | "unavailable" | "unknown" | "call" | "outdated";
 export type Urgency = "now" | "today" | "planned";
@@ -15,7 +15,7 @@ export interface LiveRequest {
   counts: { matched: number; told: number; dashboardOnly: number; willing: number; onWay: number; donated: number };
   donors: { ref: string; km: number; state: string; eta: number | null; since: string; canMessage: boolean; phone: string | null }[];
   events: { at: string; text: string; kind: string }[];
-  messages?: { at: string; from: "family" | "donor"; ref: string; text: string }[];
+  messages?: { at: string; from: "hospital" | "donor"; ref: string; text: string }[];
   patientRef?: string | null; hospitalRef?: string | null; contactName?: string | null; donorGroups: string[];
 }
 
@@ -35,19 +35,6 @@ export const STOCK_TEXT: Record<StockState, { en: string; hi: string; tone: stri
   call: { en: "Call to confirm", hi: "फ़ोन करके पक्का करें", tone: "warn" },
   outdated: { en: "Information outdated", hi: "जानकारी पुरानी है", tone: "quiet" },
 };
-
-// The family's private link: its secret stays in this browser and in the link's # part, never in a server address.
-const slot = (id: string) => `rakt-track-${id}`;
-export const saveTrack = (id: string, secret: string) => {
-  try {
-    localStorage.setItem(slot(id), secret);
-    const list = JSON.parse(localStorage.getItem("rakt-tracks") ?? "[]") as string[];
-    localStorage.setItem("rakt-tracks", JSON.stringify([id, ...list.filter((x) => x !== id)].slice(0, 10)));
-  } catch { /* storage is off */ }
-};
-export const readTrack = (id: string) => { try { return localStorage.getItem(slot(id)); } catch { return null; } };
-export const myTracks = (): string[] => { try { return JSON.parse(localStorage.getItem("rakt-tracks") ?? "[]"); } catch { return []; } };
-export const trackLink = (id: string, secret: string) => `${location.origin}/#/track/${id}~${secret}`;
 
 export const directions = (p: Point) => `https://www.openstreetmap.org/directions?to=${p.lat}%2C${p.lon}`;
 export const mapsLink = (p: Point & { name?: string }) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
