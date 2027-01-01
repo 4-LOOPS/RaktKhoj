@@ -40,6 +40,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # The website's tests reuse backend code, which needs the backend's own packages.
+      - run: npm ci
+        working-directory: backend/src
       - run: npm test
         working-directory: web
       - run: npm run build
