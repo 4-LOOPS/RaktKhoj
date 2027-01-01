@@ -18,22 +18,22 @@ const en = {
   pause: "Pause animation",
   play: "Play animation",
   walkthrough: [
-    "Hospital staff choose the blood group, the number of units and when it is needed. In the demo, try B− and two units at the first hospital.",
+    "Hospital staff choose the blood group, the number of units and when it is needed. To try it, choose B− and two units at the first hospital.",
     "The hospital confirms, and Rakt Radar asks the nearest willing donors first, a few at a time. People who gave blood recently, or whose number does not work, are skipped.",
     "Open Donors to answer a sample message. Once enough donors say yes, the others are told they are not needed. If too few say yes, donors a little farther away are asked."
   ],
   questions: [
-    ["Can a hospital use this for a real patient?", "Yes, once its staff have joined Rakt Radar. Staff sign in, make the request, and registered donors nearby are asked. Demo Mode is separate: there, the stock and every donor are invented."],
+    ["Can a hospital use this for a real patient?", "Yes, once its staff have joined Rakt Radar. Staff sign in, make the request, and registered donors nearby are asked. On this website the donors, blood stock and phone numbers are sample data, so no real person is asked."],
     ["Who receives a request?", "After the hospital confirms, Rakt Radar asks a few nearby donors at a time. It stops asking once enough donors agree."],
-    ["Do I need an account?", "Hospital staff and donors each make one account with their email. Demo Mode needs no account."]
+    ["Do I need an account?", "Hospital staff sign in with a staff account to ask for blood. Donors make one account with their email."]
   ],
   nearby: "every second matters.",
   process: ["A hospital asks for blood", "Nearby donors are asked in order", "Asking stops when enough say yes"],
   lead: "Rakt Radar helps a hospital find willing blood donors nearby, asks them in order, and stops asking the moment enough say yes.",
   ready: "Getting ready…",
   tryDemo: "Try the demo",
-  goOn: "Continue my last demo",
-  invented: "Demo Mode uses invented donors, stock and phone numbers. No real person is messaged.",
+  goOn: "Continue where I left off",
+  invented: "Hospitals and blood banks are real. Donors, blood stock and phone numbers are sample data. No real person is messaged.",
   chooseCity: "Choose a city",
   findCity: "Find your city",
   cityCount: (cities: number, states: number) => `${cities} ${cities === 1 ? "city" : "cities"} in ${states === 1 ? "1 state or union territory" : `${states} states and union territories`}`,
@@ -56,7 +56,7 @@ const en = {
   bridge: "Blood Bridge",
   bridgeMore: "Donors take turns for a regular patient",
   results: "Results",
-  resultsMore: "See what happened in this demo",
+  resultsMore: "See what happened here",
   proof: "Rakt Radar against calling everyone",
   proofMore: "Hundreds of invented requests, both ways",
   // The list of donors
@@ -89,22 +89,22 @@ const hi: typeof en = {
   pause: "ऐनिमेशन रोकें",
   play: "ऐनिमेशन चलाएँ",
   walkthrough: [
-    "अस्पताल का स्टाफ़ रक्त समूह, यूनिट और समय चुनता है। डेमो में पहले अस्पताल के लिए B− की दो यूनिट चुनकर देखें।",
+    "अस्पताल का स्टाफ़ रक्त समूह, यूनिट और समय चुनता है। आज़माने के लिए पहले अस्पताल में B− की दो यूनिट चुनें।",
     "अस्पताल पुष्टि करता है, और Rakt Radar सबसे पास के इच्छुक रक्तदाताओं से थोड़े-थोड़े करके पूछता है। हाल में रक्तदान करने वाले, या जिनका नंबर काम नहीं करता, छोड़ दिए जाते हैं।",
     "रक्तदाता की भूमिका में नमूना संदेश का जवाब दें। काफ़ी लोगों की हाँ मिलते ही बाकी को बता दिया जाता है कि ज़रूरत नहीं। कम हाँ मिलने पर थोड़ा और दूर के लोगों से पूछा जाता है।"
   ],
   questions: [
-    ["क्या अस्पताल इसे असली मरीज़ के लिए इस्तेमाल कर सकता है?", "हाँ, जब उसका स्टाफ़ Rakt Radar से जुड़ जाए। स्टाफ़ साइन इन करके अनुरोध बनाता है, और पास के पंजीकृत रक्तदाताओं से पूछा जाता है। डेमो मोड अलग है: उसमें स्टॉक और हर रक्तदाता काल्पनिक है।"],
+    ["क्या अस्पताल इसे असली मरीज़ के लिए इस्तेमाल कर सकता है?", "हाँ, जब उसका स्टाफ़ Rakt Radar से जुड़ जाए। स्टाफ़ साइन इन करके अनुरोध बनाता है, और पास के पंजीकृत रक्तदाताओं से पूछा जाता है। इस वेबसाइट पर रक्तदाता, स्टॉक और फ़ोन नंबर नमूना डेटा हैं, इसलिए किसी असली व्यक्ति से नहीं पूछा जाता।"],
     ["अनुरोध किसे मिलता है?", "अस्पताल की पुष्टि के बाद एक बार में पास के कुछ ही रक्तदाताओं से पूछा जाता है। काफ़ी लोगों की हाँ मिलते ही खोज रुक जाती है।"],
-    ["क्या खाता बनाना ज़रूरी है?", "अस्पताल का स्टाफ़ और रक्तदाता, दोनों एक बार ईमेल से खाता बनाते हैं। डेमो में खाते की ज़रूरत नहीं।"]
+    ["क्या खाता बनाना ज़रूरी है?", "रक्त माँगने के लिए अस्पताल का स्टाफ़ स्टाफ़ खाते से साइन इन करता है। रक्तदाता एक बार ईमेल से खाता बनाते हैं।"]
   ],
   nearby: "तुरंत खून खोजें।",
   process: ["अस्पताल रक्त माँगता है", "पास के रक्तदाताओं से क्रम से पूछा जाता है", "काफ़ी हाँ मिलते ही पूछना रुक जाता है"],
   lead: "Rakt Radar अस्पताल के लिए पास के इच्छुक रक्तदाता खोजता है, उनसे क्रम से पूछता है, और काफ़ी लोगों की हाँ मिलते ही पूछना बंद कर देता है।",
   ready: "तैयार हो रहा है…",
   tryDemo: "डेमो देखें",
-  goOn: "पिछला डेमो जारी रखें",
-  invented: "डेमो मोड में रक्तदाता, स्टॉक और फ़ोन नंबर काल्पनिक हैं। किसी असली व्यक्ति को संदेश नहीं जाता।",
+  goOn: "जहाँ छोड़ा था वहीं से जारी रखें",
+  invented: "अस्पताल और ब्लड बैंक असली हैं। रक्तदाता, स्टॉक और फ़ोन नंबर नमूना डेटा हैं। किसी असली व्यक्ति को संदेश नहीं जाता।",
   chooseCity: "शहर चुनें",
   findCity: "अपना शहर खोजें",
   cityCount: (cities: number, states: number) => `${states === 1 ? "1 राज्य या केंद्र शासित प्रदेश" : `${states} राज्यों और केंद्र शासित प्रदेशों`} में ${cities} शहर`,
@@ -126,7 +126,7 @@ const hi: typeof en = {
   bridge: "Blood Bridge",
   bridgeMore: "नियमित मरीज़ के लिए रक्तदाता बारी-बारी से रक्तदान करते हैं (पेज English में है)",
   results: "नतीजे",
-  resultsMore: "देखें कि इस डेमो में क्या हुआ (पेज English में है)",
+  resultsMore: "देखें कि यहाँ क्या हुआ (पेज English में है)",
   proof: "Rakt Radar बनाम सबको फ़ोन करना",
   proofMore: "सैकड़ों काल्पनिक अनुरोध, दोनों तरीकों से",
   toAnswer: (n) => `${n} ${n === 1 ? "रक्तदाता का" : "रक्तदाताओं के"} जवाब बाकी ${n === 1 ? "है" : "हैं"}`,

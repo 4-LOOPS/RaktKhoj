@@ -32,7 +32,7 @@ function SignInFirst({ why }: { why: string }) {
         <button className="btn ghost big" onClick={() => donorAccount.signIn(location.hash, true)}>Create an account</button>
       </div> : <p className="note">Donor sign-in is not set up on this website yet.</p>}
       <p className="quiet">You sign in on Amazon's secure page with your email. We never see your password. Forgot it? Use "Forgot your password?" on that page.</p>
-      <p className="quiet">Only want to try things out? Use <a href="#/dashboards">Demo Mode</a>. It uses invented donors.</p>
+      <p className="quiet">Only want to try things out? Open the <a href="#/hospital-login">hospital desk with sample data</a>. It uses invented donors.</p>
     </div>
   );
 }

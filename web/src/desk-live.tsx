@@ -64,7 +64,7 @@ function StaffSignIn() {
         <button className="btn ghost big" onClick={() => staff.signIn("#/hospital-desk", true)}>Create a staff account</button>
       </div> : <p className="note">Staff sign-in is not set up on this website.</p>}
       <p className="quiet">A new account opens nothing by itself. After you create it, you ask to join your hospital or blood bank, and the Rakt Radar team calls the hospital to check before giving access. Every staff account uses a code from an authenticator app too.</p>
-      <p className="quiet">Only want to look around? Use <a href="#/dashboards">Demo Mode</a>.</p>
+      <p className="quiet">Only want to look around? Open the <a href="#/hospital-login">hospital desk with sample data</a>.</p>
     </div>
   );
 }
@@ -201,7 +201,7 @@ function JoinRequest() {
   });
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const apps = data?.applications ?? [];
-  // A demo hospital works only inside Demo Mode; this desk is for real hospitals.
+  // A demo hospital works only on the sample-data desk; this page is for real hospitals.
   const demoPlace = apps.find((a) => a.status === "approved" && a.kind === "demo");
   const openDemo = () => act.run(async () => {
     const { run } = await call<{ run: string }>("/demo", { city: "delhi" }); // a real city, with real hospital and blood bank names
@@ -212,10 +212,10 @@ function JoinRequest() {
       <h1>Ask to join your hospital</h1>
       <p>Your staff account works, but it isn't linked to a hospital or blood bank yet. Tell us where you work. The Rakt Radar team calls the place's own number to check, then gives you access. Sign in again after that.</p>
       {apps.length > 0 && <section><h2>Your requests</h2><ul className="events">{apps.map((a) => <li key={a.placeId}>
-        <b>{a.placeName}</b>: {a.status === "waiting" ? "waiting for the team to check" : a.status === "approved" ? (a.kind === "demo" ? "approved, for Demo Mode" : "approved. Sign out and sign in again") : `not approved${a.reason ? ` (${a.reason})` : ""}`}</li>)}</ul></section>}
+        <b>{a.placeName}</b>: {a.status === "waiting" ? "waiting for the team to check" : a.status === "approved" ? (a.kind === "demo" ? "approved, for the sample-data desk" : "approved. Sign out and sign in again") : `not approved${a.reason ? ` (${a.reason})` : ""}`}</li>)}</ul></section>}
       {demoPlace && <div className="note">
-        <p><b>You are staff of {demoPlace.placeName}.</b> Demo hospitals work only in Demo Mode: real hospital and blood bank names, with invented donors, phone numbers and stock. This desk is for real hospitals, so it still asks where you work.</p>
-        <button className="btn main" disabled={act.busy} onClick={openDemo}>Open the hospital desk in Demo Mode</button>
+        <p><b>You are staff of {demoPlace.placeName}.</b> This place belongs to the hospital desk with sample data: real hospital and blood bank names, with invented donors, phone numbers and stock. This page is for staff of real hospitals, so it still asks where you work.</p>
+        <button className="btn main" disabled={act.busy} onClick={openDemo}>Open the hospital desk with sample data</button>
       </div>}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (place) act.run(async () => { await call("/staff/live/apply", { placeId: place.id, ...f }); setPlace(null); reload(); }); }}>
         <fieldset><legend>Where do you work?</legend>
@@ -224,8 +224,8 @@ function JoinRequest() {
           <ul className="place-list">{found.slice(0, 12).map((p) => <li key={p.id}><button type="button" className="row" aria-pressed={place?.id === p.id} onClick={() => setPlace(p)}>
             <Icon name={p.kind === "bank" ? "drop" : "hospital"} size={20} /><span><b>{p.name}</b><br />{p.kind === "bank" ? "Blood bank" : "Hospital"} · {p.city}</span></button></li>)}</ul>
           <div className="choices-row">
-            <button type="button" className="btn ghost small" aria-pressed={place?.id === "city"} onClick={() => setPlace({ id: "city", name: "Demo Mode: first hospital" })}>Demo Mode: first hospital</button>
-            <button type="button" className="btn ghost small" aria-pressed={place?.id === "lakeside"} onClick={() => setPlace({ id: "lakeside", name: "Demo Mode: second hospital" })}>Demo Mode: second hospital</button>
+            <button type="button" className="btn ghost small" aria-pressed={place?.id === "city"} onClick={() => setPlace({ id: "city", name: "Sample desk: first hospital" })}>Sample desk: first hospital</button>
+            <button type="button" className="btn ghost small" aria-pressed={place?.id === "lakeside"} onClick={() => setPlace({ id: "lakeside", name: "Sample desk: second hospital" })}>Sample desk: second hospital</button>
           </div>
           {place && <p className="status-line">Chosen: {place.name}</p>}
         </fieldset>

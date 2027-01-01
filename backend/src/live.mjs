@@ -207,7 +207,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
   async function applyStaff(viewer, body = {}) {
     if (!viewer?.sub) fail(401, "Please sign in.");
     // The demo's two hospitals can be asked for too, so friends can try the hospital side of the demo.
-    const DEMO = { city: "Demo Mode: first hospital", lakeside: "Demo Mode: second hospital" };
+    const DEMO = { city: "Sample desk: first hospital", lakeside: "Sample desk: second hospital" };
     const place = PLACE.get(body.placeId) ?? (DEMO[body.placeId] ? { id: body.placeId, name: DEMO[body.placeId], kind: "demo" } : null);
     if (!place) fail(400, "Choose your hospital or blood bank from the list.");
     const name = text(body.name, 80), role = text(body.role, 80), phone = text(body.phone, 20);

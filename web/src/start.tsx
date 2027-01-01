@@ -52,7 +52,9 @@ export function Start() {
   const team = location.hash.startsWith("#/team/");
   const [cities, setCities] = useState<City[] | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (cities) heading.current?.focus(); }, [cities]); // the list replaces the button, so focus moves to it
+  useEffect(() => { if (cities) heading.current?.focus(); }, [cities]);
+  // "Hospital sign in" at the top of every page opens the city list straight away.
+  useEffect(() => { if (location.hash === "#/hospital-login") choose(); }, []); // eslint-disable-line react-hooks/exhaustive-deps // the list replaces the button, so focus moves to it
   const choose = () => run(async () => setCities((await call<{ cities: City[] }>("/cities")).cities));
   const start = (city: string) => run(async () => {
     // The team opens #/team/<key> so that one real message is sent.
@@ -83,10 +85,10 @@ export function Start() {
             </section>
           ) : (
           <div className="actions">
-            {!team && <a className="btn main" href="#/hospital-desk">
+            {!team && <button className="btn main" onClick={choose} disabled={busy}>
               {lang === "hi" ? "अस्पताल लॉगिन" : "Hospital Login"}
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-            </a>}
+            </button>}
             {!team && <a className="btn" href="#/donor">{lang === "hi" ? "रक्तदाता बनें" : "Become a Donor"}</a>}
             {team && <button className="btn main" onClick={choose} disabled={busy}>{busy ? t.ready : t.tryDemo}</button>}
             {last && team && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
@@ -94,8 +96,6 @@ export function Start() {
           )}
           {!cities && !team && <nav className="quick-links" aria-label={lang === "hi" ? "और विकल्प" : "More options"}>
             <a href="#/donor">{lang === "hi" ? "डोनर लॉगिन" : "Donor Login"}</a>
-            <button className="link" onClick={choose} disabled={busy}>{busy ? t.ready : lang === "hi" ? "डेमो मोड" : "Demo Mode"}</button>
-            <a href="#/dashboards">{lang === "hi" ? "डेमो डैशबोर्ड" : "Demo dashboards"}</a>
             <a href="#/admin">{lang === "hi" ? "एडमिन लॉगिन" : "Admin Login"}</a>
           </nav>}
           <ErrorNote>{error && donor.error(error)}</ErrorNote>

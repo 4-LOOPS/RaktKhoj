@@ -131,11 +131,11 @@ function App({ problem }: { problem: string }) {
           <button onClick={() => showSection("how")}>{t.how}</button>
           <button onClick={() => showSection("faq")}>{t.faq}</button>
         </div>}
-        {(inDemo || dashboard) && <span className="sample">{lang === "hi" ? "डेमो मोड" : "Demo Mode"}</span>}
+        {(inDemo || dashboard) && <span className="sample">{lang === "hi" ? "नमूना डेटा" : "Sample data"}</span>}
         {bilingual && button}
         {signedIn
           ? <button className="signout" onClick={signOut}>{t.signOut}</button>
-          : !dashboard && canSignIn && <a className="signout staff-signin" href="#/hospital-desk">{t.staffSignIn}</a>}
+          : !dashboard && canSignIn && <a className="signout staff-signin" href="#/hospital-login">{t.staffSignIn}</a>}
         {inDemo && (
           <nav aria-label={t.viewAs}>
             {tabs.map(([key, label, icon]) => (
