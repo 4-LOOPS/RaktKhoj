@@ -1,3 +1,4 @@
+import { baseFor, workspace } from "./roles";
 import { useEffect, useState } from "react";
 import { call, newKey, useAction, useData, type Bridge, type Group, type Overview, type Turn } from "./api";
 import { HospitalChoice } from "./hospital-choice";
@@ -15,22 +16,22 @@ export function Bridges({ run }: { run: string }) {
   const [key] = useState(newKey);
   const send = useAction();
   if (!data) return <Loading error={error} />;
-  if (data.staffOnly && !data.staffAt) return <SignIn />;
+  if (!data.staffAt) return <SignIn />; // the hospital's work always needs a sign-in
   const hospitals = data.staffOnly ? data.hospitals.filter((h) => data.staffAt?.includes(h.name)) : data.hospitals;
   const hospitalId = hospital || hospitals[0]?.id;
   const submit = () => send.run(async () => {
     const { id } = await call<{ id: string }>(`/runs/${run}/bridges`, { group, everyDays, firstDate, hospitalId, key });
-    location.hash = `/d/${run}/bridge/${id}`;
+    location.hash = `${baseFor(run)}/bridge/${id}`;
   });
   return (
     <div className="page narrow bridges">
       <Masthead>
-        <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
+        <a className="link" href={`${baseFor(run)}/hospital`}><Icon name="back" />Back to the desk</a>
         <h1>Blood Bridge</h1>
       </Masthead>
       <p className="lead">Some patients, such as many people with thalassemia, need blood every few weeks. A group of 8 to 10 donors takes turns, so the family does not have to search each time.</p>
       {data.bridges.map((b) => (
-        <a key={b.id} className="card" href={`#/d/${run}/bridge/${b.id}`}>
+        <a key={b.id} className="card" href={`${baseFor(run)}/bridge/${b.id}`}>
           <strong><Blood group={b.group} /></strong><span><b>{b.hospital}</b><br />See the turns</span></a>
       ))}
       <h2>{data.bridges.length ? "Start another group" : "Start a group"}</h2>
@@ -40,7 +41,7 @@ export function Bridges({ run }: { run: string }) {
           <div className="choices four">
             {GROUPS.map((g) => <label key={g}><input type="radio" name="group" checked={group === g} onChange={() => setGroup(g)} /><span><Blood group={g} /></span></label>)}
           </div>
-          <p className="quiet">For the demo, try B+. It has enough invented donors.</p>
+          {!workspace(run) && <p className="quiet">For the demo, try B+. It has enough invented donors.</p>}
         </fieldset>
         <fieldset>
           <legend>How often is blood needed?</legend>
@@ -54,7 +55,8 @@ export function Bridges({ run }: { run: string }) {
         <ErrorNote>{send.error}</ErrorNote>
         <button className="btn main" disabled={send.busy}>{send.busy ? "Finding donors…" : "Find the group"}</button>
       </form>
-      <p className="note">In this demo, the invented donors agree at once. In real use, each donor is asked first, and a doctor decides who is a good match for this patient.</p>
+      <p className="note">{workspace(run) ? "Only donors who signed up for regular donations in this city can take turns."
+        : "In this demo, the invented donors agree at once. In real use, each donor is asked first, and a doctor decides who is a good match for this patient."}</p>
     </div>
   );
 }
@@ -75,7 +77,7 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
       const now = await call<Bridge>(`${path}/turns`, { date: turn.date, action, donorId: turn.donor?.id });
       setLatest(now);
       const same = now.turns.find((t) => t.date === turn.date);
-      if (action === "ask" && same?.request) { location.hash = `/d/${run}/hospital/${same.request.id}`; return; }
+      if (action === "ask" && same?.request) { location.hash = `${baseFor(run)}/hospital/${same.request.id}`; return; }
       setNews(action === "donated" ? `Recorded. ${turn.donor?.name} is now resting.`
         : same?.donor ? `${same.donor.name} now takes the turn on ${day(turn.date)}.` : `Nobody left in the group can take the turn on ${day(turn.date)}.`);
     } finally { reload(); }
@@ -85,7 +87,7 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
   return (
     <div className="page narrow bridge-page">
       <Masthead>
-        <a className="link" href={`#/d/${run}/bridge`}><Icon name="back" />All Blood Bridge groups</a>
+        <a className="link" href={`${baseFor(run)}/bridge`}><Icon name="back" />All Blood Bridge groups</a>
         <h1>{plain(b.group)} group at {b.hospital}</h1>
       </Masthead>
       <p className="lead">1 unit every {b.everyDays} days. {plural(active, "donor")} taking turns.</p>
@@ -102,7 +104,7 @@ export function BridgePage({ run, id }: { run: string; id: string }) {
           <li key={t.date} className={t.done ? "done" : t.next ? "next" : ""}>
             <b>{day(t.date)}{t.next && " (next)"}</b>
             {t.done ? <p><Icon name="check" size={18} /> {t.donor ? `${t.donor.name} gave blood` : "A donor from outside the group gave blood"}</p>
-              : t.request ? <p>Asking donors outside the group: {STATUS[t.request.status].toLowerCase()}. <a href={`#/d/${run}/hospital/${t.request.id}`}>See the request</a></p>
+              : t.request ? <p>Asking donors outside the group: {STATUS[t.request.status].toLowerCase()}. <a href={`${baseFor(run)}/hospital/${t.request.id}`}>See the request</a></p>
               : t.donor ? <p>{t.donor.name} gives by {day(t.giveBy)}.{t.backup ? ` Backup: ${t.backup.name}.` : " No backup."}</p>
               : <p><b>Nobody in the group can give in time.</b>{!t.canAsk && " You can ask others from 30 days before."}</p>}
             {!t.done && <div className="pair">

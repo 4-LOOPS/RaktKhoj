@@ -3,13 +3,15 @@ import { SFNClient, StartExecutionCommand } from "@aws-sdk/client-sfn";
 import { SNSClient, PublishCommand } from "@aws-sdk/client-sns";
 import { createRouter } from "./http.mjs";
 import { createService } from "./service.mjs";
-import { n8nNotice, n8nSender } from "./n8n.mjs";
+import { n8nNotice, n8nSender, twilioSandbox } from "./n8n.mjs";
 import { dynamoStore } from "./store-dynamo.mjs";
 import { createTelegram } from "./telegram.mjs";
+import { createPush } from "./push.mjs";
+import { createLive } from "./live.mjs";
 
 const {
   TABLE, WORKFLOW, TOPIC, WEB_URL = "", TEAM_KEY = "", WAIT_SECONDS = "20", N8N_URL = "", N8N_KEY = "", TELEGRAM_BOT = "",
-  REMINDERS = "", REMINDER_ARN = "", REMINDER_ROLE = "",
+  REMINDERS = "", REMINDER_ARN = "", REMINDER_ROLE = "", LIVE_OUTREACH = "off",
 } = process.env;
 const sfn = new SFNClient({});
 const scheduler = new SchedulerClient({});
@@ -21,8 +23,10 @@ const store = dynamoStore(TABLE);
 
 const service = createService({
   store,
+  push: WEB_URL.startsWith("https://") ? createPush(store, WEB_URL) : undefined,
   waitSeconds: Number(WAIT_SECONDS),
   teamKey: TEAM_KEY,
+  sandbox: twilioSandbox({ donors: process.env.TWILIO_SANDBOX_DONORS, url: N8N_URL, key: N8N_KEY, webUrl: WEB_URL }),
   botUrl: TELEGRAM_BOT && `https://t.me/${TELEGRAM_BOT}`,
   ...(N8N_URL && { tell: n8nNotice({ url: N8N_URL, key: N8N_KEY }) }),
   ...(REMINDERS && {
@@ -58,13 +62,22 @@ const service = createService({
     Message: `Rakt Radar test: ${group} blood needed at ${hospital}. Can you help? ${WEB_URL}/#/a/${code}/chat`,
   })),
 });
-const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: WEB_URL }), key: N8N_KEY });
+// Live mode: permanent donors and real requests. Demo runs never reach it.
+const live = createLive({
+  store, outreach: LIVE_OUTREACH, waitSeconds: 300,
+  push: WEB_URL.startsWith("https://") ? createPush(store, WEB_URL) : undefined,
+  startWaves: (input) => sfn.send(new StartExecutionCommand({
+    stateMachineArn: WORKFLOW, name: `live-${input.requestId}-${input.starts}`, input: JSON.stringify(input),
+  })),
+});
+const route = createRouter(service, { telegram: createTelegram({ service, store, webUrl: WEB_URL }), key: N8N_KEY, live });
 
 export async function api(event) {
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString() : event.body;
   const res = await route({
     method: event.requestContext.http.method, path: event.rawPath, query: event.queryStringParameters, body, headers: event.headers,
     claims: event.requestContext.authorizer?.jwt?.claims, // only set after API Gateway checks the sign-in
+    ip: event.requestContext.http.sourceIp,
   });
   return {
     statusCode: res.status,
@@ -73,6 +86,6 @@ export async function api(event) {
   };
 }
 
-export const ask = (input) => service.ask(input);
-export const check = (input) => service.check(input);
+export const ask = (input) => (input.live ? live.ask(input) : service.ask(input));
+export const check = (input) => (input.live ? live.check(input) : service.check(input));
 export const remind = (input) => service.remind(input);

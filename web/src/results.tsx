@@ -1,3 +1,4 @@
+import { baseFor, workspace } from "./roles";
 import { useData, type Results } from "./api";
 import { SignIn } from "./signin-page";
 import { Masthead, Blood, Icon, Loading, STATUS, plural } from "./ui";
@@ -13,10 +14,10 @@ export function ResultsPage({ run }: { run: string }) {
   return (
     <div className="page narrow results">
       <Masthead art="results">
-        <a className="link" href={`#/d/${run}/hospital`}><Icon name="back" />Back to the desk</a>
-        <h1>Results of this demo</h1>
+        <a className="link" href={`${baseFor(run)}/hospital`}><Icon name="back" />Back to the desk</a>
+        <h1>{workspace(run) ? "Hospital results" : "Results of this demo"}</h1>
       </Masthead>
-      <p className="lead">Counted only from what you did here, with invented people. These are not results from real patients.</p>
+      <p className="lead">{workspace(run) ? "Requests and donations recorded for your hospital in this sample session." : "Counted only from what you did here, with invented people. These are not results from real patients."}</p>
       <dl>
         <div><dt>Donors asked</dt><dd>{asked}</dd></div>
         <div><dt>Said yes</dt><dd>{saidYes}</dd></div>
@@ -40,8 +41,8 @@ export function ResultsPage({ run }: { run: string }) {
         </section>
       ))}
       </div>
-      <a className="btn" href={`#/d/${run}/proof`}>Compare with calling everyone, using hundreds of invented requests</a>
-      {r.waitSeconds < 300 && <p className="note">The demo waits {r.waitSeconds} seconds before asking farther away. Real use would wait about 5 minutes, and real people take longer to answer.</p>}
+      {!workspace(run) && <a className="btn" href={`#/d/${run}/proof`}>Compare with calling everyone, using hundreds of invented requests</a>}
+      {!workspace(run) && r.waitSeconds < 300 && <p className="note">The demo waits {r.waitSeconds} seconds before asking farther away. Real use would wait about 5 minutes, and real people take longer to answer.</p>}
     </div>
   );
 }

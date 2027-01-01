@@ -1,3 +1,4 @@
+import { baseFor, familyPath, workspace } from "./roles";
 import { useEffect, useRef, useState } from "react";
 import { call, newKey, useAction, useData, type Group, type Overview, type RequestDetail } from "./api";
 import { understand, type Heard } from "./heard";
@@ -9,7 +10,7 @@ const GROUPS: Group[] = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 const TIMES = [6, 12, 24, 48];
 
 export function NewRequest({ run }: { run: string }) {
-  const { data, error } = useData<Overview>(`/runs/${run}`);
+  const { data, error } = useData<Overview>(familyPath(run), workspace(run) ? 5000 : 0);
   const { lang, donor } = useLang();
   const t = FAMILY[lang];
   const [group, setGroup] = useState<Group | null>(null);
@@ -42,12 +43,14 @@ export function NewRequest({ run }: { run: string }) {
           {GROUPS.map((g) => <button key={g} onClick={() => setGroup(g)}><Icon name="drop" size={20} /><Blood group={g} /></button>)}
         </div>
         <Speak t={t} hospital={data.hospitals[0]?.name ?? ""} onSpeech={(speech) => fill(speech, understand(speech, data.hospitals))} />
-        <p className="quiet">{t.notSure}</p>
+        <p className="quiet">{workspace(run)
+          ? lang === "hi" ? "पक्का नहीं पता? अस्पताल से पूछें। आपके अनुरोध केवल इसी टैब में दिखेंगे।" : "Unsure of the group? Ask the hospital. Your request history is private to this tab."
+          : t.notSure}</p>
         {data.requests.length > 0 && (
           <section>
             <h2>{t.yours}</h2>
             {data.requests.map((r) => (
-              <a key={r.id} className="row" href={`#/d/${run}/live/${r.id}`}>
+              <a key={r.id} className="row" href={`${baseFor(run)}/live/${r.id}`}>
                 <span className="badge"><Blood group={r.group} /></span>
                 <span><b>{r.hospital.name}</b><br />{t.status[r.status]}</span>
               </a>
@@ -66,10 +69,10 @@ export function NewRequest({ run }: { run: string }) {
   const missing = [!units && "units", (!hours || (hours === "date" && !date)) && (hours ? "date" : "time"), !chosen && "hospital"].filter((m) => m !== false);
   const listed = missing.map((m) => t.words[m]).join(", ");
   const submit = () => send.run(async () => {
-    const { id } = await call<{ id: string }>(`/runs/${run}/requests`, {
+    const { id } = await call<{ id: string }>(`${familyPath(run)}/requests`, {
       group, units, hospitalId: chosen, key, ...(hours === "date" ? { date } : { hours }),
     });
-    location.hash = `/d/${run}/live/${id}`;
+    location.hash = `${baseFor(run)}/live/${id}`;
   });
   return (
     <div className="page narrow request-details" lang={lang}>
@@ -206,15 +209,16 @@ function Rings({ r, t }: { r: RequestDetail; t: typeof FAMILY.en }) {
   );
 }
 
-export function Live({ run, id }: { run: string; id: string }) {
-  const { data: r, error, reload } = useData<RequestDetail>(`/runs/${run}/requests/${id}`, 2000);
+export function Live({ run, id, staff = false }: { run: string; id: string; staff?: boolean }) {
+  const path = `${staff ? `/runs/${run}` : familyPath(run)}/requests/${id}`;
+  const { data: r, error, reload } = useData<RequestDetail>(path, 2000);
   const cancel = useAction();
   const { lang, donor } = useLang();
   const t = FAMILY[lang];
   if (!r) return <Loading error={error} lang={lang} />;
 
   const coming = r.coming.filter((c) => !c.outcome || c.outcome === "donated");
-  const base = `#/d/${run}`;
+  const base = baseFor(run);
   const title = t.title(r.status, { hospital: r.hospital.name, accepted: r.accepted, target: r.target });
   const active = !["closed", "cancelled", "from_stock"].includes(r.status);
 
@@ -232,13 +236,13 @@ export function Live({ run, id }: { run: string; id: string }) {
 
         {r.status === "waiting" && <>
           <p className="lead">{t.noContact}</p>
-          <a className="btn main" href={`${base}/hospital/${r.id}`}>{r.staffOnly ? t.staffCheck : t.nextConfirm}</a>
+          {!workspace(run) && <a className="btn main" href={`${base}/hospital/${r.id}`}>{r.staffOnly ? t.staffCheck : t.nextConfirm}</a>}
         </>}
         {r.status === "asking" && <div className="next-step">
           <p><b>{r.counts.waiting ? t.waitingFor(r.counts.waiting) : t.finding}</b><br />
             {r.nextCheckAt && <Countdown to={r.nextCheckAt} say={t.askMore} />}</p>
-          {r.waitSeconds < 300 && <p className="quiet">{t.demoWait(r.waitSeconds)}</p>}
-          {r.canManage && <a className="btn main" href={`${base}/donors`}>{t.nextDonors}</a>}
+          {!workspace(run) && r.waitSeconds < 300 && <p className="quiet">{t.demoWait(r.waitSeconds)}</p>}
+          {!workspace(run) && r.canManage && <a className="btn main" href={`${base}/donors`}>{t.nextDonors}</a>}
         </div>}
         {r.rare && !["closed", "cancelled", "from_stock"].includes(r.status) && <p className="note strong">{t.rare}</p>}
         {r.status === "stock" && <>
@@ -279,10 +283,10 @@ export function Live({ run, id }: { run: string; id: string }) {
           {r.canManage && r.counts.asked > 0 && <a className="link" href={`${base}/list/${r.id}`}>{t.skipped}</a>}
         </section>
 
-        {active && !r.canManage && <p className="note">{t.toCancel(r.hospital.name, r.hospital.phone)}</p>}
-        {active && r.canManage && <button className="btn" disabled={cancel.busy}
+        {active && !r.canManage && !r.own && <p className="note">{t.toCancel(r.hospital.name, r.hospital.phone)}</p>}
+        {active && (r.canManage || r.own) && <button className="btn" disabled={cancel.busy}
           onClick={() => confirm(t.cancelSure(plain(r.group))) &&
-            cancel.run(async () => { await call(`/runs/${run}/requests/${id}/cancel`, {}); reload(); })}>
+            cancel.run(async () => { await call(`${path}/cancel`, {}); reload(); })}>
           {t.cancel}</button>}
         <ErrorNote>{cancel.error && donor.error(cancel.error)}</ErrorNote>
       </div>

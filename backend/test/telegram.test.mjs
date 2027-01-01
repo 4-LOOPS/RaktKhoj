@@ -246,7 +246,7 @@ test("Connect Telegram: one chat speaks for one donor", async () => {
 });
 
 test("in the public demo, only a donor who connected their own Telegram gets a real message", async () => {
-  const { service, sent } = await team();
+  const { service, sent, store } = await team();
   const telegram = createTelegram({ service, store: memoryStore(), webUrl: "https://web.test" });
   const { run } = await service.createDemo();
   const join = (name) => service.join(run, { name, group: "B-", sex: "F", birthYear: 1995, km: 2, maxKm: 25, weightOk: true, consent: true });
@@ -260,6 +260,13 @@ test("in the public demo, only a donor who connected their own Telegram gets a r
   await service.confirmRequest(run, id);
   await service.ask({ run, requestId: id, wave: 1, starts: 1 });
   assert.deepEqual(sent.map((m) => [m.chat, m.name]), [["601", "Tara"]], "no team chat, no invented donor, nobody who did not connect");
+  // Mina was asked only on the website, and the record says so instead of "sent".
+  const rows = await store.list(`RUN#${run}`);
+  const via = Object.fromEntries(rows.filter((r) => r.sk.startsWith(`ALERT#${id}#`)).map((r) => [r.name, r.delivery]));
+  assert.equal(via.Tara, "telegram-sent");
+  assert.equal(via.Mina, "dashboard");
+  const v = await service.getRequest(run, id);
+  assert.ok(v.events.some((e) => /only on the website/.test(e.text)), "staff can see who was not told outside the website");
 });
 
 test("if a request is cancelled, connected donors are told once, in the right words", async () => {

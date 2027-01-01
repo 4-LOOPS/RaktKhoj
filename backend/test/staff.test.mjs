@@ -122,9 +122,17 @@ test("a protected run keeps Blood Bridge and results for its own staff, and staf
   assert.ok(messages.length && !messages.some((m) => m.name === "Tara"));
 });
 
-test("the public demo needs no sign-in", async () => {
+test("the public demo: families and donors need no sign-in, the hospital's work does", async () => {
   const { go, base, req } = await setup();
   assert.equal((await go("GET", base)).body.staffOnly, false);
-  assert.equal((await go("GET", `${base}/donors`)).status, 200);
-  assert.equal((await go("POST", `${req}/confirm`)).status, 200);
+  assert.equal((await go("GET", `${base}/inbox`)).status, 200);
+  for (const [method, path] of [["GET", `${base}/donors`], ["GET", `${base}/results`], ["POST", `${req}/confirm`], ["POST", `${req}/arrivals`]]) {
+    assert.equal((await go(method, path)).status, 401, path);
+  }
+  // Its people are invented, so any staff account may act for any hospital here.
+  assert.equal((await go("GET", `${base}/donors`, NONE)).status, 200);
+  assert.equal((await go("POST", `${req}/confirm`, LAKESIDE)).status, 200);
+  // A family can still cancel its own request.
+  const { body: { id } } = await go("POST", `${base}/requests`, null, { group: "O+", units: 1, hospitalId: "city", hours: 24 });
+  assert.equal((await go("POST", `${base}/requests/${id}/cancel`)).status, 200);
 });

@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { rememberProfile, workspace } from "./roles";
+import { PushSettings } from "./push";
 import { call, newKey, useAction, useData, type Group, type Me, type Overview } from "./api";
 import { JOIN } from "./join-text";
 import { Masthead, Blood, ErrorNote, Loading, dateIn, day, plain, useLang, useStep } from "./ui";
@@ -46,6 +48,7 @@ export function Join({ run }: { run: string }) {
     const { code } = await call<{ code: string }>(`/runs/${run}/join`, {
       name, group: bombay && (group === "O+" || group === "O-") ? (group === "O+" ? "Oh+" : "Oh-") : group, sex, birthYear: Number(born), lastDonation: last === "date" ? date : null, km, maxKm, weightOk, regular, consent, key,
     });
+    rememberProfile(run, code);
     location.hash = `/me/${code}`;
   });
   return (
@@ -54,7 +57,9 @@ export function Join({ run }: { run: string }) {
         <h1>{t.title}</h1>
         <p className="lead">{t.lead}</p>
       </Masthead>
-      <p className="note"><b>{t.demo}</b></p>
+      <p className="note"><b>{workspace(run)
+        ? lang === "hi" ? "नमूना डेटा के लिए काल्पनिक नाम लिखें। प्रोफ़ाइल का निजी लिंक सुरक्षित रखें।" : "Use a made-up name. Save your private profile link to return during this session."
+        : t.demo}</b></p>
       <form className="registration" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {/* Columns on a wide screen, in the same reading order as on a phone. */}
         <div className="columns"><div>
@@ -103,7 +108,10 @@ export function MyPage({ code }: { code: string }) {
   const act = useAction();
   useStep(gone ? "gone" : me && `${me.paused} ${me.turns.map((x) => x.date).join()}`);
   const run = code.split("~")[0];
-  const back = <a className="btn" href={`#/d/${run}`}>{t.back}</a>;
+  useEffect(() => {
+    if (me && !gone) rememberProfile(run, code);
+  }, [me, gone, run, code]);
+  const back = !workspace(run) && <a className="btn" href={`#/d/${run}`}>{t.back}</a>;
   if (gone) return <div className="page narrow" lang={lang}><Masthead><h1 role="status">{t.gone}</h1></Masthead><p className="lead">{t.goneMore}</p>{back}</div>;
   if (!me) return <Loading error={error} lang={lang} />;
   const change = (sub: string, body: object) => act.run(async () => { await call(path + sub, body); reload(); });
@@ -112,16 +120,27 @@ export function MyPage({ code }: { code: string }) {
       <Masthead>
         <h1>{t.hello(me.name)}</h1>
       </Masthead>
-      <p className="lead" role="status">{me.paused ? t.paused : me.restUntil ? t.resting(day(me.restUntil, locale)) : me.reason?.code === "bridge" ? t.saved : me.reason ? t.other : t.ready}</p>
+      <p className="lead" role="status">{me.paused ? t.paused : me.restUntil ? t.resting(day(me.restUntil, locale))
+        : workspace(run) && me.messages.length ? (me.messages.some(m => !m.said)
+          ? lang === "hi" ? "आपके लिए एक नया अनुरोध है।" : "You have a request to answer."
+          : t.saidYes)
+        : me.reason?.code === "bridge" ? t.saved : me.reason ? t.other : t.ready}</p>
       {me.reminder && <p className="note">{reminder(day(me.reminder.on, locale), me.reminder.sent, me.reminder.telegram)}</p>}
       <section>
         <h2>{t.messages}</h2>
         {!me.messages.length && <p className="quiet">{t.noMessages}</p>}
         {me.messages.map((m) => (
-          <a key={m.code} className="card" href={`#/a/${m.code}`}>
+          <a key={m.code} className="card" href={`#/a/${m.code}${workspace(run) && !m.said ? "/chat" : ""}`}>
             <strong><Blood group={m.group} /></strong><span><b>{t.asks(plain(m.group), m.hospital)}</b><br />{m.said ? t.saidYes : t.answer}</span></a>
         ))}
       </section>
+      {me.history && <section>
+        <h2>{lang === "hi" ? "रक्तदान का इतिहास" : "Donation history"}</h2>
+        {!me.history.length && <p className="quiet">{lang === "hi" ? "अभी तक कोई रक्तदान दर्ज नहीं है।" : "No donations recorded yet."}</p>}
+        {me.history.map(m => <a key={m.code} className="card" href={`#/a/${m.code}/certificate`}>
+          <span><b>{m.hospital}</b><br />{day(m.date, locale)} · {lang === "hi" ? "प्रमाणपत्र देखें" : "View certificate"}</span>
+        </a>)}
+      </section>}
       {me.regular && <section>
         <h2>{t.turns}</h2>
         {!me.turns.length && <p className="quiet">{t.noTurns}</p>}
@@ -132,6 +151,7 @@ export function MyPage({ code }: { code: string }) {
           </div>
         ))}
       </section>}
+      {me.pushAvailable && <PushSettings key={path} path={path} device={me.pushDevice} reload={reload} />}
       {me.telegram && <section>
         <h2>Telegram</h2>
         <p role="status">{me.telegram === "on" ? <b>{t.connected}</b> : t.connectHelp}</p>
@@ -146,7 +166,7 @@ export function MyPage({ code }: { code: string }) {
         <Choose title={t.travel} name="maxKm" value={me.maxKm} onChange={(maxKm) => change("", { maxKm })} options={[5, 10, 25, 50].map((n) => [n, t.within(n)] as const)} />
         <button className="btn" disabled={act.busy} onClick={() => change("", { paused: !me.paused })}>{me.paused ? t.resume : t.pause}</button>
         <button className="btn danger" disabled={act.busy} onClick={() => confirm(t.removeSure) &&
-          act.run(async () => { await call(`${path}/delete`, {}); setGone(true); })}>{t.remove}</button>
+          act.run(async () => { await call(`${path}/delete`, {}); rememberProfile(run, null); setGone(true); })}>{t.remove}</button>
         <ErrorNote>{act.error && t.error(act.error)}</ErrorNote>
         <p className="quiet">{t.keep}</p>
         {back}

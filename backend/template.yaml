@@ -32,11 +32,23 @@ Parameters:
     Default: ""
     NoEcho: true
     Description: Secret sent to n8n in the x-rakt-key header.
+  TwilioSandboxDonors:
+    Type: String
+    Default: ""
+    Description: Optional colon-separated team demo donor IDs. Phone numbers stay in n8n.
   TelegramBot:
     Type: String
     Default: ""
     AllowedPattern: "^\\w{0,32}$"
     Description: Optional username of the Telegram bot, without @. Lets donors in a team demo connect their own chat.
+
+  LiveOutreach:
+    Type: String
+    Default: "off"
+    AllowedValues: ["off", "inbox", "on"]
+    Description: >-
+      Live mode donor outreach. off: nobody is matched or told. inbox: matched donors see requests on their own page only.
+      on: also Web Push and Telegram. Keep off until hospitals, consent, security and operations are ready.
 
 Conditions:
   HasWeb: !Not [!Equals [!Ref WebUrl, ""]]
@@ -56,6 +68,7 @@ Globals:
         WEB_URL: !Ref WebUrl
         TEAM_KEY: !Ref TeamKey
         WAIT_SECONDS: !Ref WaitSeconds
+        LIVE_OUTREACH: !Ref LiveOutreach
 
 Resources:
   Table:
@@ -65,9 +78,18 @@ Resources:
       AttributeDefinitions:
         - { AttributeName: pk, AttributeType: S }
         - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gpk, AttributeType: S }
       KeySchema:
         - { AttributeName: pk, KeyType: HASH }
         - { AttributeName: sk, KeyType: RANGE }
+      # Live donors by map cell, so matching reads only nearby donors. Only rows with gpk are in it.
+      GlobalSecondaryIndexes:
+        - IndexName: geo
+          KeySchema:
+            - { AttributeName: gpk, KeyType: HASH }
+            - { AttributeName: sk, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      # No point-in-time backups: they are not free. See docs/live-mode-plan.md, "Backups".
       TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
 
   Topic:
@@ -85,7 +107,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins: ["*"]
         AllowMethods: [GET, POST]
-        AllowHeaders: [content-type, authorization]
+        AllowHeaders: [content-type, authorization, x-family-key]
       Auth:
         Authorizers:
           Staff:
@@ -94,6 +116,12 @@ Resources:
             JwtConfiguration:
               issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${StaffPool}"
               audience: [!Ref StaffClient]
+          Donor:
+            IdentitySource: $request.header.Authorization
+            AuthorizationScopes: [openid]
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${DonorPool}"
+              audience: [!Ref DonorClient]
 
   # Hospital staff accounts. Only the team can add people. Each person is put in their hospital's group.
   StaffPool:
@@ -131,6 +159,42 @@ Resources:
       IdTokenValidity: 60
       TokenValidityUnits: { AccessToken: minutes, IdToken: minutes }
 
+  # Live mode donors: anyone can make an account with their email. Cognito sends the code itself (free, 50 emails a day).
+  DonorPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolTier: LITE
+      MfaConfiguration: OPTIONAL
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
+      AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
+      Policies: { PasswordPolicy: { MinimumLength: 10 } }
+
+  DonorDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref DonorPool
+      Domain: !Join ["-", [rakt-donors, !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+
+  DonorClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref DonorPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      CallbackURLs: [!If [HasWeb, !Sub "${WebUrl}/", "http://localhost:5173/"]]
+      LogoutURLs: [!If [HasWeb, !Sub "${WebUrl}/", "http://localhost:5173/"]]
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits: { AccessToken: minutes, IdToken: minutes, RefreshToken: days }
+
   # Group names match the hospital ids in src/domain.mjs.
   CityStaff:
     Type: AWS::Cognito::UserPoolGroup
@@ -149,6 +213,7 @@ Resources:
           WORKFLOW: !Ref Workflow
           N8N_URL: !Ref N8nUrl
           N8N_KEY: !Ref N8nKey
+          TWILIO_SANDBOX_DONORS: !Ref TwilioSandboxDonors
           TELEGRAM_BOT: !Ref TelegramBot
           REMINDERS: !Ref Reminders
           REMINDER_ARN: !GetAtt ReminderFunction.Arn
@@ -170,15 +235,24 @@ Resources:
         # The same actions for signed-in staff. API Gateway checks the sign-in first.
         StaffGet: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: "/staff/{proxy+}", Auth: { Authorizer: Staff } } }
         StaffPost: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: "/staff/{proxy+}", Auth: { Authorizer: Staff } } }
+        # Live mode donors, checked against the donor pool.
+        DonorGet: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: "/donor/{proxy+}", Auth: { Authorizer: Donor } } }
+        DonorPost: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: "/donor/{proxy+}", Auth: { Authorizer: Donor } } }
 
   AskFunction:
     Type: AWS::Serverless::Function
     Properties:
       Handler: lambda.ask
+      # Up to ten joined donors, each with a bounded push attempt and Telegram fallback.
+      Timeout: 150
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
         - SNSPublishMessagePolicy: { TopicName: !GetAtt Topic.TopicName }
-      Environment: { Variables: { N8N_URL: !Ref N8nUrl, N8N_KEY: !Ref N8nKey } }
+      Environment:
+        Variables:
+          N8N_URL: !Ref N8nUrl
+          N8N_KEY: !Ref N8nKey
+          TWILIO_SANDBOX_DONORS: !Ref TwilioSandboxDonors
 
   CheckFunction:
     Type: AWS::Serverless::Function
@@ -235,6 +309,10 @@ Outputs:
     Value: !Sub "https://${StaffDomain}.auth.${AWS::Region}.amazoncognito.com"
   SignInClient:
     Value: !Ref StaffClient
+  DonorSignInUrl:
+    Value: !Sub "https://${DonorDomain}.auth.${AWS::Region}.amazoncognito.com"
+  DonorClient:
+    Value: !Ref DonorClient
   StaffPoolId:
     Value: !Ref StaffPool
   ApiUrl:

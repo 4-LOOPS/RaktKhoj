@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { forget, token } from "./signin";
+import { donorAccount, forget, token } from "./signin";
 
 /** "Oh" is the rare Bombay group. Only the hospital can mark a request as Bombay; donors can say they have it. */
 export type Group = "O+" | "O-" | "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "Oh+" | "Oh-";
@@ -19,6 +19,7 @@ export interface Spot { km: number; direction: number }
 export interface Coming extends Spot { donorId: string; name: string | null; group: Group; outcome: "donated" | "no-show" | "withdrew" | null; onWay: boolean;
   levels?: { haemoglobin?: number; platelets?: number; wbc?: number } | null; certificate?: boolean; groupUnsure?: boolean }
 export interface RequestDetail extends RequestSummary {
+  own?: boolean;
   coming: Coming[]; waiting: Spot[]; events: { at: string; text: string; kind: "info" | "good" | "stop" }[];
   staffOnly: boolean; canManage: boolean; stock: StockCentre[];
 }
@@ -47,6 +48,8 @@ export interface DonorRow {
 export interface DonorList { group: Group | null; donors: DonorRow[] }
 
 export interface Me {
+  pushAvailable?: boolean; pushDevice?: string | null;
+  history?: { code: string; hospital: string; date: string }[];
   run: string; name: string; group: Group; maxKm: number; paused: boolean; regular: boolean; telegram: "on" | "off" | null;
   reason: { code: string; text: string } | null; restUntil: string | null; reminder: Reminder | null;
   messages: { code: string; group: Group; hospital: string; said: "yes" | null }[];
@@ -94,15 +97,24 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   // A form is never sent later by itself: a request sent hours late could ask donors for a need that has ended.
   if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error(body === undefined ? OFFLINE_LOAD : OFFLINE);
   // Signed-in staff use the same addresses with /staff in front, where the sign-in is checked.
-  const pass = path.startsWith("/runs/") ? token() : null;
+  // Live mode: /staff/live paths carry the staff sign-in, /donor paths the donor's.
+  const donorPath = path.startsWith("/donor/");
+  const pass = path.startsWith("/runs/") || path.startsWith("/staff/") ? token() : donorPath ? donorAccount.token() : null;
+  const prefix = path.startsWith("/runs/") && pass ? "/staff" : "";
   const headers: Record<string, string> = {};
+  if (path.startsWith("/family/")) {
+    const slot = "rakt-family-" + path.split("/")[2];
+    const key = sessionStorage.getItem(slot) || newKey();
+    sessionStorage.setItem(slot, key);
+    headers["x-family-key"] = key;
+  }
   if (pass) headers.authorization = `Bearer ${pass}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), WAIT_MS);
   try {
-    res = await fetch(BASE + (pass ? "/staff" : "") + path, {
+    res = await fetch(BASE + prefix + path, {
       headers, signal: stop.signal, ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
     });
   } catch {
@@ -113,8 +125,8 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   }
   const data = await res.json().catch(() => null);
   clearTimeout(timer);
-  if (res.status === 401 && pass) {
-    forget();
+  if (res.status === 401 && (pass || donorPath)) {
+    if (donorPath) donorAccount.forget(); else forget();
     throw new ApiError(401, "Your sign-in has ended. Please sign in again.");
   }
   if (!res.ok || data === null) throw new ApiError(res.status, data?.error ?? "Something went wrong. Please try again.");

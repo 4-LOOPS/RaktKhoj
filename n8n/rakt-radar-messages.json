@@ -100,9 +100,133 @@
         "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: 'PUT_YOUR_WHATSAPP_NUMBER_HERE', type: 'template', template: { name: 'rakt_radar_request', language: { code: 'en' }, components: [{ type: 'body', parameters: [$json.body.name, $json.body.group, String($json.body.km), $json.body.hospital, $json.body.neededBy, $json.body.link].map((text) => ({ type: 'text', text })) }] } }) }}",
         "options": {}
       }
+    },
+    {
+      "id": "227ec136-d1ad-4c11-8790-82f409785901",
+      "name": "Sandbox alert from Rakt Radar",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        0,
+        520
+      ],
+      "typeVersion": 2,
+      "webhookId": "227ec136-d1ad-4c11-8790-82f409785900",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rakt-radar-twilio",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "227ec136-d1ad-4c11-8790-82f409785902",
+      "name": "Resolve sandbox recipient",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        280,
+        520
+      ],
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const { recipient, text } = $input.first().json.body;\nconst phones = JSON.parse($vars.RAKT_SANDBOX_PHONES || '{}');\nconst numbers = Object.values(phones);\nif (!Object.hasOwn(phones, recipient) || numbers.some(n => typeof n !== 'string' || !/^\\+[1-9]\\d{7,14}$/.test(n)) || new Set(numbers).size !== numbers.length) {\n  throw new Error('Missing or invalid sandbox recipient mapping');\n}\nif (typeof text !== 'string' || !text.startsWith('Rakt Radar DEMO') || text.length > 1600) throw new Error('Invalid sandbox message');\nreturn [{ json: { to: 'whatsapp:' + phones[recipient], text } }];"
+      }
+    },
+    {
+      "id": "227ec136-d1ad-4c11-8790-82f409785903",
+      "name": "Twilio WhatsApp Sandbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        560,
+        520
+      ],
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/PUT_YOUR_ACCOUNT_SID_HERE/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "whatsapp:+14155238886"
+            },
+            {
+              "name": "To",
+              "value": "={{ $json.to }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $json.text }}"
+            },
+            {
+              "name": "ValidityPeriod",
+              "value": "60"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "227ec136-d1ad-4c11-8790-82f409785904",
+      "name": "Confirm Twilio acceptance",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        520
+      ],
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const message = $input.first().json;\nif (!/^SM[0-9a-f]{32}$/i.test(message.sid) || !['accepted','queued','sending','sent','delivered','read'].includes(message.status) || message.error_code != null) {\n  throw new Error('Twilio did not accept the sandbox alert');\n}\nreturn [{ json: { accepted: true } }];"
+      }
     }
   ],
   "connections": {
+    "Sandbox alert from Rakt Radar": {
+      "main": [
+        [
+          {
+            "node": "Resolve sandbox recipient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve sandbox recipient": {
+      "main": [
+        [
+          {
+            "node": "Twilio WhatsApp Sandbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio WhatsApp Sandbox": {
+      "main": [
+        [
+          {
+            "node": "Confirm Twilio acceptance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Message from Rakt Radar": {
       "main": [
         [

@@ -4,13 +4,14 @@ const en = {
   // The top of every page
   sampleData: "Sample data",
   signOut: "Sign out",
+  staffSignIn: "Hospital sign in",
   viewAs: "View the demo as",
   tabs: { ask: "Family", hospital: "Hospital", donors: "Donors" },
   loading: "Loading…",
   notOpened: "We could not open this",
   toStart: "Go to the start",
   // The first page
-  title: "Find a blood donor",
+  title: "Find blood when",
   network: "Blood donor network",
   how: "How it works",
   faq: "FAQs",
@@ -22,17 +23,17 @@ const en = {
     "Open Donors to answer a sample message. If too few people say yes, the search expands to the next group farther away."
   ],
   questions: [
-    ["Can I use this for a real request?", "No. This is a demonstration. The hospitals and blood banks are real places, but their stock and phone numbers are samples, and every donor is invented. For a real request, contact your hospital or blood centre."],
+    ["Can I use this for a real request?", "Find Blood Now shows real hospitals and blood banks, with stock only when the blood bank's own staff entered it. A request can be sent only to a hospital that has joined Rakt Radar, and its staff check it first. Always call the hospital or blood bank too. Demo Mode is separate: there, the stock and every donor are invented."],
     ["Who receives a request?", "After the hospital confirms, Rakt Radar asks a few nearby donors at a time. It stops asking once enough donors agree."],
-    ["Do I need an account?", "No. In the public demo you can switch between the family, hospital and donors on one device."]
+    ["Do I need an account?", "Not as a family. Donors make an account once with their email, so they stay on the list on any device. Demo Mode needs no account."]
   ],
-  nearby: "nearby.",
+  nearby: "every second matters.",
   process: ["A family requests blood", "The hospital confirms", "Nearby donors respond"],
-  lead: "Once a hospital confirms a request, Rakt Radar reaches out to nearby donors in small groups until enough say yes.",
+  lead: "Discover nearby blood centres and connect with available volunteer donors through verified blood requests.",
   ready: "Getting ready…",
   tryDemo: "Try the demo",
   goOn: "Continue my last demo",
-  invented: "No sign-up. Real hospitals, invented people and stock. No real messages.",
+  invented: "Emergency search needs no sign-up. Demo Mode is separate and uses invented donors and stock.",
   chooseCity: "Choose a city",
   findCity: "Find your city",
   cityCount: (cities: number, states: number) => `${cities} ${cities === 1 ? "city" : "cities"} in ${states === 1 ? "1 state or union territory" : `${states} states and union territories`}`,
@@ -75,12 +76,13 @@ const en = {
 const hi: typeof en = {
   sampleData: "नमूना जानकारी",
   signOut: "साइन आउट",
+  staffSignIn: "अस्पताल साइन इन",
   viewAs: "डेमो किसकी तरफ़ से देखें",
   tabs: { ask: "परिवार", hospital: "अस्पताल", donors: "रक्तदाता" },
   loading: "खुल रहा है…",
   notOpened: "यह पेज नहीं खुल सका",
   toStart: "पहले पेज पर जाएँ",
-  title: "पास का रक्तदाता",
+  title: "हर पल कीमती है,",
   network: "रक्तदाता नेटवर्क",
   how: "यह कैसे काम करता है",
   faq: "सवाल और जवाब",
@@ -92,17 +94,17 @@ const hi: typeof en = {
     "रक्तदाता की भूमिका में नमूना संदेश का जवाब दें। ज़रूरत पूरी न होने पर थोड़ा और दूर के लोगों से पूछा जाता है।"
   ],
   questions: [
-    ["क्या यहाँ असली अनुरोध भेज सकते हैं?", "नहीं। यह केवल डेमो है। अस्पताल और ब्लड बैंक असली जगहें हैं, लेकिन उनका स्टॉक और फ़ोन नंबर नमूना हैं, और हर रक्तदाता काल्पनिक है। असली ज़रूरत के लिए अपने अस्पताल या रक्त केंद्र से संपर्क करें।"],
+    ["क्या यहाँ असली अनुरोध भेज सकते हैं?", "\"अभी खून खोजें\" में असली अस्पताल और ब्लड बैंक दिखते हैं; स्टॉक केवल तब, जब ब्लड बैंक के अपने स्टाफ़ ने डाला हो। अनुरोध केवल रक्त रडार से जुड़े अस्पताल को भेजा जा सकता है, और वहाँ का स्टाफ़ पहले उसे जाँचता है। अस्पताल या ब्लड बैंक को फ़ोन भी ज़रूर करें। डेमो मोड अलग है: उसमें स्टॉक और हर रक्तदाता काल्पनिक है।"],
     ["अनुरोध किसे मिलता है?", "अस्पताल की पुष्टि के बाद एक बार में पास के कुछ ही रक्तदाताओं से पूछा जाता है। काफ़ी लोगों की हाँ मिलते ही खोज रुक जाती है।"],
-    ["क्या खाता बनाना ज़रूरी है?", "नहीं। डेमो में एक ही डिवाइस पर परिवार, अस्पताल और रक्तदाता की भूमिका बदल सकते हैं।"]
+    ["क्या खाता बनाना ज़रूरी है?", "परिवार के लिए नहीं। रक्तदाता एक बार ईमेल से खाता बनाते हैं, ताकि वे किसी भी डिवाइस पर सूची में बने रहें। डेमो में खाते की ज़रूरत नहीं।"]
   ],
-  nearby: "ढूँढें",
+  nearby: "तुरंत खून खोजें।",
   process: ["परिवार रक्त माँगता है", "अस्पताल पुष्टि करता है", "पास के रक्तदाता जवाब देते हैं"],
-  lead: "अस्पताल ज़रूरत की पुष्टि करता है। हम एक बार में कुछ ही सही रक्तदाताओं से पूछते हैं, और काफ़ी लोगों के हाँ कहते ही रुक जाते हैं।",
+  lead: "पास के ब्लड सेंटर खोजें और पुष्टि किए गए अनुरोधों के ज़रिए उपलब्ध स्वयंसेवी रक्तदाताओं से जुड़ें।",
   ready: "तैयार हो रहा है…",
   tryDemo: "डेमो देखें",
   goOn: "पिछला डेमो जारी रखें",
-  invented: "साइन अप की ज़रूरत नहीं। अस्पताल असली हैं, लोग और स्टॉक काल्पनिक हैं। किसी को कोई संदेश नहीं भेजा जाता।",
+  invented: "आपातकालीन खोज के लिए साइन अप की ज़रूरत नहीं। डेमो मोड अलग है और उसमें काल्पनिक डोनर और स्टॉक हैं।",
   chooseCity: "शहर चुनें",
   findCity: "अपना शहर खोजें",
   cityCount: (cities: number, states: number) => `${states === 1 ? "1 राज्य या केंद्र शासित प्रदेश" : `${states} राज्यों और केंद्र शासित प्रदेशों`} में ${cities} शहर`,

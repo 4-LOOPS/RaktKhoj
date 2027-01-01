@@ -49,6 +49,7 @@ export function Start() {
   const { lang, donor } = useLang();
   const t = START[lang];
   const last = remembered();
+  const team = location.hash.startsWith("#/team/");
   const [cities, setCities] = useState<City[] | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (cities) heading.current?.focus(); }, [cities]); // the list replaces the button, so focus moves to it
@@ -74,6 +75,7 @@ export function Start() {
           {cities ? (
             <section className="cities" aria-labelledby="choose-city">
               <h2 id="choose-city" tabIndex={-1} ref={heading}>{t.chooseCity}</h2>
+              {last && !team && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
               <CityPicker cities={cities} lang={lang} busy={busy} onChoose={start} />
               <p className="quiet">{t.cityHelp} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>
               <button className="link" onClick={() => setCities(null)} disabled={busy}>{t.back}</button>
@@ -81,13 +83,23 @@ export function Start() {
             </section>
           ) : (
           <div className="actions">
-            <button className="btn main" onClick={choose} disabled={busy}>
-              {busy ? t.ready : t.tryDemo}
+            {!team && <a className="btn main" href="#/find">
+              {lang === "hi" ? "अभी खून खोजें" : "Find Blood Now"}
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-            </button>
-            {last && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
+            </a>}
+            {!team && <a className="btn" href="#/donor">{lang === "hi" ? "रक्तदाता बनें" : "Become a Donor"}</a>}
+            {team && <button className="btn main" onClick={choose} disabled={busy}>{busy ? t.ready : t.tryDemo}</button>}
+            {last && team && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
           </div>
           )}
+          {!cities && !team && <nav className="quick-links" aria-label={lang === "hi" ? "और विकल्प" : "More options"}>
+            <a href="#/track">{lang === "hi" ? "अनुरोध ट्रैक करें" : "Track Request"}</a>
+            <a href="#/blood-banks">{lang === "hi" ? "ब्लड बैंक" : "Blood Banks"}</a>
+            <a href="#/hospital-desk">{lang === "hi" ? "अस्पताल लॉगिन" : "Hospital Login"}</a>
+            <a href="#/donor">{lang === "hi" ? "डोनर लॉगिन" : "Donor Login"}</a>
+            <button className="link" onClick={choose} disabled={busy}>{busy ? t.ready : lang === "hi" ? "डेमो मोड" : "Demo Mode"}</button>
+            <a href="#/dashboards">{lang === "hi" ? "डेमो डैशबोर्ड" : "Demo dashboards"}</a>
+          </nav>}
           <ErrorNote>{error && donor.error(error)}</ErrorNote>
           <p className="quiet">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg>
@@ -122,6 +134,49 @@ export function Start() {
       </section>
     </div>
   );
+}
+
+export function Dashboards() {
+  const { lang } = useLang();
+  const hi = lang === "hi";
+  const roles = [
+    ["family", "ask", hi ? "परिवार" : "Family", hi ? "खून माँगें और अपने अनुरोध देखें" : "Request blood and track your requests"],
+    ["hospital", "hospital", hi ? "अस्पताल" : "Hospital", hi ? "स्टाफ़ साइन इन और अनुरोधों की जाँच" : "Sign in to review requests and record donations"],
+    ["phone", "donor", hi ? "रक्तदाता" : "Donor", hi ? "जुड़ें, संदेश और रक्तदान देखें" : "Register, answer invitations and view your donations"],
+  ] as const;
+  return <div className="page hub" lang={lang}>
+    <Masthead>
+      <h1>{hi ? "अपना डैशबोर्ड चुनें" : "Choose your dashboard"}</h1>
+      <p className="lead">{hi ? "एक शहर के लोग एक ही सत्र में काम करते हैं। सत्र 24 घंटे चलता है। केवल नमूना डेटा इस्तेमाल करें।" : "Choose the same city to work together. Each city session lasts 24 hours. Use sample details only."}</p>
+    </Masthead>
+    <ol className="steps">{roles.map(([icon, role, label, description]) =>
+      <li key={role}><a href={`#/choose/${role}`}>
+        <Illustration kind={icon} />
+        <span className="role-copy"><b>{label}</b>{description}</span>
+      </a></li>)}</ol>
+    <a className="link" href="#/">{hi ? "होम पर लौटें" : "Back to home"}</a>
+  </div>;
+}
+
+export function ChooseCity({ role }: { role: string }) {
+  const { lang } = useLang();
+  const t = START[lang];
+  const { data, error } = useData<{ cities: City[] }>("/cities");
+  const open = useAction();
+  if (!data) return <Loading error={error} lang={lang} />;
+  return <div className="page narrow cities" lang={lang}>
+    <Masthead>
+      <a className="link" href="#/dashboards">{t.back}</a>
+      <h1>{t.chooseCity}</h1>
+      <p className="quiet">{t.tabs[role === "donor" ? "donors" : role === "hospital" ? "hospital" : "ask"]} · {t.sampleData}</p>
+    </Masthead>
+    <ErrorNote>{open.error}</ErrorNote>
+    <CityPicker cities={data.cities} lang={lang} busy={open.busy} onChoose={city => open.run(async () => {
+      const { run } = await call<{ run: string }>("/workspace", { city });
+      location.hash = `/roles/${run}/${role}`;
+    })} />
+    <p className="quiet"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>
+  </div>;
 }
 
 export function Hub({ run }: { run: string }) {

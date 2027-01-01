@@ -1,6 +1,6 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
-  BatchWriteCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, TransactWriteCommand,
+  BatchWriteCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, QueryCommand, TransactWriteCommand,
 } from "@aws-sdk/lib-dynamodb";
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,6 +61,23 @@ export function dynamoStore(TableName, config = {}) {
     },
     async get(pk, sk) {
       return (await db.send(new GetCommand({ TableName, Key: { pk, sk }, ConsistentRead: true }))).Item;
+    },
+    /** Rows whose `gpk` equals this value, from the "geo" index. An index read may lag a write by a moment. */
+    async byIndex(gpk) {
+      const items = [];
+      let ExclusiveStartKey;
+      do {
+        const page = await db.send(new QueryCommand({
+          TableName, IndexName: "geo", ExclusiveStartKey,
+          KeyConditionExpression: "gpk = :g", ExpressionAttributeValues: { ":g": gpk },
+        }));
+        items.push(...page.Items);
+        ExclusiveStartKey = page.LastEvaluatedKey;
+      } while (ExclusiveStartKey);
+      return items;
+    },
+    async remove(pk, sk) {
+      await db.send(new DeleteCommand({ TableName, Key: { pk, sk } }));
     },
     async putMany(items) {
       for (let i = 0; i < items.length; i += 25) {

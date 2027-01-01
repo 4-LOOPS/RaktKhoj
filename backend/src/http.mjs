@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { HOSPITALS } from "./domain.mjs";
 import { cityList } from "./places.mjs";
 import { UserError } from "./service.mjs";
+import { LiveError } from "./live.mjs";
 import { readFileSync } from "node:fs";
 import { PAGE, pageKey } from "./simulate.mjs";
 
@@ -17,18 +18,92 @@ function proof(query) {
 export function viewerFrom(claims) {
   if (!claims) return null;
   const groups = String(claims["cognito:groups"] ?? "").split(/[\s,[\]"]+/); // may arrive as "[city lakeside]"
-  return { hospitals: HOSPITALS.map((h) => h.id).filter((id) => groups.includes(id)) };
+  return {
+    hospitals: HOSPITALS.map((h) => h.id).filter((id) => groups.includes(id)),
+    // Live mode: groups named after a real hospital or blood bank, such as "h-way-158038115".
+    places: groups.filter((g) => /^[hb]-(node|way|relation)-\d+$/.test(g)), sub: claims.sub ?? null,
+  };
 }
 
+/** A signed-in donor, from the donor pool's checked claims. */
+const donorFrom = (claims) => claims?.sub ? { donor: String(claims.sub), email: claims.email ?? null } : null;
+
+// Live mode. Family links carry their secret in the body, never in the address.
+const liveRoutes = (l) => [
+  ["GET", "/live/info", () => l.info()],
+  ["GET", "/live/cities", () => l.cities()],
+  ["GET", "/live/places", (_, __, q) => l.nearby(q)],
+  ["GET", "/live/places/search", (_, __, q) => l.searchPlaces(q)],
+  ["GET", "/live/banks", (_, __, q) => l.banksFor(q)],
+  ["POST", "/live/requests", (_, b, __, ___, ____, ip) => l.createRequest(b, { ip })],
+  ["POST", `/live/requests/${ID}/track`, ([id], b) => l.track(id, b.token)],
+  ["POST", `/live/requests/${ID}/share`, ([id], b) => l.shareLink(id, b.token)],
+  ["POST", `/live/requests/${ID}/unshare`, ([id], b) => l.revokeShares(id, b.token)],
+  ["POST", `/live/requests/${ID}/shared`, ([id], b) => l.shared(id, b.share)],
+  ["POST", `/live/requests/${ID}/cancel`, ([id], b) => l.cancel(id, b.token, b)],
+  ["POST", `/live/requests/${ID}/answer`, ([id], b) => l.answerQuestion(id, b.token, b)],
+  ["POST", `/live/requests/${ID}/report`, ([id], b) => l.report(id, b.token, b)],
+  ["POST", `/live/requests/${ID}/message`, ([id], b) => l.familyMessage(id, b.token, b)],
+  // Hospital and blood centre staff, behind /staff.
+  ["GET", "/live/queue", (_, __, ___, who) => l.queue(who)],
+  ["GET", "/live/mine", (_, __, ___, who) => l.mine(who)],
+  ["GET", `/live/desk/${ID}`, ([id], _, __, who) => l.staffView(who, id)],
+  ["POST", `/live/desk/${ID}/decide`, ([id], b, __, who) => l.decide(who, id, b)],
+  ["POST", `/live/desk/${ID}/stop`, ([id], _, __, who) => l.stopOutreach(who, id)],
+  ["POST", `/live/desk/${ID}/close`, ([id], _, __, who) => l.closeRequest(who, id)],
+  ["POST", `/live/desk/${ID}/donors`, ([id], b, __, who) => l.recordDonor(who, id, b)],
+  ["GET", `/live/stock/${ID}`, ([id], _, __, who) => l.stock(who, id)],
+  ["POST", `/live/stock/${ID}`, ([id], b, __, who) => l.setStock(who, id, b)],
+  ["POST", `/live/stock/${ID}/reserve`, ([id], b, __, who) => l.reserve(who, id, b)],
+].map(([method, path, run]) => ({ method, path: new RegExp(`^${path}$`), run }));
+
+// Signed-in donors, behind /donor. `who` here is the donor.
+const donorRoutes = (l) => [
+  ["GET", "/me", (_, __, ___, who) => l.me(who)],
+  ["POST", "/me", (_, b, __, who) => l.saveProfile(who, b)],
+  ["POST", "/me/availability", (_, b, __, who) => l.setAvailability(who, b)],
+  ["POST", "/me/consent", (_, b, __, who) => l.setConsent(who, b)],
+  ["POST", "/me/donations", (_, b, __, who) => l.addDonation(who, b)],
+  ["GET", "/me/export", (_, __, ___, who) => l.exportData(who)],
+  ["POST", "/me/delete", (_, __, ___, who) => l.deleteAccount(who)],
+  ["POST", "/me/devices", (_, b, __, who) => l.addDevice(who, b)],
+  ["POST", "/me/devices/test", (_, __, ___, who) => l.testPush(who)],
+  ["POST", `/me/devices/${ID}/remove`, ([id], _, __, who) => l.removeDevice(who, id)],
+  ["GET", `/requests/${ID}`, ([id], _, __, who) => l.invitation(who, id)],
+  ["POST", `/requests/${ID}/shown`, ([id], _, __, who) => l.shown(who, id)],
+  ["POST", `/requests/${ID}/respond`, ([id], b, __, who) => l.respond(who, id, b)],
+  ["POST", `/requests/${ID}/on-way`, ([id], b, __, who) => l.onTheWay(who, id, b)],
+  ["GET", `/requests/${ID}/messages`, ([id], _, __, who) => l.donorMessages(who, id)],
+  ["POST", `/requests/${ID}/messages`, ([id], b, __, who) => l.donorMessage(who, id, b)],
+].map(([method, path, run]) => ({ method, path: new RegExp(`^${path}$`), run }));
+
 // Checks the person before the action. `isRequest`: the second part of the path is a request.
-const staffFirst = (s) => (action, isRequest = true) => async (args, body, query, who) => {
-  await s.checkStaff(args[0], who, isRequest ? args[1] : undefined);
+// `family`: the family may do it too in the public demo, such as cancelling their own request.
+const staffFirst = (s) => (action, isRequest = true, family = false) => async (args, body, query, who) => {
+  await (family ? s.checkStaff : s.checkHospital)(args[0], who, isRequest ? args[1] : undefined);
   return action(args, body);
 };
 
 const MAX_BODY = 10_000; // every real request is far smaller
 const ID = "([^/]+)";
+// A family session grants access only to its requests. Never inherit staff
+// permissions here, even if this browser is also signed in as a hospital.
+function family(headers) {
+  const key = headers["x-family-key"];
+  if (!/^[a-f0-9]{32}$/.test(key ?? "")) throw new UserError(403, "Open your Family dashboard first.");
+  return { hospitals: [], family: createHash("sha256").update(key).digest("hex") };
+}
+const workspaceId = "(w_[\\w-]{16})";
 const routes = (s, staff = staffFirst(s)) => [
+  ["POST", "/workspace", (_, b) => s.workspace(b.city)],
+  ["GET", `/family/${workspaceId}`, ([run], _, __, ___, headers) => s.overview(run, family(headers))],
+  ["POST", `/family/${workspaceId}/requests`, ([run], b, _, __, headers) => s.createRequest(run, b, null, family(headers).family)],
+  ["GET", `/family/${workspaceId}/requests/${ID}`, ([run, id], _, __, ___, headers) => s.getRequest(run, id, family(headers))],
+  ["POST", `/family/${workspaceId}/requests/${ID}/cancel`, async ([run, id], _, __, ___, headers) => {
+    const request = await s.getRequest(run, id, family(headers));
+    if (!request.own) throw new UserError(403, "This request belongs to another dashboard.");
+    return s.cancelRequest(run, id);
+  }],
   ["GET", "/cities", () => ({ cities: cityList() })],
   ["POST", "/demo", (_, b) => s.createDemo(b)],
   ["GET", "/simulate", (_, __, q) => proof(q)],
@@ -39,7 +114,7 @@ const routes = (s, staff = staffFirst(s)) => [
   ["POST", `/runs/${ID}/requests`, ([run], b) => s.createRequest(run, b)],
   ["GET", `/runs/${ID}/requests/${ID}`, ([run, id], _, __, who) => s.getRequest(run, id, who)],
   ["POST", `/runs/${ID}/requests/${ID}/confirm`, staff(([run, id]) => s.confirmRequest(run, id))],
-  ["POST", `/runs/${ID}/requests/${ID}/cancel`, staff(([run, id]) => s.cancelRequest(run, id))],
+  ["POST", `/runs/${ID}/requests/${ID}/cancel`, staff(([run, id]) => s.cancelRequest(run, id), true, true)],
   ["POST", `/runs/${ID}/requests/${ID}/stock`, staff(([run, id], b) => s.useStock(run, id, b))],
   ["POST", `/runs/${ID}/requests/${ID}/ask-anyway`, staff(([run, id]) => s.askAnyway(run, id))],
   ["POST", `/runs/${ID}/requests/${ID}/bombay`, staff(([run, id]) => s.markBombay(run, id))],
@@ -51,6 +126,9 @@ const routes = (s, staff = staffFirst(s)) => [
   ["POST", `/runs/${ID}/bridges/${ID}/members`, ([run, id], b, _, who) => s.addMember(run, id, b, who)],
   ["POST", `/runs/${ID}/join`, ([run], b) => s.join(run, b)],
   ["GET", `/me/${ID}`, ([code]) => s.getMe(code)],
+  ["GET", `/me/${ID}/push`, ([code]) => s.pushSettings(code)],
+  ["POST", `/me/${ID}/push`, ([code], b) => s.pushSettings(code, b)],
+  ["POST", `/me/${ID}/push/test`, ([code], b) => s.testPush(code, b)],
   ["POST", `/me/${ID}`, ([code], b) => s.changeMe(code, b)],
   ["POST", `/me/${ID}/skip`, ([code], b) => s.skipMyTurn(code, b)],
   ["POST", `/me/${ID}/telegram`, ([code]) => s.connectTelegram(code)],
@@ -67,8 +145,10 @@ const routes = (s, staff = staffFirst(s)) => [
 const same = (a, b) => timingSafeEqual(...[a, b].map((x) => createHash("sha256").update(String(x)).digest()));
 
 /** Returns { status, body } for one web request. `telegram` answers n8n, which must know the key. */
-export function createRouter(service, { telegram, key } = {}) {
+export function createRouter(service, { telegram, key, live } = {}) {
   const table = routes(service);
+  if (live) table.push(...liveRoutes(live));
+  const donorTable = live ? donorRoutes(live) : [];
   if (telegram && key) {
     table.push({
       method: "POST", path: /^\/telegram$/,
@@ -79,11 +159,13 @@ export function createRouter(service, { telegram, key } = {}) {
     });
   }
   // Signed-in staff use the same paths with /staff in front. Without checked claims, that prefix gives nothing.
-  return async ({ method, path: fullPath, query = {}, body, claims, headers = {} }) => {
-    const path = fullPath.replace(/^\/staff(?=\/)/, "");
-    const who = viewerFrom(claims);
+  return async ({ method, path: fullPath, query = {}, body, claims, headers = {}, ip = "" }) => {
+    // /donor paths carry a donor's sign-in, checked by API Gateway against the donor pool.
+    const asDonor = /^\/donor(?=\/)/.test(fullPath);
+    const path = fullPath.replace(/^\/(staff|donor)(?=\/)/, "");
+    const who = asDonor ? donorFrom(claims) : viewerFrom(claims);
     try {
-      for (const route of table) {
+      for (const route of asDonor ? donorTable : table) {
         const match = route.method === method && route.path.exec(path);
         if (!match) continue;
         let data = {};
@@ -94,11 +176,11 @@ export function createRouter(service, { telegram, key } = {}) {
         }
         let args;
         try { args = match.slice(1).map(decodeURIComponent); } catch { throw new UserError(404, "Not found."); }
-        return { status: 200, body: (await route.run(args, data, query, who, headers)) ?? { ok: true } };
+        return { status: 200, body: (await route.run(args, data, query, who, headers, ip)) ?? { ok: true } };
       }
       return { status: 404, body: { error: "Not found." } };
     } catch (error) {
-      if (error instanceof UserError) return { status: error.status, body: { error: error.message } };
+      if (error instanceof UserError || error instanceof LiveError) return { status: error.status, body: { error: error.message } };
       console.error(error);
       return { status: 500, body: { error: "Something went wrong. Please try again." } };
     }

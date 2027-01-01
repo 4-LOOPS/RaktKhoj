@@ -208,6 +208,7 @@ const EVENTS: [RegExp, (...parts: string[]) => string][] = [
   [/^(.+) did not come$/, (name) => `${who(name)} नहीं आ सके`],
   [/^(.+) can no longer come$/, (name) => `${who(name)} अब नहीं आ सकते`],
   [/^(.+) could not be told by Telegram that this has ended$/, (name) => `${who(name)} को Telegram पर नहीं बताया जा सका कि यह ज़रूरत खत्म हो गई है`],
+  [/^(.+) could not be told by WhatsApp that this has ended$/, (name) => `${who(name)} को WhatsApp पर नहीं बताया जा सका कि यह ज़रूरत खत्म हो गई है`],
   [/^All donations recorded\. Request closed$/, () => "सभी रक्तदान दर्ज हो गए। अनुरोध पूरा हुआ"],
   [/^(.+) is on the way$/, (name) => `${who(name)} रास्ते में हैं`],
   [/^(.+) reports enough stock, about (.+?) km away\. No donor asked yet$/, (c, km) => `${c} के पास काफ़ी स्टॉक है, करीब ${km} किमी दूर। अभी किसी रक्तदाता से नहीं पूछा`],

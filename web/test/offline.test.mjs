@@ -27,8 +27,42 @@ function worker() {
     await new Promise((r) => setTimeout(r, 0));
     return { handled: Boolean(answer), kept: [...kept] };
   };
-  return { send, kept };
+  return { send, kept, handlers, self };
 }
+
+test("push shows a private sample alert, replaces it on closure and opens only local reply links", async () => {
+  const { handlers, self } = worker();
+  const code = "w_abcdefghijklmnop~1234abcd~j1234abcd~abcdefghijkl";
+  const shown = [], opened = [];
+  self.registration = { showNotification: async (title, options) => shown.push({ title, ...options }) };
+  self.clients.openWindow = async url => opened.push(url);
+  const push = data => handlers.push({ data: { json: () => data }, waitUntil() {} });
+  const until = Date.now() + 60000;
+  push({ code, until: 1 });
+  push({ code: "https://example.com", until });
+  push({ code, until, lang: "en" });
+  push({ code, until, lang: "hi", closed: true });
+  assert.equal(shown.length, 2);
+  assert.equal(shown[0].tag, shown[1].tag);
+  assert.match(shown[0].body, /sample request/);
+  assert.match(shown[1].body, /बंद/);
+  const click = data => handlers.notificationclick({ notification: { data, close() {} }, waitUntil() {} });
+  click({ code: "//other.example" });
+  click(shown[0].data);
+  click(shown[1].data);
+  assert.deepEqual(opened, ["https://rakt.example/#/a/" + code + "/chat", "https://rakt.example/#/a/" + code]);
+});
+
+test("a private test confirms display to the open browser without exposing a donor link", async () => {
+  const { handlers, self } = worker();
+  const seen = [];
+  self.registration = { showNotification: async (_, options) => seen.push(options.data.code) };
+  self.clients.matchAll = async () => [{ postMessage: msg => seen.push(msg) }];
+  let done;
+  handlers.push({ data: { json: () => ({ code: "test", until: Date.now() + 60000 }) }, waitUntil(p) { done = p; } });
+  await done;
+  assert.deepEqual(seen, ["test", "rakt-test-shown"]);
+});
 
 test("answers from the server pass straight through and are never kept", async () => {
   const w = worker();

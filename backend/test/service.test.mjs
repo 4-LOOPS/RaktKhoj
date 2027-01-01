@@ -7,6 +7,17 @@ import { createService } from "../src/service.mjs";
 import { indiaDate, addDays } from "../src/domain.mjs";
 import { memoryStore } from "../src/store-memory.mjs";
 
+// The hospital's own work needs a sign-in, even in the public demo. Unless a test says who is
+// looking, it acts as City Hospital staff.
+const STAFF = { hospitals: ["city"] };
+const asStaff = (s) => {
+  for (const [name, at] of [["listDonors", 2], ["createBridge", 2], ["getBridge", 2], ["changeTurn", 3], ["addMember", 3], ["results", 1]]) {
+    const plain = s[name];
+    s[name] = (...args) => { if (args[at] == null) args[at] = STAFF; return plain(...args); };
+  }
+  return s;
+};
+
 const stores = { memory: async () => memoryStore() };
 if (process.env.DYNAMO_ENDPOINT) {
   stores.dynamodb = async () => {
@@ -32,7 +43,7 @@ for (const [name, open] of Object.entries(stores)) describe(name, () => {
 
   async function setup({ confirm = true, units = 2, group = "B-", ...options } = {}) {
     const started = [];
-    const s = createService({ store, startWaves: async (i) => void started.push(i), ...options });
+    const s = asStaff(createService({ store, startWaves: async (i) => void started.push(i), ...options }));
     const { run } = await s.createDemo(options.demo);
     const { id } = await s.createRequest(run, { group, units, hospitalId: "city", hours: 12 });
     if (confirm) await s.confirmRequest(run, id);

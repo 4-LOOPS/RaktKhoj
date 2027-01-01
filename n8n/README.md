@@ -85,7 +85,53 @@ If this workflow is off, everything else still works, and the request's history 
 
 **Privacy:** answers typed or tapped here pass through Telegram and n8n. The workflow tells n8n not to save them, and Rakt Radar does not keep the weight or the illness answer. A typed weight, date or test result stays in the Telegram chat until the person deletes it. Use this only with your own team.
 
-## WhatsApp
+## Web Push with Telegram backup
+
+The role-based Donor dashboard supports one active browser per profile in the existing 24-hour city workspace. Demo Mode is unchanged. After staff confirmation and the stock check, the existing Step Functions wave asks matched donors. Lambda sends encrypted Web Push first. The existing authenticated **Rakt Radar: send a donor message** workflow handles Telegram when push is off, unavailable or rejected. Only a linked donor chat gets that backup. Keep the Telegram reply and notice workflows published too. There is no new webhook to import and no push signing key or device URL goes to n8n.
+
+Use the existing HTTPS website address, Telegram bot and n8n settings in the private deployment file. Run `npm --prefix backend/src ci` for local dependencies. Deploy the backend with `node backend/deploy.mjs` and publish the production web build including `sw.js`, the manifest and both PNGs. Each deployment shares the VAPID signing pair in the existing DynamoDB table under `SYSTEM#PUSH` / `VAPID`. Restrict table and backup access. Changing or deleting that row requires browsers to resubscribe.
+
+To test, register a B− donor in Delhi, connect their Telegram chat and select **Enable alerts**. In Safari on iPhone or iPad, first add the app to the Home Screen and open the donor dashboard there. In the same city, create a sample B− request at the first hospital and confirm it as authorized staff. Tap the notification to open the existing private response flow. Turn off alerts and repeat with a fresh eligible donor to check Telegram. Local development simulates messages by default. To test real browser push locally, set `LOCAL_PUSH_SUBJECT` to a valid contact URI such as `mailto:admin@example.org` using your own address before starting the backend. Local signing keys reset on restart.
+
+Push acceptance does not confirm device delivery. An accepted push suppresses the Telegram copy. Network timeouts can result in both channels arriving. Pending notifications expire after at most 60 seconds. A cancellation or stand-down uses the same notification tag. Turning off alerts removes the server mapping for that profile. The browser permission remains under the device owner's control.
+
+### Check a single device without creating a request
+
+Open the [Donor dashboard](https://main.d2hrnj0vplm7sv.amplifyapp.com/#/choose/donor) in a regular Chrome tab on Android. Choose a city and open or create a sample donor profile. In **Donor alerts**, select **Enable alerts**, allow notifications, then select **Send test alert**. Leave the page open to see the confirmation. This private test uses the deployed API and browser push service. It never calls n8n, starts matching or contacts another donor.
+
+**Test accepted** means the push provider accepted the message. **Test alert received on this device** means the service worker successfully requested display. Check the Android notification shade to confirm visibility. If necessary, check both Chrome's site permission and Android's notification permission for Chrome. Wait one minute between tests. Use **Turn off alerts** if you only wanted to test.
+
+## Twilio WhatsApp Sandbox
+
+**Check your account before enabling alerts.** The [Twilio WhatsApp trial](https://www.twilio.com/docs/usage/trials/try-out-whatsapp) that requires a Twilio-provided `ContentSid` rejects this workflow's custom `Body` and `ValidityPeriod`. Joining the sandbox does not remove that restriction. Use the Twilio console for a sample delivery check only. Leave `TWILIO_SANDBOX_DONORS` empty until the account supports both fields. A sample template cannot verify a donor alert or its response link.
+
+This is an optional delivery path in [rakt-radar-messages.json](rakt-radar-messages.json). It uses the existing hospital approval, stock check, donor selection and website chat. Only mapped testers in a **team demo** receive WhatsApp alerts. A connected Telegram donor still gets Telegram. When there are mapped donors in the run, the generic team notification is suppressed. The public demo and local development server never send WhatsApp messages.
+
+### One-time setup
+
+1. Activate the [Twilio Sandbox](https://www.twilio.com/docs/whatsapp/sandbox). Each consenting tester must text the sandbox's displayed `join …` phrase from their WhatsApp number. Verify trial recipients in Twilio if required. Have everyone send a fresh inbound message before testing. The join expires after three days and custom text requires an open 24-hour customer service window. This workflow deliberately does not repurpose Twilio's unrelated templates.
+2. In the existing n8n workflow, copy the four nodes starting at **Sandbox alert from Rakt Radar** from the updated export. Keep the four nodes connected only to one another. For a new installation, import the entire file. Keep the original Telegram path and leave **Send by WhatsApp** (Meta) disabled.
+3. Set the new webhook's **Header Auth** credential to the existing `x-rakt-key` credential. The production route must be the original `N8N_URL` with `-twilio` appended. Keep `N8N_URL` itself ending in `/rakt-radar`.
+4. In **Twilio WhatsApp Sandbox**, replace `PUT_YOUR_ACCOUNT_SID_HERE` in the URL with the Twilio account SID. Select an n8n HTTP Basic Auth credential with that SID as username and the Auth Token as password. Confirm **From** matches the sandbox number in Twilio, including the `whatsapp:+` prefix. Keep the token in n8n credentials only.
+5. In a private n8n project, set the variable `RAKT_SANDBOX_PHONES` to a JSON string mapping each role to one distinct opted-in number in E.164 format. Replace the fictional values below. If your n8n plan lacks variables, use a private, access-controlled copy of **Resolve sandbox recipient** and replace the entire `JSON.parse(...)` expression with the object below. Never share that modified export. Disable saving successful and failed execution data and progress for this workflow. Phone numbers and private answer links appear in execution data.
+
+   ```json
+   {"d01":"+15555550100","d02":"+15555550101"}
+   ```
+
+6. Publish the workflow. In the private `backend/.env.deploy` file, set `TWILIO_SANDBOX_DONORS=d01:d02` using only the matching IDs. Deploy with `node backend/deploy.mjs` from the repository root. The existing workflow URL, key and HTTPS website address are required. Keep these settings out of source control.
+
+### Test a request
+
+Open a team demo using the team link above. Choose Delhi, B negative, two units and the first hospital. Confirm at the hospital desk. The selected testers playing Asha (`d01`) and Ravi (`d02`) should each get their own link. Meera (`d03`) remains simulated unless explicitly mapped. The tester answers on the website, not in WhatsApp. Cancelling the request also sends a stand-down notice to mapped donors still booked or waiting.
+
+For a donor who registered in a team demo, use `RUN~DONOR` in both maps instead of a seeded role. These are the first two parts of their private `#/me/RUN~DONOR~SECRET` link. **Never copy the secret.** Joined IDs apply only to that run. Seeded roles apply across team demos, so do not reassign a role while a request is open. Remove a tester's mapping immediately if they opt out.
+
+The [Twilio Messages API](https://www.twilio.com/docs/messaging/api/message-resource) can queue a message before delivery. The sandbox sends at most one every three seconds. Keep test batches small. The workflow limits queue lifetime to 60 seconds and acknowledges only accepted API responses. Check Twilio messaging logs for final delivery and window errors. A webhook refusal or missing acknowledgement uses the existing failed-message handling without marking the donor's phone bad. There is no automatic cross-channel resend.
+
+To switch off, clear `TWILIO_SANDBOX_DONORS` and redeploy. Remove the private number map in n8n. Run `node --test backend/test/twilio.test.mjs` for a local check with no external messages.
+
+## WhatsApp via Meta
 
 WhatsApp only lets a business start a chat with a message template that Meta has approved.
 

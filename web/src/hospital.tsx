@@ -1,13 +1,14 @@
+import { baseFor, workspace } from "./roles";
 import { useRef, useState } from "react";
 import { call, useAction, useData, type DonorList, type DonorRow, type Overview, type RequestDetail } from "./api";
-import { SignIn, StaffSignInOffer } from "./signin-page";
+import { SignIn } from "./signin-page";
 import { Masthead, Blood, ErrorNote, Loading, STATUS, day, plain, plural, useStep, when } from "./ui";
 
 export function Desk({ run, selected }: { run: string; selected?: string }) {
   const { data, error, reload } = useData<Overview>(`/runs/${run}`, 3000);
   if (!data) return <Loading error={error} />;
-  if (data.staffOnly && !data.staffAt) return <SignIn />;
-  if (data.staffOnly && !data.staffAt?.length) {
+  if (!data.staffAt) return <SignIn />; // the hospital's work always needs a sign-in
+  if (data.staffOnly && !data.staffAt.length) {
     return (
       <div className="page narrow">
         <Masthead hospital>
@@ -17,7 +18,7 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
       </div>
     );
   }
-  const base = `#/d/${run}`;
+  const base = baseFor(run);
   if (!data.requests.length) {
     return (
       <div className="page narrow hospital-welcome">
@@ -26,10 +27,9 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
         </Masthead>
         <p className="lead">Requests from families appear here. The hospital confirms each one before any donor is asked.</p>
         {data.staffOnly && <p className="note">You are signed in for {data.staffAt?.join(" and ")}. Requests for other hospitals are not shown.</p>}
-        <a className="btn main" href={`${base}/ask`}>Ask for blood as a family</a>
+        {!workspace(run) && <a className="btn main" href={`${base}/ask`}>Ask for blood as a family</a>}
         <a className="btn" href={`${base}/list`}>See the donor list</a>
         <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
-        {!data.staffOnly && <StaffSignInOffer staffAt={data.staffAt} />}
       </div>
     );
   }
@@ -53,9 +53,7 @@ export function Desk({ run, selected }: { run: string; selected?: string }) {
         <a className="btn" href={`${base}/list/${current.id}`}>See the donor list</a>
         <a className="btn" href={`${base}/results`}>See the results</a>
         <a className="btn" href={`${base}/bridge`}>Blood Bridge for regular patients</a>
-        {data.staffOnly
-          ? <p className="quiet">Signed in for {data.staffAt?.join(" and ")}. Sign out when you leave a shared computer.</p>
-          : <StaffSignInOffer staffAt={data.staffAt} />}
+        <p className="quiet">{data.staffAt.length ? `Signed in for ${data.staffAt.join(" and ")}.` : "Signed in."} Sign out when you leave a shared computer.</p>
       </section>
     </div>
   );
@@ -109,7 +107,7 @@ function DeskRequest({ run, id, onChange }: { run: string; id: string; onChange:
           <button className="btn" disabled={act.busy} onClick={() => confirm("Mark this patient as Bombay (Oh)? Only do this if your lab has confirmed it. Only Bombay donors will then be asked.") && post("bombay")}>
             Lab confirmed Bombay (Oh) blood group</button>
         </>}
-      </> : <a className={r.status === "stock" ? "btn" : "btn main"} href={`#/d/${run}/live/${r.id}`}>See the live request</a>}
+      </> : <a className={r.status === "stock" ? "btn" : "btn main"} href={`${baseFor(run)}/${workspace(run) ? "track" : "live"}/${r.id}`}>See the live request</a>}
 
       {r.rare && <p className="note strong"><b>Bombay (Oh) blood.</b> Every Bombay donor within 300 km is asked at once. Call the regional blood centre and a rare donor registry now as well.</p>}
       {r.fromStock && <p className="note"><b>Kept at {r.fromStock.name}:</b> {units(r.fromStock.units)}. Arrange collection on {r.fromStock.phone} (sample number).</p>}
@@ -163,7 +161,7 @@ export function DonorListPage({ run, requestId }: { run: string; requestId?: str
   return (
     <div className="page narrow donor-list">
       <Masthead hospital>
-        <a className="link" href={`#/d/${run}/hospital${requestId ? `/${requestId}` : ""}`}>Back to the desk</a>
+        <a className="link" href={`${baseFor(run)}/hospital${requestId ? `/${requestId}` : ""}`}>Back to the desk</a>
         <h1>{data.group ? `Donors for ${plain(data.group)}` : "All donors"}</h1>
       </Masthead>
       <p className="lead">The list checks itself, so nobody is asked when they cannot give.</p>

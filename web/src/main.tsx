@@ -11,11 +11,16 @@ import { DonorListPage, Desk } from "./hospital";
 import { Join, MyPage } from "./join";
 import { ProofPage } from "./proof";
 import { ResultsPage } from "./results";
-import { Hub, Start } from "./start";
+import { Hub, Start, Dashboards, ChooseCity } from "./start";
+import { baseFor, profile, workspace } from "./roles";
 import { START } from "./start-text";
-import { finishSignIn, signOut, useSignedIn } from "./signin";
+import { canSignIn, finishSignIn, signOut, useSignedIn } from "./signin";
 import { ErrorNote, Icon, clock, useLang } from "./ui";
 import { DropIntro } from "./drop-intro";
+import { BloodBanks, FindBlood, MyRequests, Track } from "./find";
+import { DonorCertificate, DonorHome, DonorRequest } from "./donor-live";
+import { LiveDesk, StockPage } from "./desk-live";
+import "./live.css";
 import "./style.css";
 import "./motion.css";
 import "./workspace.css";
@@ -26,7 +31,7 @@ import "./interactions.css";
 
 const useHash = () => useSyncExternalStore(
   subscribeToRoute,
-  () => location.hash.replace(/^#/, "") || "/",
+  () => location.hash.replace(/^#/, "").split("?")[0] || "/",
 );
 
 function showSection(id: "how" | "faq") {
@@ -55,7 +60,12 @@ function App({ problem }: { problem: string }) {
   const { lang, button } = useLang();
   const t = START[lang];
   const opened = useRef(path); // a sign-in problem shows only until the person moves on
-  const [intro, setIntro] = useState(() => path === "/" && !problem && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // The drop animation plays once, on the first visit to the home page. Never on a link to a request, a search or an alert.
+  const [intro, setIntro] = useState(() => {
+    let seen = true;
+    try { seen = localStorage.getItem("rakt-intro-seen") === "1"; localStorage.setItem("rakt-intro-seen", "1"); } catch { /* storage is off */ }
+    return !seen && path === "/" && !problem && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
   const showingIntro = intro && path === "/";
   useEffect(() => {
     if (path !== "/") setIntro(false);
@@ -70,28 +80,46 @@ function App({ problem }: { problem: string }) {
   }, [path]);
 
   const [, area, run, view, id] = path.split("/");
+  const inDemo = area === "d" && run && !workspace(run);
+  const inRoles = area === "roles" && run && workspace(run);
+  const personal = (area === "a" || area === "me") && run && workspace(run.split("~")[0]);
+  const dashboard = inRoles || personal || area === "dashboards" || area === "choose";
+  const donorCode = inRoles && view === "donor" ? profile(run) : null;
   let screen;
-  if (area === "a" && run && view === "certificate") screen = <Certificate key={run} code={run} />;
+  if (area === "find") screen = <FindBlood />;
+  else if (area === "track" && run) screen = <Track key={run} link={run} />;
+  else if (area === "track") screen = <MyRequests />;
+  else if (area === "shared" && run) screen = <Track key={run} link={run} shared />;
+  else if (area === "blood-banks") screen = <BloodBanks />;
+  else if (area === "donor" && run === "request" && view) screen = <DonorRequest key={view} id={view} />;
+  else if (area === "donor" && run === "certificate" && view) screen = <DonorCertificate index={Number(view)} />;
+  else if (area === "donor") screen = <DonorHome view={run} />;
+  else if (area === "hospital-desk") screen = <LiveDesk key={run ?? "queue"} id={run} />;
+  else if (area === "stock") screen = <StockPage bankId={run} />;
+  else if (area === "a" && run && view === "certificate") screen = <Certificate key={run} code={run} />;
   else if (area === "a" && run && view === "chat") screen = <Chat key={run} code={run} />;
   else if (area === "me" && run) screen = <MyPage key={run} code={run} />;
   else if (area === "a" && run) screen = <DonorReply key={run} code={run} />;
-  else if (area === "d" && run) {
-    if (view === "ask") screen = <NewRequest run={run} />;
+  else if (area === "dashboards") screen = <Dashboards />;
+  else if (area === "choose" && ["ask", "hospital", "donor"].includes(run)) screen = <ChooseCity key={run} role={run} />;
+  else if (inDemo || inRoles) {
+    if (view === "ask") screen = <NewRequest key={run} run={run} />;
+    else if (inRoles && view === "donor") screen = donorCode ? <MyPage key={donorCode} code={donorCode} /> : <Join key={run} run={run} />;
+    else if (inRoles && view === "track" && id) screen = <Live key={path} run={run} id={id} staff />;
     else if (view === "live" && id) screen = <Live key={id} run={run} id={id} />;
     else if (view === "hospital") screen = <Desk run={run} selected={id} />;
     else if (view === "list") screen = <DonorListPage run={run} requestId={id} />;
-    else if (view === "join") screen = <Join run={run} />;
+    else if (inDemo && view === "join") screen = <Join key={run} run={run} />;
     else if (view === "bridge") screen = id ? <BridgePage key={id} run={run} id={id} /> : <Bridges run={run} />;
     else if (view === "results") screen = <ResultsPage run={run} />;
-    else if (view === "proof") screen = <ProofPage run={run} />;
-    else if (view === "donors") screen = <DonorInbox run={run} />;
-    else screen = <Hub run={run} />;
+    else if (inDemo && view === "proof") screen = <ProofPage run={run} />;
+    else if (inDemo && view === "donors") screen = <DonorInbox run={run} />;
+    else screen = inDemo ? <Hub run={run} /> : <Dashboards />;
   } else screen = <Start />;
 
-  const inDemo = area === "d" && run;
   const tab = ["list", "bridge", "results"].includes(view) ? "hospital" : view === "join" ? "donors" : view === "live" ? "ask" : view;
   const tabs = [["ask", t.tabs.ask, "family"], ["hospital", t.tabs.hospital, "hospital"], ["donors", t.tabs.donors, "donors"]] as const;
-  const bilingual = [Start, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat, ProofPage].includes(screen.type);
+  const bilingual = [Start, FindBlood, Track, MyRequests, BloodBanks, Dashboards, ChooseCity, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat, ProofPage].includes(screen.type);
   return (
     <>
       {showingIntro && <DropIntro lang={lang} finish={setIntro} />}
@@ -107,9 +135,11 @@ function App({ problem }: { problem: string }) {
           <button onClick={() => showSection("how")}>{t.how}</button>
           <button onClick={() => showSection("faq")}>{t.faq}</button>
         </div>}
-        <span className="sample">{t.sampleData}</span>
+        {(inDemo || dashboard) && <span className="sample">{lang === "hi" ? "डेमो मोड" : "Demo Mode"}</span>}
         {bilingual && button}
-        {signedIn && <button className="signout" onClick={signOut}>{t.signOut}</button>}
+        {signedIn
+          ? <button className="signout" onClick={signOut}>{t.signOut}</button>
+          : !dashboard && canSignIn && <a className="signout staff-signin" href="#/hospital-desk">{t.staffSignIn}</a>}
         {inDemo && (
           <nav aria-label={t.viewAs}>
             {tabs.map(([key, label, icon]) => (
@@ -121,6 +151,12 @@ function App({ problem }: { problem: string }) {
       <Connection text={t.offline} locale={lang === "hi" ? "hi-IN" : "en-IN"} />
       <main ref={main} tabIndex={-1} inert={showingIntro}>
         {problem && path === opened.current && <div className="page narrow"><ErrorNote>{problem}</ErrorNote></div>}
+        {(inRoles || personal) && <div className="role-back">
+          <a className="link" href="#/dashboards">{lang === "hi" ? "डैशबोर्ड" : "Dashboards"}</a>
+          {inRoles && view === "live" && <a className="link" href={`${baseFor(run)}/ask`}>{lang === "hi" ? "मेरे अनुरोध" : "My requests"}</a>}
+          {inRoles && view === "track" && <a className="link" href={`${baseFor(run)}/hospital/${id}`}>Back to the desk</a>}
+          {area === "a" && profile(run.split("~")[0]) && <a className="link" href={`${baseFor(run.split("~")[0])}/donor`}>{lang === "hi" ? "मेरी प्रोफ़ाइल" : "My profile"}</a>}
+        </div>}
         {screen}
       </main>
     </>

@@ -6,6 +6,7 @@ import {
   restDays, restUntil, roughDirection, STOCK_KM, stockNearby, takeStock, targetFor, whyNotAble, whyNotAsked, whyNotReady,
 } from "./domain.mjs";
 import { sampleDonors } from "./seed.mjs";
+import { deviceId, subscriptionOf } from "./push.mjs";
 import { SAMPLE_CITY, centresOf, cityOf, hospitalsOf, isCity } from "./places.mjs";
 
 export class UserError extends Error {
@@ -37,7 +38,7 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export function createService({
   store, startWaves, notify = async () => {}, tell = async () => {}, now = Date.now, waitSeconds = 20, teamKey = "", botUrl = "",
-  schedule = async () => {}, unschedule = async () => {}, reminderSeconds = 120,
+  schedule = async () => {}, unschedule = async () => {}, reminderSeconds = 120, sandbox, push,
 }) {
   const expires = () => Math.floor(now() / 1000) + KEEP_SECONDS;
 
@@ -50,9 +51,10 @@ export function createService({
   });
 
   async function load(run) {
-    if (!/^[\w-]{16}$/.test(run ?? "")) throw new UserError(404, "This demo was not found.");
+    if (!/^(?:w_)?[\w-]{16}$/.test(run ?? "")) throw new UserError(404, "This demo was not found.");
     const rows = await store.list(runKey(run));
     const meta = rows.find((r) => r.sk === "META");
+    if (meta?.workspace && meta.expires <= now() / 1000) throw new UserError(404, "This session ended. Choose a city again.");
     if (!meta) throw new UserError(404, "This demo has ended. Please start a new one.");
     const of = (prefix) => rows.filter((r) => r.sk.startsWith(prefix));
     const data = { meta, donors: of("DONOR#"), requests: of("REQ#"), alerts: of("ALERT#"), events: of("EVENT#"), bridges: of("BRIDGE#") };
@@ -111,6 +113,17 @@ export function createService({
     mustBeStaff(data.meta, viewer, requestId ? pick(data, requestId).request : null);
   }
 
+  // The hospital's own work needs a sign-in in the public demo too. Its people are invented,
+  // so there any staff account may act for any hospital.
+  function mustBeHospital(meta, viewer, request) {
+    if (!meta.real && !viewer) throw new UserError(401, "Hospital staff need to sign in.");
+    mustBeStaff(meta, viewer, request);
+  }
+  async function checkHospital(run, viewer, requestId) {
+    const data = await load(run);
+    mustBeHospital(data.meta, viewer, requestId ? pick(data, requestId).request : null);
+  }
+
   const reqKey = (r) => ({ pk: r.pk, sk: r.sk });
   const donorKey = (pk, id) => ({ pk, sk: `DONOR#${id}` });
 
@@ -125,13 +138,22 @@ export function createService({
           ...donorKey(runKey(run), a.donorId), when: { openRequest: requestId }, set: { openRequest: null },
         }]);
         // Each donor is freed once, so they are told once. If nobody else is left to ask, a late yes still helps.
-        const chat = freed && request.status !== "none_left" && data.donors.find((d) => d.id === a.donorId).telegram;
-        if (!chat) return;
+        if (!freed || request.status === "none_left") return;
+        const person = data.donors.find((d) => d.id === a.donorId);
+        if (person.push && await tryPush(person, a.code, true)) return;
+        const chat = person.telegram;
+        if (!a.sandbox && !chat) return;
+        const details = { saidYes: a.reply === "yes", group: request.group, hospital: request.hospital.name };
         try {
-          await tell({ chat, saidYes: a.reply === "yes", group: request.group, hospital: request.hospital.name });
+          if (a.sandbox) {
+            if (!sandbox) throw new Error("Sandbox disabled");
+            await sandbox.send(a.sandbox, details);
+          } else await tell({ chat, ...details });
         } catch (error) {
-          console.error("Telegram notice failed:", error.message);
-          if (a.reply === "yes") await store.transact([rowEvent(a.pk, requestId, `${a.name} could not be told by Telegram that this has ended`, "stop", a.donorId)]);
+          console.error("Donor notice failed:", error.message);
+          const failure = a.sandbox ? `${a.name} could not be told by WhatsApp that this has ended`
+            : `${a.name} could not be told by Telegram that this has ended`;
+          if (a.reply === "yes") await store.transact([rowEvent(a.pk, requestId, failure, "stop", a.donorId)]);
         }
       }));
   }
@@ -167,6 +189,25 @@ export function createService({
     return { run };
   }
 
+  // One shared, unseeded sample workspace per city. Concurrent visitors
+  // must see the same run, including when a 24-hour session rolls over.
+  async function workspace(city) {
+    if (!isCity(city) || city === SAMPLE_CITY) throw new UserError(400, "Choose a city.");
+    const pointer = { pk: "WORKSPACE", sk: city };
+    for (let i = 0; i < TRIES; i++) {
+      const prev = await store.get(pointer.pk, city);
+      if (prev && prev.expires > now() / 1000) return { run: prev.run };
+      const run = "w_" + secret(12);
+      const next = { run, expires: expires() };
+      if (await store.transact([
+        prev ? { ...pointer, when: { run: prev.run }, set: next } : { put: { ...pointer, ...next } },
+        { put: { pk: runKey(run), sk: "META", real: true, workspace: true, city, expires: next.expires, createdAt: new Date(now()).toISOString() } },
+      ])) return { run };
+    }
+    throw new UserError(409, "Please choose your city again.");
+  }
+
+  const owns = (viewer, request) => Boolean(viewer?.family && viewer.family === request.owner);
   async function overview(run, viewer = null) {
     const { meta, requests, alerts, bridges } = await load(run);
     const city = cityOf(meta.city);
@@ -178,7 +219,7 @@ export function createService({
       staffAt: viewer && city.hospitals.filter((h) => worksAt(viewer, h.id)).map((h) => h.name),
       hospitals: hospitalsOf(meta).map(({ id, name, phone }) => ({ id, name, phone })),
       requests: requests
-        .filter((r) => !meta.real || worksAt(viewer, r.hospital.id))
+        .filter((r) => !meta.real || worksAt(viewer, r.hospital.id) || owns(viewer, r))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((r) => publicRequest(r, alerts.filter((a) => a.requestId === r.id))),
     };
@@ -210,8 +251,10 @@ export function createService({
   }
 
   /** `exclude`: donors who already said they cannot come. Only Blood Bridge uses it. */
-  async function createRequest(run, body = {}, exclude = null) {
+  async function createRequest(run, body = {}, exclude = null, owner = null) {
     const { meta, requests } = await load(run);
+    if (meta.workspace && !owner && !exclude) throw new UserError(403, "Open your Family dashboard first.");
+    if (!meta.workspace && owner) throw new UserError(403, "Use Demo Mode for this request.");
     const { group, units, hospitalId, hours, date = null, key } = body;
     const hospital = hospitalsOf(meta).find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
@@ -219,7 +262,7 @@ export function createService({
     if (!hospital) throw new UserError(400, "Choose a hospital.");
     if (date !== null) mustBePlannable(date);
     else if (![6, 12, 24, 48].includes(hours)) throw new UserError(400, "Choose when the blood is needed.");
-    const id = idFor(key, run, group, units, hospitalId, date ?? hours);
+    const id = idFor(key, run, group, units, hospitalId, date ?? hours, ...(owner ? [owner] : []));
     if (requests.some((r) => r.id === id)) return { id };
     if (requests.length >= MAX_REQUESTS) throw new UserError(429, "This demo is full. Please start a new one.");
     const pk = runKey(run);
@@ -227,7 +270,7 @@ export function createService({
       {
         put: {
           pk, sk: `REQ#${id}`, id, group, units, hospital, target: targetFor(units), accepted: 0, donated: 0,
-          status: "waiting", wave: 0, starts: 0,
+          status: "waiting", wave: 0, starts: 0, ...(owner && { owner }),
           neededBy: new Date(date ? Date.parse(`${date}T10:00:00+05:30`) : now() + hours * 3600 * 1000).toISOString(),
           giveBy: date && addDays(date, -LAB_DAYS), exclude, // only for a planned treatment
           createdAt: new Date(now()).toISOString(), expires: expires(),
@@ -252,6 +295,8 @@ export function createService({
     });
     // In a protected run, only that hospital's staff see who the donors are.
     const canManage = !data.meta.real || worksAt(viewer, request.hospital.id);
+    const own = owns(viewer, request);
+    if (data.meta.workspace && !canManage && !own) throw new UserError(403, "This request belongs to another dashboard.");
     const names = alerts.map((a) => a.name).sort((a, b) => b.length - a.length); // "Asha K" before "Asha"
     const hideName = (text) => {
       const name = names.find((n) => text.startsWith(`${n} `));
@@ -259,7 +304,7 @@ export function createService({
     };
     return {
       ...publicRequest(request, alerts),
-      staffOnly: data.meta.real,
+      staffOnly: data.meta.real, ...(own && { own }),
       canManage,
       coming: alerts.filter((a) => a.reply === "yes").map((a, i) => ({
         donorId: canManage ? a.donorId : `donor-${i + 1}`, name: canManage ? a.name : null, group: a.group, ...spot(a), outcome: a.outcome ?? null, onWay: Boolean(a.onWayAt),
@@ -366,33 +411,42 @@ export function createService({
     const { request, alerts } = pick(data, requestId);
     const result = { run, requestId, wave, starts, waitSeconds };
     if (request.status !== "asking" || request.starts !== starts) return { ...result, done: true };
+    // A retried Step Functions task must not advance past a wave already sent.
+    if (request.waveStart === starts && request.wave >= wave) return { ...result, done: false };
 
     // So few people have a rare group that everyone found is asked at once.
     const want = isRare(request.group) ? Infinity : (request.target - request.accepted) * ASKS_PER_MISSING;
     const tried = new Set(alerts.map((a) => a.donorId));
-    let sent = 0, failed = 0, unsent = 0, radius = null, keptForLast = false;
-    // Donors who connected Telegram each get their own message, in any demo. In a team demo where nobody has, the first donor's goes to the team's chat.
-    const connected = data.donors.some((d) => d.telegram);
-    let toTeam = data.meta.real && wave === 1 && !connected;
+    let sent = 0, inbox = 0, failed = 0, unsent = 0, radius = null, keptForLast = false;
+    // Private Telegram connections take priority. Only a team demo can address
+    // sandbox roles. Keep the original team fallback when nobody is connected.
+    const recipientFor = (d) => {
+      if (!data.meta.real || data.meta.workspace || !sandbox || d.telegram) return;
+      const id = d.joined ? `${run}~${d.id}` : d.id;
+      return sandbox.ids.has(id) ? id : undefined;
+    };
+    const connected = data.donors.some((d) => d.telegram || recipientFor(d));
+    let toTeam = data.meta.real && !data.meta.workspace && wave === 1 && !connected;
 
-    while (sent === 0) {
+    while (sent + inbox === 0) {
       const next = nextDonors(data.donors, request, tried, wave, now());
       if (!next.list.length) break;
       ({ radius, keptForLast } = next);
       for (const { donor, km } of next.list) {
-        if (sent >= want) break;
+        if (sent + inbox >= want) break;
         tried.add(donor.id);
-        const outcome = await askOne({ run, request, donor, km, wave, starts, real: toTeam || Boolean(donor.telegram) });
+        const outcome = await askOne({ run, request, donor, km, wave, starts, real: toTeam || Boolean(donor.telegram), recipient: recipientFor(donor) });
         if (outcome !== "skipped") toTeam = false;
         if (outcome === "stopped") return { ...result, done: true };
         if (outcome === "sent") sent++;
+        if (outcome === "inbox") inbox++;
         if (outcome === "failed") failed++;
         if (outcome === "unsent") unsent++;
       }
     }
 
     const active = { status: "asking", starts };
-    if (sent === 0) {
+    if (sent + inbox === 0) {
       const ended = await store.transact([
         { ...reqKey(request), when: active, set: { status: "none_left", nextCheckAt: null } },
         rowEvent(request.pk, requestId, "No more suitable donors to ask. Call the blood centre", "stop"),
@@ -403,14 +457,16 @@ export function createService({
     const failedText = failed ? `. ${failed} ${failed === 1 ? "number" : "numbers"} did not work` : "";
     const lastText = keptForLast ? ", kept until last because O− is scarce" : "";
     const unsentText = unsent ? ". The real message could not be sent" : "";
+    const inboxText = inbox ? `. ${inbox} only on the website: no outside message reached them` : "";
+    const asked = sent + inbox;
     // A reply may update the request at the same moment, so try again if it does.
     for (let i = 0; i < TRIES; i++) {
       const ok = await store.transact([
         {
           ...reqKey(request), when: active,
-          set: { wave, radius, nextCheckAt: new Date(now() + waitSeconds * 1000).toISOString() },
+          set: { wave, waveStart: starts, radius, nextCheckAt: new Date(now() + waitSeconds * 1000).toISOString() },
         },
-        rowEvent(request.pk, requestId, `Asked ${sent} ${keptForLast ? "O− " : ""}${sent === 1 ? "donor" : "donors"} within ${radius} km${lastText}${failedText}${unsentText}`),
+        rowEvent(request.pk, requestId, `Asked ${asked} ${keptForLast ? "O− " : ""}${asked === 1 ? "donor" : "donors"} within ${radius} km${lastText}${failedText}${unsentText}${inboxText}`),
       ]);
       if (ok) break;
       const latest = await store.get(request.pk, request.sk);
@@ -420,13 +476,14 @@ export function createService({
     return { ...result, done: false };
   }
 
-  async function askOne({ run, request, donor, km, wave, starts, real }) {
+  async function askOne({ run, request, donor, km, wave, starts, real, recipient }) {
     const { pk } = request;
     const sk = `ALERT#${request.id}#${donor.id}`;
     const code = [run, request.id, donor.id, secret(9)].join("~");
     const alert = {
       pk, sk, requestId: request.id, donorId: donor.id, name: donor.name, group: donor.group, km, wave, code,
       sentAt: new Date(now()).toISOString(), expires: expires(),
+      ...(recipient && { sandbox: recipient }),
     };
     for (let i = 0; i < TRIES; i++) {
       // All or nothing: the request is still open, and the donor is free and not asked before.
@@ -443,22 +500,45 @@ export function createService({
       if (a || d.openRequest || d.paused || d.deleted || i === TRIES - 1) return "skipped";
       await nap(10 * i);
     }
-    if (donor.numberWorks && !real) return "sent";
+    // Say how the donor was told. Only a real hand-over to push or Telegram counts as told outside the
+    // website; a push service accepting a message is not proof it was shown.
+    const delivered = async (via) => {
+      await store.transact([{ pk, sk, set: { delivery: via } }]);
+      return via === "dashboard" ? "inbox" : "sent";
+    };
+    if (push && donor.push && donor.numberWorks) {
+      const current = await store.get(pk, donor.sk);
+      const latest = await store.get(pk, request.sk);
+      if (current?.openRequest !== request.id || current.deleted || current.paused ||
+          latest?.status !== "asking" || latest.starts !== starts) return delivered("dashboard");
+      if (await tryPush(current, code, false, request.neededBy)) return delivered("push-accepted");
+      // Keep the in-app invitation even if push fails. Only a linked personal
+      // Telegram chat may receive the backup, never the team's default chat.
+      if (!current.telegram) return delivered("dashboard");
+      const after = await store.get(pk, request.sk);
+      if (after?.status !== "asking" || after.starts !== starts) return delivered("dashboard");
+      donor = current;
+      real = true;
+    }
+    // Sample donors in a demo: the message is only pretended.
+    if (donor.numberWorks && !real && !recipient) return delivered(donor.joined ? "dashboard" : "simulated");
     if (donor.numberWorks) {
       // They may have disconnected a moment ago. Then no message goes out, and it waits on their page.
-      const chat = donor.telegram ? (await store.get(pk, `DONOR#${donor.id}`)).telegram : "";
-      if (donor.telegram && !chat) return "sent";
+      const chat = donor.telegram ? (await store.get(pk, `DONOR#${donor.id}`))?.telegram : "";
+      if (donor.telegram && !chat) return delivered("dashboard");
       try {
-        await notify({
+        const message = {
           chat, code, name: donor.name, group: request.group, units: request.units, hospital: request.hospital.name,
           km: Math.max(1, Math.round(km)), neededBy: request.neededBy,
-        });
-        return "sent";
+        };
+        if (recipient) await sandbox.send(recipient, { ...message, giveBy: request.giveBy });
+        else await notify(message);
+        return delivered(chat ? "telegram-sent" : recipient ? "sandbox-sent" : "team-sent");
       } catch (error) {
         // Our messaging failed, so the donor's number is not to blame.
         console.error("Real message failed:", error.message);
         await store.transact([
-          { pk, sk, set: { failed: true } },
+          { pk, sk, set: { failed: true, delivery: "failed" } },
           { ...donorKey(pk, donor.id), set: { openRequest: null } },
         ]);
         return "unsent";
@@ -499,12 +579,13 @@ export function createService({
   }
 
   async function loadAlert(code) {
-    const { requestId, donorId, pk } = readCode(code);
+    const { run, requestId, donorId, pk } = readCode(code);
     const [alert, request, donor, meta] = await Promise.all([
       store.get(pk, `ALERT#${requestId}#${donorId}`), store.get(pk, `REQ#${requestId}`), store.get(pk, `DONOR#${donorId}`),
       store.get(pk, "META"),
     ]);
-    if (!alert || alert.code !== code || alert.failed || donor.deleted) throw new UserError(404, "This link is not right, or it has expired.");
+    if (!alert || alert.code !== code || alert.failed || !donor || donor.deleted || !request ||
+        (run.length === 18 && (!meta || meta.expires <= now() / 1000))) throw new UserError(404, "This link is not right, or it has expired.");
     // A donor who connected Telegram got a real message, even in the public demo.
     return { alert, request, donor, demo: !meta?.real && !donor.telegram };
   }
@@ -609,7 +690,7 @@ export function createService({
   async function listDonors(run, requestId, viewer = null) {
     const data = await load(run);
     const request = requestId ? pick(data, requestId).request : null;
-    mustBeStaff(data.meta, viewer, request);
+    mustBeHospital(data.meta, viewer, request);
     const hospitals = hospitalsOf(data.meta);
     const from = request?.hospital ?? hospitals.find((h) => worksAt(viewer, h.id)) ?? hospitals[0];
     return {
@@ -877,11 +958,62 @@ export function createService({
     return { run, data, donor };
   }
 
+  async function pushSettings(code, body) {
+    const { donor, data } = await loadMe(code);
+    if (!data.meta.workspace || (!push && !body?.off)) throw new UserError(403, "Push is unavailable here.");
+    if (!body) return { publicKey: await push.publicKey(), device: donor.pushId ?? null };
+    const off = body.off === true;
+    if (off && body.device !== (donor.pushId ?? null)) throw new UserError(409, "Device changed. Refresh and try again.");
+    const subscription = off ? null : subscriptionOf(body.subscription);
+    if (!off && !subscription) throw new UserError(400, "Invalid push subscription.");
+    const pushId = subscription ? deviceId(subscription.endpoint) : null;
+    const ok = await store.transact([{
+      pk: donor.pk, sk: donor.sk, when: { deleted: null, secret: donor.secret, pushId: donor.pushId ?? null },
+      set: { push: subscription, pushId, pushLang: off ? null : body.lang === "hi" ? "hi" : "en" },
+    }]);
+    if (!ok) throw new UserError(409, "Profile changed. Refresh and try again.");
+    return { device: pushId };
+  }
+
+  // Only the profile's current device can be targeted. Never start a wave or use a backup.
+  async function testPush(code, { device }) {
+    const { donor, data } = await loadMe(code);
+    if (!data.meta.workspace || !push || !donor.push || donor.pushId !== device)
+      throw new UserError(409, "Enable alerts on this device first.");
+    const at = now();
+    if (donor.testAt > at - 60000 || !await store.transact([{
+      pk: donor.pk, sk: donor.sk, when: { deleted: null, pushId: device, testAt: donor.testAt ?? null },
+      set: { testAt: at },
+    }])) throw new UserError(429, "Wait a minute before testing again.");
+    if (!await tryPush(donor, "test", false, new Date(at + 60000).toISOString()))
+      throw new UserError(502, "Push test failed. Check notification permission and reconnect.");
+    return { accepted: true };
+  }
+
+  async function tryPush(donor, code, closed, deadline) {
+    if (!push || !donor.push || donor.deleted) return false;
+    const ttl = Math.min(60, donor.expires - Math.ceil(now() / 1000),
+      closed ? 60 : Math.floor((Date.parse(deadline) - now()) / 1000));
+    if (!(ttl > 0)) return false;
+    try {
+      const status = await push.send(donor.push, { code, closed, lang: donor.pushLang, until: now() + ttl * 1000 }, ttl);
+      if (status >= 200 && status < 300) return true;
+      if (status === 404 || status === 410) await store.transact([{
+        pk: donor.pk, sk: donor.sk, when: { pushId: donor.pushId },
+        set: { push: null, pushId: null, pushLang: null },
+      }]);
+    } catch { console.warn("Push unavailable. Checking backup channel."); }
+    return false;
+  }
+
   async function getMe(code) {
     const { run, data, donor } = await loadMe(code);
     const requests = new Map(data.requests.map((r) => [r.id, r]));
     const alerts = data.alerts.filter((a) => a.donorId === donor.id && !a.failed);
     return {
+      ...(data.meta.workspace && push && { pushAvailable: true, pushDevice: donor.pushId ?? null }),
+      ...(data.meta.workspace && { history: alerts.filter(a => a.outcome === "donated")
+        .map(a => ({ code: a.code, hospital: requests.get(a.requestId).hospital.name, date: a.settledOn })) }),
       run, name: donor.name, group: donor.group, maxKm: donor.maxKm, paused: Boolean(donor.paused), regular: donor.regular,
       telegram: botUrl ? (donor.telegram ? "on" : "off") : null,
       reason: whyNotReady(donor, now()), restUntil: isResting(donor, indiaDate(now())) ? restUntil(donor) : null, reminder: reminderOf(donor),
@@ -924,6 +1056,7 @@ export function createService({
         set: {
           deleted: true, name: GONE, consent: false, secret: null, sex: null, birthYear: null, lastDonation: null,
           weightOk: null, regular: null, lat: null, lon: null, maxKm: null, paused: null, telegram: null, reminder: null,
+          push: null, pushId: null, pushLang: null,
         },
       }]);
       if (ok) {
@@ -997,11 +1130,12 @@ export function createService({
 
   // ---- Blood Bridge: a group of donors who take turns for one regular patient ----
 
-  async function loadBridge(run, bridgeId, viewer) {
+  // `ownTurn`: a donor giving up their own turn, already known by their private link.
+  async function loadBridge(run, bridgeId, viewer, ownTurn = false) {
     const data = await load(run);
     const bridge = data.bridges.find((b) => b.id === bridgeId);
     if (!bridge) throw new UserError(404, "This Blood Bridge was not found.");
-    mustBeStaff(data.meta, viewer, bridge);
+    if (!ownTurn) mustBeHospital(data.meta, viewer, bridge);
     return { data, bridge };
   }
 
@@ -1011,7 +1145,7 @@ export function createService({
     const hospital = hospitalsOf(data.meta).find((h) => h.id === hospitalId);
     if (!GROUPS.includes(group)) throw new UserError(400, "Choose a blood group.");
     if (!hospital) throw new UserError(400, "Choose a hospital.");
-    mustBeStaff(data.meta, viewer, { hospital });
+    mustBeHospital(data.meta, viewer, { hospital });
     if (![15, 20, 30].includes(everyDays)) throw new UserError(400, "Choose how often blood is needed.");
     mustBePlannable(firstDate);
     const id = idFor(key, run, group, hospitalId, everyDays, firstDate);
@@ -1056,15 +1190,16 @@ export function createService({
     { ...reqKey(bridge), when: { version: bridge.version }, set: { ...set, version: bridge.version + 1 } }, ...more,
   ]);
 
-  async function changeTurn(run, bridgeId, { date, action, donorId } = {}, viewer = null) {
+  const changeTurn = (run, bridgeId, body, viewer = null) => updateTurn(run, bridgeId, body, viewer, false);
+  async function updateTurn(run, bridgeId, { date, action, donorId } = {}, viewer, ownTurn) {
     if (!["skip", "donated", "ask"].includes(action)) throw new UserError(400, "Choose what happened.");
     for (let i = 0; i < TRIES; i++) {
-      const { data, bridge } = await loadBridge(run, bridgeId, viewer);
+      const { data, bridge } = await loadBridge(run, bridgeId, viewer, ownTurn);
       const turn = bridge.turns.find((t) => t.date === date);
       if (!turn) throw new UserError(404, "This turn was not found.");
       const mark = bridge.marks[date] ?? {};
       const mine = turn.donorId === donorId && Boolean(donorId);
-      const view = () => getBridge(run, bridgeId, viewer);
+      const view = () => ownTurn ? null : getBridge(run, bridgeId, viewer); // the donor sees their own page instead
       const save = (change, more) => saveBridge(bridge, { marks: { ...bridge.marks, [date]: { ...mark, ...change } } }, more);
       let ok;
       if (action === "skip") {
@@ -1108,7 +1243,7 @@ export function createService({
   async function skipMyTurn(code, { bridgeId, date } = {}) {
     const { run, data, donor } = await loadMe(code);
     const turn = data.bridges.find((b) => b.id === bridgeId)?.turns.find((t) => t.date === date);
-    if (turn?.donorId === donor.id && !turn.done) await changeTurn(run, bridgeId, { date, action: "skip", donorId: donor.id });
+    if (turn?.donorId === donor.id && !turn.done) await updateTurn(run, bridgeId, { date, action: "skip", donorId: donor.id }, null, true);
     return getMe(code);
   }
 
@@ -1117,7 +1252,7 @@ export function createService({
   /** What happened, counted from this demo's own records. Nothing here is estimated. */
   async function results(run, viewer = null) {
     const data = await load(run);
-    mustBeStaff(data.meta, viewer);
+    mustBeHospital(data.meta, viewer);
     const mayRead = (hospital) => !data.meta.real || worksAt(viewer, hospital.id);
     const seconds = (from, to) => from && to ? Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000)) : null;
     const requests = data.requests.filter((r) => r.confirmedAt && mayRead(r.hospital))
@@ -1144,9 +1279,9 @@ export function createService({
   }
 
   return {
-    connectTelegram, disconnectTelegram, linkChat, unlinkChat, mayAnswer,
+    testPush, pushSettings, connectTelegram, disconnectTelegram, linkChat, unlinkChat, mayAnswer,
     getChat, chat, onWay, join, getMe, changeMe, deleteMe, skipMyTurn, createBridge, getBridge, changeTurn, addMember, results,
-    checkStaff, createDemo, overview, createRequest, getRequest, confirmRequest, cancelRequest, useStock, askAnyway, markBombay,
+    checkStaff, checkHospital, createDemo, workspace, overview, createRequest, getRequest, confirmRequest, cancelRequest, useStock, askAnyway, markBombay,
     ask, check, getAlert, reply, inbox, listDonors, confirmNumber, recordArrival, withdraw, remind,
   };
 }

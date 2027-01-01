@@ -1,10 +1,12 @@
-// Runs the whole backend on this computer. Nothing is sent, and data is lost when it stops.
+// The local server simulates messaging unless explicitly enabled for push testing.
 import { createServer } from "node:http";
 import { localSignIn } from "../dev/signin.mjs";
 import { createRouter } from "./http.mjs";
 import { createService } from "./service.mjs";
 import { memoryStore } from "./store-memory.mjs";
+import { createPush } from "./push.mjs";
 import { createTelegram, notice } from "./telegram.mjs";
+import { createLive } from "./live.mjs";
 
 const PORT = Number(process.env.PORT ?? 3001);
 const waitSeconds = Number(process.env.WAIT_SECONDS ?? 20);
@@ -14,6 +16,7 @@ const timers = new Map();
 
 const service = createService({
   store,
+  push: process.env.LOCAL_PUSH_SUBJECT ? createPush(store, process.env.LOCAL_PUSH_SUBJECT) : undefined,
   waitSeconds,
   reminderSeconds: Number(process.env.REMINDER_SECONDS ?? 120), // how long after a donation the "you can give again" message comes
   teamKey: "local", // open #/team/local to try the version that needs staff to sign in
@@ -37,7 +40,27 @@ const service = createService({
   },
 });
 const telegram = createTelegram({ service, store, webUrl: "http://localhost:5173" });
-const route = createRouter(service, { telegram, key: "local" });
+// Live mode on this computer: outreach "inbox" by default, so nothing leaves the machine.
+const live = createLive({
+  store, outreach: process.env.LIVE_OUTREACH ?? "inbox", waitSeconds,
+  push: process.env.LOCAL_PUSH_SUBJECT ? createPush(store, process.env.LOCAL_PUSH_SUBJECT) : undefined,
+  startWaves: async (input) => {
+    const step = async (state) => {
+      const asked = await live.ask(state);
+      if (asked.done) return;
+      setTimeout(async () => {
+        const checked = await live.check(asked);
+        if (!checked.done) await step(checked);
+      }, waitSeconds * 1000);
+    };
+    setImmediate(() => step(input).catch(console.error));
+  },
+});
+// On this computer, Sir Ganga Ram Hospital and one Delhi blood bank act as places that have joined,
+// so their practice staff accounts can be tried. No phone numbers are set.
+await live.setPlace("h-way-158038115", { staffed: true });
+await live.setPlace("b-node-6888422313", { staffed: true });
+const route = createRouter(service, { telegram, key: "local", live });
 const signIn = localSignIn();
 
 createServer(async (req, res) => {
@@ -53,8 +76,8 @@ createServer(async (req, res) => {
     return res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Test page. Nothing was sent.\n\n${text}`);
   }
   // Stands in for API Gateway, which refuses /staff paths without a valid sign-in.
-  const claims = url.pathname.startsWith("/staff/") ? signIn.claims(req.headers.authorization) : undefined;
+  const claims = /^\/(staff|donor)\//.test(url.pathname) ? signIn.claims(req.headers.authorization) : undefined;
   if (claims === null) return res.writeHead(401, { "content-type": "application/json" }).end('{"message":"Unauthorized"}');
-  const out = await route({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, claims, headers: req.headers });
+  const out = await route({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, claims, headers: req.headers, ip: req.socket.remoteAddress });
   res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body));
 }).listen(PORT, "127.0.0.1", () => console.log(`Rakt Radar backend: http://localhost:${PORT}`));

@@ -13,6 +13,13 @@ export function memoryStore() {
     async get(pk, sk) {
       return structuredClone(rows.get(key({ pk, sk })));
     },
+    /** Rows whose index key `gpk` equals this value (the "geo" index on AWS). */
+    async byIndex(gpk) {
+      return [...rows.values()].filter((r) => r.gpk === gpk).map((r) => structuredClone(r));
+    },
+    async remove(pk, sk) {
+      rows.delete(key({ pk, sk }));
+    },
     async putMany(items) {
       for (const item of items) rows.set(key(item), structuredClone(item));
     },
