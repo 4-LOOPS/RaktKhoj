@@ -11,7 +11,28 @@ const read = (kind: "staff" | "donor", key: string) => { try { return JSON.parse
 const write = (kind: "staff" | "donor", key: string, value: unknown) => {
   try { value === null ? store(kind).removeItem(key) : store(kind).setItem(key, JSON.stringify(value)); } catch { /* storage is off */ }
 };
-const TRIP = "rakt-radar-signin"; // the trip is always in sessionStorage: it only lives for one redirect
+// One sign-in trip per random "state". Kept in localStorage, so it still matches when Amazon's page comes back in another
+// tab (for example after confirming the email on a phone). It holds no password or token, and is removed when used.
+const TRIP = "rakt-radar-signin:";
+const TRIP_HOURS = 1;
+type Trip = { kind: "staff" | "donor"; state: string; verifier: string; hash: string; at: number };
+function saveTrip(trip: Trip) {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) { // forget old, unfinished trips
+      const key = localStorage.key(i);
+      if (key?.startsWith(TRIP) && (JSON.parse(localStorage.getItem(key) ?? "{}").at ?? 0) < Date.now() - TRIP_HOURS * 3600e3) localStorage.removeItem(key);
+    }
+    localStorage.setItem(TRIP + trip.state, JSON.stringify(trip));
+  } catch { /* storage is off */ }
+}
+function takeTrip(state: string | null): Trip | null {
+  if (!state) return null;
+  try {
+    const trip = JSON.parse(localStorage.getItem(TRIP + state) ?? "null");
+    localStorage.removeItem(TRIP + state);
+    return trip && trip.at > Date.now() - TRIP_HOURS * 3600e3 ? trip : null;
+  } catch { return null; }
+}
 
 const encode = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -36,25 +57,28 @@ function account(kind: "staff" | "donor") {
   );
   /** Go to the sign-in page. The random values prove that the answer belongs to this browser. */
   async function signIn(hash = location.hash, signUp = false) {
-    const trip = { kind, state: random(), verifier: random(), hash };
-    try { sessionStorage.setItem(TRIP, JSON.stringify(trip)); } catch { /* storage is off */ }
+    const trip: Trip = { kind, state: random(), verifier: random(), hash, at: Date.now() };
+    saveTrip(trip);
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(trip.verifier));
     location.assign(`${PAGE}/${signUp && onAws ? "signup" : "oauth2/authorize"}?${new URLSearchParams({
       response_type: "code", client_id: CLIENT, redirect_uri: BACK, scope: kind === "donor" ? "openid email" : "openid", state: trip.state,
       code_challenge: encode(new Uint8Array(digest)), code_challenge_method: "S256",
     })}`);
   }
-  async function finish(code: string, verifier: string): Promise<boolean> {
+  async function finish(code: string, verifier: string): Promise<string> {
     const res = await fetch(`${PAGE}/oauth2/token`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "authorization_code", client_id: CLIENT, redirect_uri: BACK, code, code_verifier: verifier }),
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      const { error } = await res.json().catch(() => ({ error: "" }));
+      return error === "invalid_grant" ? "this sign-in link was already used or has expired" : `the sign-in service answered ${res.status}${error ? ` (${error})` : ""}`;
+    }
     const { access_token, expires_in } = await res.json();
     write(kind, TOKEN, { token: access_token, until: Date.now() + expires_in * 1000 });
     watchers.forEach((f) => f());
-    return token() !== null;
+    return token() !== null ? "" : "this browser could not save the sign-in (is private browsing blocking storage?)";
   }
   /** Ends the sign-in here and on the sign-in page, so the next person must sign in again. */
   function signOut() {
@@ -79,14 +103,16 @@ export const signOut = staff.signOut;
 export async function finishSignIn(): Promise<string> {
   const q = new URLSearchParams(location.search);
   if (!q.has("state") || !(q.has("code") || q.has("error"))) return "";
-  let trip: { kind: "staff" | "donor"; state: string; verifier: string; hash: string } | null = null;
-  try { trip = JSON.parse(sessionStorage.getItem(TRIP) ?? "null"); sessionStorage.removeItem(TRIP); } catch { /* storage is off */ }
+  const trip = takeTrip(q.get("state"));
   history.replaceState(null, "", `/${trip?.hash ?? ""}`); // take the code out of the address
-  const failed = "Sign-in did not work. Please try again.";
-  if (!trip || trip.state !== q.get("state") || !q.has("code")) return failed;
+  // Say why, so the person (and we) know what to do next. No code, token or email is shown.
+  const failed = (why: string) => `Sign-in did not work: ${why}. Please press Sign in again.`;
+  if (q.has("error")) return failed(q.get("error_description") || q.get("error") || "the sign-in page returned an error");
+  if (!trip) return failed("this sign-in was started in another browser, or more than an hour ago");
   try {
-    return await (trip.kind === "donor" ? donorAccount : staff).finish(q.get("code")!, trip.verifier) ? "" : failed;
+    const problem = await (trip.kind === "donor" ? donorAccount : staff).finish(q.get("code")!, trip.verifier);
+    return problem ? failed(problem) : "";
   } catch {
-    return failed;
+    return failed("the sign-in service could not be reached");
   }
 }
