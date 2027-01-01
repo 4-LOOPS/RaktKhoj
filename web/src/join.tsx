@@ -111,7 +111,7 @@ export function MyPage({ code }: { code: string }) {
   useEffect(() => {
     if (me && !gone) rememberProfile(run, code);
   }, [me, gone, run, code]);
-  const back = !workspace(run) && <a className="btn" href={`#/d/${run}`}>{t.back}</a>;
+  const back = !workspace(run) && <a className="btn" href={`#/d/${run}/donors`}>{t.back}</a>;
   if (gone) return <div className="page narrow" lang={lang}><Masthead><h1 role="status">{t.gone}</h1></Masthead><p className="lead">{t.goneMore}</p>{back}</div>;
   if (!me) return <Loading error={error} lang={lang} />;
   const change = (sub: string, body: object) => act.run(async () => { await call(path + sub, body); reload(); });

@@ -25,7 +25,7 @@ export function DonorInbox({ run }: { run: string }) {
         <h1>{open.length ? t.toAnswer(open.length) : t.noneWaiting}</h1>
         <p className="lead">{data.messages.length ? t.simulated : t.notYet}</p>
       </Masthead>
-      {!data.messages.length && <a className="btn main" href={`#/d/${run}`}>{t.seeSteps}</a>}
+      {!data.messages.length && <a className="btn main" href="#/">{t.home}</a>}
       {open.length > 0 && <div className="messages pending">{open.map(card)}</div>}
       {done.length > 0 && <><h2>{t.settled}</h2><div className="messages">{done.map(card)}</div></>}
     </div>

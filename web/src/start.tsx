@@ -55,13 +55,16 @@ export function Start() {
   useEffect(() => { if (cities) heading.current?.focus(); }, [cities]);
   // "Hospital sign in" at the top of every page opens the city list straight away.
   useEffect(() => { if (location.hash === "#/hospital-login") choose(); }, []); // eslint-disable-line react-hooks/exhaustive-deps // the list replaces the button, so focus moves to it
-  const choose = () => run(async () => setCities((await call<{ cities: City[] }>("/cities")).cities));
+  const [target, setTarget] = useState<"" | "/donors">("");
+  const choose = (to: "" | "/donors" = "") => run(async () => { setTarget(to); setCities((await call<{ cities: City[] }>("/cities")).cities); });
+  // The donor view shows the same sample data as the last hospital desk, so a request made there reaches these donors.
+  const asDonor = () => { if (last) location.hash = `/d/${last}/donors`; else choose("/donors"); };
   const start = (city: string) => run(async () => {
     // The team opens #/team/<key> so that one real message is sent.
     const [, area, key] = location.hash.replace(/^#/, "").split("/");
     const demo = await call<{ run: string }>("/demo", area === "team" && key ? { key: decodeURIComponent(key), city } : { city });
     try { localStorage.setItem(LAST, demo.run); } catch { /* private window */ }
-    location.hash = `/d/${demo.run}`;
+    location.hash = `/d/${demo.run}${target}`;
   });
   return (
     <div className="page start" lang={lang}>
@@ -77,7 +80,7 @@ export function Start() {
           {cities ? (
             <section className="cities" aria-labelledby="choose-city">
               <h2 id="choose-city" tabIndex={-1} ref={heading}>{t.chooseCity}</h2>
-              {last && !team && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
+              {last && !team && <a className="btn" href={`#/d/${last}${target}`}>{t.goOn}</a>}
               <CityPicker cities={cities} lang={lang} busy={busy} onChoose={start} />
               <p className="quiet">{t.cityHelp} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t.credit}</a></p>
               <button className="link" onClick={() => setCities(null)} disabled={busy}>{t.back}</button>
@@ -85,17 +88,18 @@ export function Start() {
             </section>
           ) : (
           <div className="actions">
-            {!team && <button className="btn main" onClick={choose} disabled={busy}>
+            {!team && <button className="btn main" onClick={() => choose()} disabled={busy}>
               {lang === "hi" ? "अस्पताल लॉगिन" : "Hospital Login"}
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </button>}
             {!team && <a className="btn" href="#/donor">{lang === "hi" ? "रक्तदाता बनें" : "Become a Donor"}</a>}
-            {team && <button className="btn main" onClick={choose} disabled={busy}>{busy ? t.ready : t.tryDemo}</button>}
+            {team && <button className="btn main" onClick={() => choose()} disabled={busy}>{busy ? t.ready : t.tryDemo}</button>}
             {last && team && <a className="btn" href={`#/d/${last}`}>{t.goOn}</a>}
           </div>
           )}
           {!cities && !team && <nav className="quick-links" aria-label={lang === "hi" ? "और विकल्प" : "More options"}>
             <a href="#/donor">{lang === "hi" ? "डोनर लॉगिन" : "Donor Login"}</a>
+            <button className="link" onClick={asDonor} disabled={busy}>{t.asDonor}</button>
             <a href="#/admin">{lang === "hi" ? "एडमिन लॉगिन" : "Admin Login"}</a>
           </nav>}
           <ErrorNote>{error && donor.error(error)}</ErrorNote>
@@ -188,7 +192,6 @@ export function Hub({ run }: { run: string }) {
     { icon: "hospital", who: t.tabs.hospital, text: t.steps.ask,
       href: !latest || latest.status === "cancelled" ? `${base}/ask` : latest.status === "waiting" ? `${base}/hospital/${latest.id}` : `${base}/hospital`,
       done: Boolean(latest && latest.status !== "waiting" && latest.status !== "cancelled") },
-    { icon: "phone", who: t.tabs.donors, text: t.steps.donors, href: `${base}/donors`, done: Boolean(latest && latest.accepted >= latest.target) },
   ] as const;
   const next = steps.findIndex((s) => !s.done);
   return (
@@ -216,7 +219,6 @@ export function Hub({ run }: { run: string }) {
       )}
       <h2>{t.moreToTry}</h2>
       <div className="more">
-        <a className="card" href={`${base}/join`}><Icon name="donors"/><span><b>{t.join}</b><br />{t.joinMore}</span></a>
         <a className="card" href={`${base}/bridge`}><Icon name="family"/><span><b>{t.bridge}</b><br />{t.bridgeMore}</span></a>
         <a className="card" href={`${base}/results`}><Icon name="chart"/><span><b>{t.results}</b><br />{t.resultsMore}</span></a>
         <a className="card" href={`${base}/proof`}><Icon name="chart"/><span><b>{t.proof}</b><br />{t.proofMore}</span></a>

@@ -242,7 +242,7 @@ export function Live({ run, id, staff = false }: { run: string; id: string; staf
           <p><b>{r.counts.waiting ? t.waitingFor(r.counts.waiting) : t.finding}</b><br />
             {r.nextCheckAt && <Countdown to={r.nextCheckAt} say={t.askMore} />}</p>
           {!workspace(run) && r.waitSeconds < 300 && <p className="quiet">{t.demoWait(r.waitSeconds)}</p>}
-          {!workspace(run) && r.canManage && <a className="btn main" href={`${base}/donors`}>{t.nextDonors}</a>}
+          {!workspace(run) && r.canManage && <p className="quiet">{t.nextDonors}</p>}
         </div>}
         {r.rare && !["closed", "cancelled", "from_stock"].includes(r.status) && <p className="note strong">{t.rare}</p>}
         {r.status === "stock" && <>

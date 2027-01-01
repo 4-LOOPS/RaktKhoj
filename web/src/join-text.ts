@@ -36,7 +36,7 @@ const en = {
   settings: "Your settings", pause: "Pause", resume: "Start asking me again",
   remove: "Delete me", removeSure: "Delete yourself from the list? If you said yes to a request, the hospital will be told you cannot come. You cannot undo this.",
   gone: "You have been deleted", goneMore: "Your name and details have been removed. Thank you for your help.",
-  back: "Back to the steps",
+  back: "Back to donor phones",
 };
 
 const hi: typeof en = {
@@ -75,7 +75,7 @@ const hi: typeof en = {
   settings: "आपकी सेटिंग", pause: "कुछ समय के लिए रोकें", resume: "फिर से पूछना शुरू करें",
   remove: "मेरी जानकारी हटाएँ", removeSure: "सूची से अपनी जानकारी हटाएँ? अगर आपने किसी ज़रूरत के लिए हाँ कहा है, तो अस्पताल को बता दिया जाएगा कि आपका आना नहीं हो पाएगा। इसे बदला नहीं जा सकेगा।",
   gone: "आपकी जानकारी हटा दी गई है", goneMore: "आपका नाम और जानकारी हटा दी गई है। मदद के लिए धन्यवाद।",
-  back: "चरणों पर वापस",
+  back: "रक्तदाताओं के फ़ोन पर वापस",
 };
 
 export const JOIN: Record<Lang, typeof en> = { en, hi };

@@ -113,14 +113,19 @@ function App({ problem }: { problem: string }) {
     else screen = inDemo ? <Hub run={run} /> : <Dashboards />;
   } else screen = <Start />;
 
-  const tab = ["list", "bridge", "results", "live"].includes(view) ? "hospital" : view === "join" ? "donors" : view;
-  const tabs = [["ask", t.tabs.ask, "family"], ["hospital", t.tabs.hospital, "hospital"], ["donors", t.tabs.donors, "donors"]] as const;
+  // Two separate views of the same sample data: hospital staff see only hospital pages; the donor view
+  // (the donors' phones) opens on its own, from the homepage.
+  const donorSide = Boolean(inDemo && (view === "donors" || view === "join"));
+  const tab = ["list", "bridge", "results", "live", "proof"].includes(view) ? "hospital" : view;
+  const tabs = donorSide
+    ? [["donors", t.tabs.donorPhones, "donors"], ["join", t.tabs.join, "donors"]] as const
+    : [["ask", t.tabs.ask, "family"], ["hospital", t.tabs.hospital, "hospital"]] as const;
   const bilingual = [Start, Dashboards, ChooseCity, Hub, NewRequest, Live, Join, MyPage, DonorInbox, DonorReply, Certificate, Chat, ProofPage].includes(screen.type);
   return (
     <>
       {showingIntro && <DropIntro lang={lang} finish={setIntro} />}
       <header className="top" lang={lang} inert={showingIntro}>
-        <a className="brand" href={inDemo ? `#/d/${run}` : "#/"}>
+        <a className="brand" href={inDemo ? `#/d/${run}${donorSide ? "/donors" : ""}` : "#/"}>
           <svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true">
             <path fill="currentColor" d="M17 1C14 5 1 16 1 23a16 16 0 0 0 32 0C33 16 20 5 17 1Z"/>
             <path fill="none" stroke="white" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" d="M6 24h6l3-7 4 13 3-6h6"/>
@@ -131,11 +136,11 @@ function App({ problem }: { problem: string }) {
           <button onClick={() => showSection("how")}>{t.how}</button>
           <button onClick={() => showSection("faq")}>{t.faq}</button>
         </div>}
-        {(inDemo || dashboard) && <span className="sample">{lang === "hi" ? "नमूना डेटा" : "Sample data"}</span>}
+        {(inDemo || dashboard) && <span className="sample">{donorSide ? (lang === "hi" ? "रक्तदाता दृश्य · नमूना डेटा" : "Donor view · Sample data") : lang === "hi" ? "नमूना डेटा" : "Sample data"}</span>}
         {bilingual && button}
         {signedIn
           ? <button className="signout" onClick={signOut}>{t.signOut}</button>
-          : !dashboard && canSignIn && <a className="signout staff-signin" href="#/hospital-login">{t.staffSignIn}</a>}
+          : !dashboard && !donorSide && canSignIn && <a className="signout staff-signin" href="#/hospital-login">{t.staffSignIn}</a>}
         {inDemo && (
           <nav aria-label={t.viewAs}>
             {tabs.map(([key, label, icon]) => (

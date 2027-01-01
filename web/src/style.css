@@ -280,7 +280,7 @@ fieldset, legend { max-width: 100%; }
   .hub { padding-block: clamp(16px, 3vh, 40px); }
   .hub .compact { width: clamp(112px, min(12vw, 18svh), 220px); }
   .hub .steps a::after { position: absolute; right: 28px; top: 43px; }
-  .hub .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: clamp(16px, 2.5vh, 32px) 0; }
+  .hub .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: clamp(16px, 2.5vh, 32px) 0; }
   .hub .steps a { flex-direction: column; align-items: flex-start; gap: clamp(12px, 2vh, 32px); height: 100%; margin: 0; padding: clamp(20px, 3vh, 40px); }
   .hub .more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .hub .more .card { margin: 0; }
