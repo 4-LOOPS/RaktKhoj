@@ -1,6 +1,6 @@
 // Live mode, donor side: a permanent account, availability, devices, and answering a request.
 import { useEffect, useState } from "react";
-import { call, useAction, useData } from "./api";
+import { call, useAction, useData, type City } from "./api";
 import { directions, hereNow, placeName, type Component, type Point } from "./live-api";
 import { donorAccount } from "./signin";
 import { Blood, ErrorNote, Icon, Loading, clock, plain } from "./ui";
@@ -388,11 +388,35 @@ function TelegramLink({ p, reload }: { p: Profile; reload: () => void }) {
 function SampleDesk({ p, reload }: { p: Profile; reload: () => void }) {
   const act = useAction();
   const set = (on: boolean) => act.run(async () => { await call("/donor/me/sample-desk", { on }); reload(); });
+  const [cities, setCities] = useState<City[]>([]);
+  const [city, setCity] = useState("delhi");
+  useEffect(() => {
+    if (!p.sampleDesk) return;
+    call<{ cities: City[] }>("/cities").then(({ cities }) => {
+      setCities(cities);
+      const mine = cities.find((c) => p.city && c.name.toLowerCase() === p.city.toLowerCase());
+      if (mine) setCity(mine.id);
+    }).catch(() => {});
+  }, [p.sampleDesk, p.city]);
+  // Always a new desk: desks opened before the switch was turned on do not list this donor.
+  const open = () => act.run(async () => {
+    const { run } = await call<{ run: string }>("/demo", { city });
+    try { localStorage.setItem("rakt-radar-demo", run); } catch { /* private window */ }
+    location.hash = `/d/${run}`;
+  });
   return <div className="stack">
     {p.sampleDesk
       ? <><p><b>You are on the sample desk.</b> Every new sample hospital desk lists you by your first name, about 3 km from its hospital. Sample requests for your group can ask you{p.telegram ? " in your Telegram chat" : ""}.</p>
-        <p className="quiet fine">Open a new desk from Hospital Login to see yourself. Desks opened before you turned this on don't list you.</p>
-        <button className="btn ghost small" disabled={act.busy} onClick={() => set(false)}>Take me off the sample desk</button></>
+        <p className="quiet fine">Desks opened before you turned this on don't list you, so open a new one here.</p>
+        <label>City of the new desk
+          <select value={city} onChange={(e) => setCity(e.target.value)}>
+            {(cities.length ? cities : [{ id: "delhi", name: "Delhi" } as City]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <div className="choices-row">
+          <button className="btn main" disabled={act.busy} onClick={open}>Open a new desk with me on it</button>
+          <button className="btn ghost small" disabled={act.busy} onClick={() => set(false)}>Take me off the sample desk</button>
+        </div></>
       : <><p className="quiet">Show yourself on the hospital desk with sample data, next to the invented donors. Sample requests for your group can then ask you{p.telegram ? " in your Telegram chat" : ""}. Only your first name, blood group and age are used.</p>
         <button className="btn" disabled={act.busy} onClick={() => set(true)}>Show me on the sample desk</button></>}
     {!p.weightOk && <p className="quiet fine">You are marked below 45 kg, so the desk lists you under "Not asked now". Change it in Edit profile if that is wrong.</p>}
