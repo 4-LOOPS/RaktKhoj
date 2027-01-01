@@ -201,12 +201,22 @@ function JoinRequest() {
   });
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const apps = data?.applications ?? [];
+  // A demo hospital works only inside Demo Mode; this desk is for real hospitals.
+  const demoPlace = apps.find((a) => a.status === "approved" && a.kind === "demo");
+  const openDemo = () => act.run(async () => {
+    const { run } = await call<{ run: string }>("/demo", {});
+    location.hash = `/d/${run}`;
+  });
   return (
     <div className="page narrow desk-live">
       <h1>Ask to join your hospital</h1>
       <p>Your staff account works, but it isn't linked to a hospital or blood bank yet. Tell us where you work. The Rakt Radar team calls the place's own number to check, then gives you access. Sign in again after that.</p>
       {apps.length > 0 && <section><h2>Your requests</h2><ul className="events">{apps.map((a) => <li key={a.placeId}>
-        <b>{a.placeName}</b>: {a.status === "waiting" ? "waiting for the team to check" : a.status === "approved" ? "approved. Sign out and sign in again" : `not approved${a.reason ? ` (${a.reason})` : ""}`}</li>)}</ul></section>}
+        <b>{a.placeName}</b>: {a.status === "waiting" ? "waiting for the team to check" : a.status === "approved" ? (a.kind === "demo" ? "approved, for Demo Mode" : "approved. Sign out and sign in again") : `not approved${a.reason ? ` (${a.reason})` : ""}`}</li>)}</ul></section>}
+      {demoPlace && <div className="note">
+        <p><b>You are staff of {demoPlace.placeName}.</b> Demo hospitals work only in Demo Mode, with invented donors. This desk is for real hospitals, so it still asks where you work.</p>
+        <button className="btn main" disabled={act.busy} onClick={openDemo}>Open the hospital desk in Demo Mode</button>
+      </div>}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (place) act.run(async () => { await call("/staff/live/apply", { placeId: place.id, ...f }); setPlace(null); reload(); }); }}>
         <fieldset><legend>Where do you work?</legend>
           <div className="inline"><label>Name of the hospital or blood bank<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
