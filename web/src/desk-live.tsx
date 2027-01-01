@@ -204,7 +204,7 @@ function JoinRequest() {
   // A demo hospital works only inside Demo Mode; this desk is for real hospitals.
   const demoPlace = apps.find((a) => a.status === "approved" && a.kind === "demo");
   const openDemo = () => act.run(async () => {
-    const { run } = await call<{ run: string }>("/demo", {});
+    const { run } = await call<{ run: string }>("/demo", { city: "delhi" }); // a real city, with real hospital and blood bank names
     location.hash = `/d/${run}`;
   });
   return (
@@ -214,7 +214,7 @@ function JoinRequest() {
       {apps.length > 0 && <section><h2>Your requests</h2><ul className="events">{apps.map((a) => <li key={a.placeId}>
         <b>{a.placeName}</b>: {a.status === "waiting" ? "waiting for the team to check" : a.status === "approved" ? (a.kind === "demo" ? "approved, for Demo Mode" : "approved. Sign out and sign in again") : `not approved${a.reason ? ` (${a.reason})` : ""}`}</li>)}</ul></section>}
       {demoPlace && <div className="note">
-        <p><b>You are staff of {demoPlace.placeName}.</b> Demo hospitals work only in Demo Mode, with invented donors. This desk is for real hospitals, so it still asks where you work.</p>
+        <p><b>You are staff of {demoPlace.placeName}.</b> Demo hospitals work only in Demo Mode: real hospital and blood bank names, with invented donors, phone numbers and stock. This desk is for real hospitals, so it still asks where you work.</p>
         <button className="btn main" disabled={act.busy} onClick={openDemo}>Open the hospital desk in Demo Mode</button>
       </div>}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (place) act.run(async () => { await call("/staff/live/apply", { placeId: place.id, ...f }); setPlace(null); reload(); }); }}>
@@ -224,8 +224,8 @@ function JoinRequest() {
           <ul className="place-list">{found.slice(0, 12).map((p) => <li key={p.id}><button type="button" className="row" aria-pressed={place?.id === p.id} onClick={() => setPlace(p)}>
             <Icon name={p.kind === "bank" ? "drop" : "hospital"} size={20} /><span><b>{p.name}</b><br />{p.kind === "bank" ? "Blood bank" : "Hospital"} · {p.city}</span></button></li>)}</ul>
           <div className="choices-row">
-            <button type="button" className="btn ghost small" aria-pressed={place?.id === "city"} onClick={() => setPlace({ id: "city", name: "City Hospital (demo)" })}>City Hospital (demo)</button>
-            <button type="button" className="btn ghost small" aria-pressed={place?.id === "lakeside"} onClick={() => setPlace({ id: "lakeside", name: "Lakeside Clinic (demo)" })}>Lakeside Clinic (demo)</button>
+            <button type="button" className="btn ghost small" aria-pressed={place?.id === "city"} onClick={() => setPlace({ id: "city", name: "Demo Mode: first hospital" })}>Demo Mode: first hospital</button>
+            <button type="button" className="btn ghost small" aria-pressed={place?.id === "lakeside"} onClick={() => setPlace({ id: "lakeside", name: "Demo Mode: second hospital" })}>Demo Mode: second hospital</button>
           </div>
           {place && <p className="status-line">Chosen: {place.name}</p>}
         </fieldset>

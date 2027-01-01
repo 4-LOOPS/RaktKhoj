@@ -30,12 +30,37 @@ const SAMPLE = {
   banks: SAMPLE_BANKS.map(([id, name, km, dir], i) => ({ id, name, phone: BANK_SLOTS[i][1], slot: i, ...placeAt(HOSPITALS[0], km, dir) })),
 };
 
+// Real cities: sample stock that looks like a real blood bank's board. Each bank gets its own figures,
+// the same every time (worked out from its name). Common groups in the tens, rare negative groups in ones.
+// The demo story stays the same: near the hospital there is no fresh B− or O−, and O+ is plentiful.
+const PROFILES = [
+  { minutes: 40, stock: { "O+": 38, "B+": 34, "A+": 24, "AB+": 9, "O-": 1, "A-": 2, "B-": 0, "AB-": 1 } },
+  { minutes: 120, stock: { "O+": 17, "B+": 15, "A+": 11, "AB+": 4, "O-": 0, "A-": 1, "B-": 1, "AB-": 0 } },
+  { minutes: 540, stock: { "O+": 23, "B+": 20, "A+": 14, "AB+": 6, "O-": 2, "A-": 1, "B-": 3, "AB-": 1 } },
+  { minutes: 60, stock: { "O+": 46, "B+": 41, "A+": 31, "AB+": 12, "O-": 5, "A-": 3, "B-": 6, "AB-": 2 } },
+];
+const RARE = ["O-", "A-", "B-", "AB-"];
+function seeded(text) {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+  return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) % 1000) / 1000;
+}
+function realStock(name, slot) {
+  const next = seeded(name), { minutes, stock } = PROFILES[slot];
+  const scale = 0.7 + next() * 0.6; // a bigger or smaller bank
+  const units = Object.fromEntries(Object.entries(stock).map(([g, n]) =>
+    [g, RARE.includes(g) ? Math.max(0, n + Math.floor(next() * 3) - 1) : Math.max(1, Math.round(n * scale + (next() - 0.5) * 4))]));
+  if (slot < 2) { units["B-"] = 0; units["O-"] = 0; } // near the hospital there is no fresh B− or O−: the demo story asks donors
+  // About half an hour either way, never crossing the 6-hour "old figures" line.
+  return { minutes: Math.max(10, Math.round(minutes + (next() - 0.5) * 50)), stock: units };
+}
+
 const build = (c) => ({
   id: c.id, name: c.name, hi: c.hi, state: c.state, stateHi: c.stateHi,
   hospitals: c.hospitals.map((h, i) => ({ ...hospitalSlot(i), name: h.name, lat: h.lat, lon: h.lon })),
   banks: c.banks.map((b, i) => {
     const slot = (b.slot ?? i + 1) - 1;
-    return { id: BANK_SLOTS[slot][0], name: b.name, phone: BANK_SLOTS[slot][1], slot, lat: b.lat, lon: b.lon };
+    return { id: BANK_SLOTS[slot][0], name: b.name, phone: BANK_SLOTS[slot][1], slot, lat: b.lat, lon: b.lon, sample: realStock(b.name, slot) };
   }),
 });
 
@@ -51,9 +76,10 @@ export const cityOf = (id) => ALL.find((c) => c.id === id) ?? ALL.at(-1);
 export const hospitalsOf = (meta) => cityOf(meta.city).hospitals.slice(0, meta.real ? STAFFED : undefined);
 
 /** The city's blood banks with their sample stock, as each one last reported it. */
-export const centresOf = (city, createdAt) => city.banks.map(({ slot, ...b }) => ({
-  ...b, updatedAt: new Date(Date.parse(createdAt) - BANK_SLOTS[slot][2] * 60 * 1000).toISOString(), stock: BANK_SLOTS[slot][3],
-}));
+export const centresOf = (city, createdAt) => city.banks.map(({ slot, sample, ...b }) => {
+  const { minutes, stock } = sample ?? { minutes: BANK_SLOTS[slot][2], stock: BANK_SLOTS[slot][3] }; // the invented sample city keeps its old figures
+  return { ...b, updatedAt: new Date(Date.parse(createdAt) - minutes * 60 * 1000).toISOString(), stock };
+});
 
 /** For the website's city list. */
 export const cityList = () => CITIES.map(({ id, name, hi, state, stateHi, hospitals }) => ({ id, name, hi, state, stateHi, hospitals: hospitals.length }));
