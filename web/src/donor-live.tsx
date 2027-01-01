@@ -389,7 +389,7 @@ function SampleDesk({ p, reload }: { p: Profile; reload: () => void }) {
   const act = useAction();
   const set = (on: boolean) => act.run(async () => { await call("/donor/me/sample-desk", { on }); reload(); });
   const [cities, setCities] = useState<City[]>([]);
-  const [city, setCity] = useState("delhi");
+  const [city, setCity] = useState("kolkata"); // the team's city, unless the donor's own city is on the list
   useEffect(() => {
     if (!p.sampleDesk) return;
     call<{ cities: City[] }>("/cities").then(({ cities }) => {
@@ -407,10 +407,10 @@ function SampleDesk({ p, reload }: { p: Profile; reload: () => void }) {
   return <div className="stack">
     {p.sampleDesk
       ? <><p><b>You are on the sample desk.</b> Every new sample hospital desk lists you by your first name, about 3 km from its hospital. Sample requests for your group can ask you{p.telegram ? " in your Telegram chat" : ""}.</p>
-        <p className="quiet fine">Desks opened before you turned this on don't list you, so open a new one here.</p>
+        <p className="quiet fine">A desk you already have open adds you when it makes its next request. Or open a new one here.</p>
         <label>City of the new desk
           <select value={city} onChange={(e) => setCity(e.target.value)}>
-            {(cities.length ? cities : [{ id: "delhi", name: "Delhi" } as City]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {(cities.length ? cities : [{ id: "kolkata", name: "Kolkata" } as City]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
         <div className="choices-row">

@@ -455,7 +455,12 @@ test("a real donor who opts in appears on new sample desks, and leaves them when
   assert.equal(copy.group, "B-");
   assert.equal(copy.telegram, "7007", "sample requests can reach their own chat");
   assert.equal(copy.joined, true);
-  assert.ok(!(await names(before)).includes("Ayan"), "older desks are not changed");
+  assert.ok(!(await names(before)).includes("Ayan"), "older desks are not changed until they ask");
+  const hospitalId = (await service.overview(before)).hospitals[0].id;
+  await service.createRequest(before, { group: "B-", units: 1, hospitalId, hours: 6 });
+  assert.ok((await names(before)).includes("Ayan"), "an older desk adds them at its next request");
+  await service.createRequest(before, { group: "A+", units: 1, hospitalId, hours: 6 });
+  assert.equal((await names(before)).filter((n) => n === "Ayan").length, 1, "only once");
 
   await telegram({ chat: "7007", text: "/stop" });
   assert.equal((await store.get(`RUN#${run}`, copy.sk)).telegram, null, "/stop reaches the sample desks too");

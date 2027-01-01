@@ -185,13 +185,7 @@ export function createService({
     const run = secret(12);
     const pk = runKey(run);
     const hospital = cityOf(city).hospitals[0];
-    // A real donor who opted in joins this desk as a donor about 3 km from its hospital, with their own Telegram chat.
-    const real = (realDonors ? await realDonors.list().catch(() => []) : []).map((r) => ({
-      pk, sk: `DONOR#r${r.key}`, id: `r${r.key}`, name: r.name, group: r.group, sex: r.sex, birthYear: r.birthYear, maxKm: 25,
-      lastDonation: r.lastDonation, weightOk: r.weightOk, consent: true, regular: false, joined: true, realAccount: true,
-      numberStatus: "ok", numberWorks: true, missed: 0, openRequest: null, lastAskedAt: null, telegram: r.telegram,
-      secret: secret(12), ...placeAt(hospital, 3, Math.random() * 360), expires: expires(), owner: r.owner,
-    }));
+    const real = await realCopies(run, hospital, []);
     await store.putMany([
       ...sampleDonors(now(), hospital).map((d) => ({ pk, sk: `DONOR#${d.id}`, ...d, expires: expires() })),
       ...real.map(({ owner, ...row }) => row),
@@ -199,6 +193,26 @@ export function createService({
     ]);
     if (real.length) await realDonors.copied(real.map((r) => ({ owner: r.owner, run, id: r.id, expires: r.expires })));
     return { run };
+  }
+
+  /** A real donor who opted in joins a sample desk about 3 km from its first hospital, with their own Telegram chat. */
+  async function realCopies(run, hospital, donors) {
+    if (!realDonors) return [];
+    const have = new Set(donors.filter((d) => !d.deleted).map((d) => d.id)); // a donor who came back replaces their old, removed copy
+    return (await realDonors.list().catch(() => [])).filter((r) => !have.has(`r${r.key}`)).map((r) => ({
+      pk: runKey(run), sk: `DONOR#r${r.key}`, id: `r${r.key}`, name: r.name, group: r.group, sex: r.sex, birthYear: r.birthYear, maxKm: 25,
+      lastDonation: r.lastDonation, weightOk: r.weightOk, consent: true, regular: false, joined: true, realAccount: true,
+      numberStatus: "ok", numberWorks: true, missed: 0, openRequest: null, lastAskedAt: null, telegram: r.telegram,
+      secret: secret(12), ...placeAt(hospital, 3, Math.random() * 360), expires: expires(), owner: r.owner,
+    }));
+  }
+  // Desks opened before a donor turned the switch on get them at the next request.
+  async function addRealDonors(run, meta, donors) {
+    if (meta.real || meta.workspace) return;
+    const real = await realCopies(run, cityOf(meta.city).hospitals[0], donors);
+    if (!real.length) return;
+    await store.putMany(real.map(({ owner, ...row }) => row));
+    await realDonors.copied(real.map((r) => ({ owner: r.owner, run, id: r.id, expires: r.expires })));
   }
 
   // One shared, unseeded sample workspace per city. Concurrent visitors
@@ -264,8 +278,9 @@ export function createService({
 
   /** `exclude`: donors who already said they cannot come. Only Blood Bridge uses it. */
   async function createRequest(run, body = {}, exclude = null, owner = null) {
-    const { meta, requests } = await load(run);
+    const { meta, requests, donors } = await load(run);
     if (meta.workspace && !owner && !exclude) throw new UserError(403, "Open your Family dashboard first.");
+    await addRealDonors(run, meta, donors);
     if (!meta.workspace && owner) throw new UserError(403, "Use Demo Mode for this request.");
     const { group, units, hospitalId, hours, date = null, key } = body;
     const hospital = hospitalsOf(meta).find((h) => h.id === hospitalId);
