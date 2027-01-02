@@ -58,6 +58,7 @@ const liveRoutes = (l) => [
 // Signed-in donors, behind /donor. `who` here is the donor.
 const donorRoutes = (l) => [
   ["GET", "/me", (_, __, ___, who) => l.me(who)],
+  ["POST", "/me/google-link", (_, __, ___, who) => l.prepareGoogleLink(who)],
   ["POST", "/me", (_, b, __, who) => l.saveProfile(who, b)],
   ["POST", "/me/availability", (_, b, __, who) => l.setAvailability(who, b)],
   ["POST", "/me/consent", (_, b, __, who) => l.setConsent(who, b)],

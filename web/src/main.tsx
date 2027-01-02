@@ -14,7 +14,7 @@ import { ResultsPage } from "./results";
 import { Hub, Start, Dashboards, ChooseCity } from "./start";
 import { baseFor, profile, workspace } from "./roles";
 import { START } from "./start-text";
-import { canSignIn, finishSignIn, signOut, useSignedIn } from "./signin";
+import { canSignIn, donorAccount, finishSignIn, signOut, useSignedIn } from "./signin";
 import { ErrorNote, Icon, clock, useLang } from "./ui";
 import { DropIntro } from "./drop-intro";
 import { DonorCertificate, DonorHome, DonorRequest } from "./donor-live";
@@ -57,6 +57,7 @@ function Connection({ text, locale }: { text: (time: string | null) => string; l
 function App({ problem }: { problem: string }) {
   const path = useHash();
   const signedIn = useSignedIn();
+  const donorSignedIn = donorAccount.useSignedIn();
   const { lang, button } = useLang();
   const t = START[lang];
   const opened = useRef(path); // a sign-in problem shows only until the person moves on
@@ -116,6 +117,8 @@ function App({ problem }: { problem: string }) {
   // Two separate views of the same sample data: hospital staff see only hospital pages; the donor view
   // (the donors' phones) opens on its own, from the homepage.
   const donorSide = Boolean(inDemo && (view === "donors" || view === "join"));
+  const donorPage = area === "donor" || area === "a" || area === "me" || donorSide ||
+    (inRoles && view === "donor") || (area === "choose" && run === "donor");
   const tab = ["list", "bridge", "results", "live", "proof"].includes(view) ? "hospital" : view;
   const tabs = donorSide
     ? [["donors", t.tabs.donorPhones, "donors"], ["join", t.tabs.join, "donors"]] as const
@@ -138,7 +141,9 @@ function App({ problem }: { problem: string }) {
         </div>}
         {(inDemo || dashboard) && <span className="sample">{donorSide ? (lang === "hi" ? "रक्तदाता दृश्य · नमूना डेटा" : "Donor view · Sample data") : lang === "hi" ? "नमूना डेटा" : "Sample data"}</span>}
         {bilingual && button}
-        {signedIn
+        {donorPage
+          ? donorSignedIn && <button type="button" className="signout donor-signout" onClick={donorAccount.signOut}>{t.signOut}</button>
+          : signedIn
           ? <button className="signout" onClick={signOut}>{t.signOut}</button>
           : !dashboard && !donorSide && canSignIn && <a className="signout staff-signin" href="#/hospital-login">{t.staffSignIn}</a>}
         {inDemo && (

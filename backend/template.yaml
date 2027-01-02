@@ -3,6 +3,18 @@ Transform: AWS::Serverless-2016-10-31
 Description: Rakt Radar backend. Sample data only.
 
 Parameters:
+  GoogleDonorSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+  GoogleDonorClientId:
+    Type: String
+    Default: ""
+    AllowedPattern: '^([a-zA-Z0-9-]+\.apps\.googleusercontent\.com)?$'
+  GoogleDonorPoolId:
+    Type: String
+    Default: ""
+    AllowedPattern: '^([a-z0-9-]+_[a-zA-Z0-9]+)?$'
   WaitSeconds:
     Type: Number
     Default: 20
@@ -51,6 +63,10 @@ Parameters:
       on: also Web Push and Telegram. Keep off until hospitals, consent, security and operations are ready.
 
 Conditions:
+  GoogleDonors: !And
+    - !Not [!Equals [!Ref GoogleDonorSecret, ""]]
+    - !Not [!Equals [!Ref GoogleDonorClientId, ""]]
+    - !Not [!Equals [!Ref GoogleDonorPoolId, ""]]
   HasWeb: !Not [!Equals [!Ref WebUrl, ""]]
   HasEmail: !Not [!Equals [!Ref TeamEmail, ""]]
 
@@ -164,6 +180,7 @@ Resources:
   DonorPool:
     Type: AWS::Cognito::UserPool
     Properties:
+      LambdaConfig: !If [GoogleDonors, { PreSignUp: !GetAtt GoogleLink.Arn }, !Ref AWS::NoValue]
       UserPoolTier: LITE
       MfaConfiguration: OPTIONAL
       EnabledMfas: [SOFTWARE_TOKEN_MFA]
@@ -172,6 +189,49 @@ Resources:
       AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
       AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
       Policies: { PasswordPolicy: { MinimumLength: 10 } }
+
+  GoogleLink:
+    Type: AWS::Serverless::Function
+    Condition: GoogleDonors
+    Properties:
+      Handler: google-link.handler
+      Environment:
+        Variables:
+          DONOR_POOL_ID: !Ref GoogleDonorPoolId
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminGetUser, cognito-idp:AdminLinkProviderForUser]
+              Resource: !Sub "arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${GoogleDonorPoolId}"
+            - Effect: Allow
+              Action: dynamodb:DeleteItem
+              Resource: !GetAtt Table.Arn
+              Condition:
+                "ForAllValues:StringLike":
+                  "dynamodb:LeadingKeys": ["LIVE#GOOGLE#*"]
+  GoogleLinkPermission:
+    Type: AWS::Lambda::Permission
+    Condition: GoogleDonors
+    Properties:
+      FunctionName: !GetAtt GoogleLink.Arn
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt DonorPool.Arn
+  DonorGoogle:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: GoogleDonors
+    DependsOn: GoogleLinkPermission
+    Properties:
+      UserPoolId: !Ref DonorPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleDonorClientId
+        client_secret: !Ref GoogleDonorSecret
+        authorize_scopes: "openid email profile"
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
 
   DonorDomain:
     Type: AWS::Cognito::UserPoolDomain
@@ -185,7 +245,7 @@ Resources:
       UserPoolId: !Ref DonorPool
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
-      SupportedIdentityProviders: [COGNITO]
+      SupportedIdentityProviders: !If [GoogleDonors, [COGNITO, !Ref DonorGoogle], [COGNITO]]
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email]

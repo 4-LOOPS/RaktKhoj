@@ -31,7 +31,7 @@
   to { opacity: 1; transform: translate(0); }
 }
 
-/* One continuous indicator, sized to the three equal navigation tracks. */
+/* Both the hospital and donor switchers have two equal tabs. */
 @media screen {
   html { scrollbar-gutter: stable; }
   .top nav {
@@ -39,14 +39,14 @@
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: var(--pad);
   }
   .top nav::before {
     content: "";
     position: absolute;
     inset: var(--pad) auto var(--pad) var(--pad);
-    width: calc((100% - 2 * var(--pad) - 8px) / 3);
+    width: calc((100% - 2 * var(--pad) - 4px) / 2);
     border-radius: 24px;
     background: linear-gradient(120deg,#db1939,#ac092a);
     box-shadow: 0 4px 12px -4px #a00b354f, inset 0 1px #ffffff38;
@@ -56,18 +56,37 @@
   }
   .top nav:has([aria-current])::before { opacity: 1; }
   .top nav:has(a:nth-child(2)[aria-current])::before { translate: calc(100% + 4px); }
-  .top nav:has(a:nth-child(3)[aria-current])::before { translate: calc(200% + 8px); }
   .top nav a[aria-current] { background: transparent; box-shadow: none; }
 }
-@media screen and (min-width:820px) {
-  .top nav { width: clamp(21rem, 30vw, 27rem); }
+@media screen and (min-width: 820px) {
+  .top nav { width: clamp(19rem, 24vw, 22rem); }
   .top nav a { padding-inline: .25rem; }
 }
-@media screen and (min-width: 940px) {
-  /* Keep the switcher centred even on routes without a language button. */
-  .top:has(nav):not(:has(.signout)) { position: relative; min-height: 79px; }
-  .top:not(:has(.signout)) nav { position: absolute; left: 50%; translate: -50% 0; }
+@media screen and (min-width: 820px) and (max-width: 1199px) {
+  .top nav { flex-basis: 100%; order: 5; margin: 0; }
+}
+@media screen and (min-width: 1200px) {
+  .top:has(nav) { position: relative; min-height: 79px; }
+  .top nav { position: absolute; left: 50%; translate: -50% 0; }
+  .top:has(nav) :is(.signout,.lang) { padding-inline: .65rem; font-size: 1rem; }
 }
 @media screen and (max-width:520px) {
   .top nav { --pad: 3px; }
+}
+
+/* The donor action belongs to the account, outside any registration form. */
+.top .donor-signout { order: 4; margin-inline-start: auto; }
+.top :is(.sample, .lang) ~ .donor-signout { margin-inline-start: 0; }
+.top:has(.donor-signout):not(:has(.sample)) .lang { margin-left: auto; }
+@media screen and (min-width: 1200px) and (max-width: 1360px) {
+  .top:has(nav, .sample):has(.donor-signout) .sample {
+    max-width: 10rem;
+    line-height: 1.1;
+  }
+}
+@media screen and (max-width: 819px) {
+  .top:has(.donor-signout) .sample { order: 2; margin-inline: 0 auto; }
+  .top .donor-signout { order: 1; padding-inline: 12px; }
+  .top :is(.sample, .lang) ~ .donor-signout { margin-inline-start: auto; }
+  .top:has(.donor-signout) .lang { margin-left: auto; }
 }

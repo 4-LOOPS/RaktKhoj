@@ -56,13 +56,16 @@ function account(kind: "staff" | "donor") {
     () => token() !== null,
   );
   /** Go to the sign-in page. The random values prove that the answer belongs to this browser. */
-  async function signIn(hash = location.hash, signUp = false) {
+  const googleEnabled = kind === "donor" && onAws && !!PAGE && import.meta.env.VITE_DONOR_GOOGLE === "true";
+  async function signIn(hash = location.hash, signUp = false, google = false) {
+    if (google && (!googleEnabled || signUp)) throw new Error("Google sign-in is unavailable.");
     const trip: Trip = { kind, state: random(), verifier: random(), hash, at: Date.now() };
     saveTrip(trip);
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(trip.verifier));
     location.assign(`${PAGE}/${signUp && onAws ? "signup" : "oauth2/authorize"}?${new URLSearchParams({
       response_type: "code", client_id: CLIENT, redirect_uri: BACK, scope: kind === "donor" ? "openid email" : "openid", state: trip.state,
       code_challenge: encode(new Uint8Array(digest)), code_challenge_method: "S256",
+      ...(google ? { identity_provider: "Google" } : {}),
     })}`);
   }
   async function finish(code: string, verifier: string): Promise<string> {
@@ -85,7 +88,7 @@ function account(kind: "staff" | "donor") {
     forget();
     location.assign(`${PAGE}/logout?${new URLSearchParams({ client_id: CLIENT, logout_uri: BACK })}`);
   }
-  return { canSignIn: PAGE !== "", token, forget, useSignedIn, signIn, finish, signOut };
+  return { canSignIn: PAGE !== "", googleEnabled, googleSignIn: () => signIn(location.hash, false, true), token, forget, useSignedIn, signIn, finish, signOut };
 }
 
 export const staff = account("staff");

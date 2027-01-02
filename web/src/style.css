@@ -272,6 +272,10 @@ fieldset, legend { max-width: 100%; }
   .page { max-width: none; padding: clamp(24px, 5vh, 64px) var(--gutter) 64px; }
   .page.narrow { width: calc(100% - 2 * var(--gutter)); max-width: clamp(48rem, 72vw, 60rem); margin: clamp(20px, 4vh, 48px) auto 64px; padding: clamp(24px, 3vh, 40px) clamp(28px, 3.5vw, 72px) 40px; border: 1px solid var(--hair); border-radius: 24px; background: #fff; box-shadow: var(--lift); }
   .page:is(.inbox, .results) { max-width: 78rem; }
+  /* Viewport gutters must stop growing once the page itself is capped. */
+  .page:is(.dashboard-live, .desk-live, .inbox, .results):not(.narrow) {
+    padding-inline: min(var(--gutter), 6rem);
+  }
   .panel .page, .panel .page.narrow { width: 100%; }
   .panel .page.narrow { margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
   .groups { grid-template-columns: repeat(4, 1fr); gap: 12px; }
@@ -450,7 +454,7 @@ fieldset, legend { max-width: 100%; }
 }
 
 /* Choosing the demo's city on the first page. */
-.role-back { display: flex; justify-content: space-between; gap: 1rem; max-width: 88rem; margin: .65rem auto 0; padding-inline: var(--gutter); }
+.role-back { display: flex; justify-content: space-between; gap: 1rem; max-width: 88rem; margin: .65rem auto 0; padding-inline: min(var(--gutter, 0px), 6rem); }
 .role-back .link { margin: 0; }
 .cities { margin-top: 20px; }
 .cities h2 { margin: 0 0 12px; font-size: 1.25rem; }

@@ -482,6 +482,13 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     return profile ? { registered: true, profile: publicProfile(profile, rows) } : { registered: false, email: viewer.email ?? null };
   }
 
+  async function prepareGoogleLink(viewer) {
+    if (!viewer?.donor) fail(401, "Please sign in as a donor.");
+    const expires = Math.floor(now() / 1000) + 300;
+    await store.putMany([{ pk: "LIVE#GOOGLE#" + viewer.donor, sk: "LINK", expires }]);
+    return { expires };
+  }
+
   function readProfile(body, old) {
     const name = text(body.name, 60);
     if (!name) fail(400, "Enter your name.");
@@ -1020,7 +1027,7 @@ export function createLive({ store, push, now = Date.now, outreach = "off", star
     components: COMPONENTS.map((c) => ({ id: c, name: COMPONENT_NAME[c] })) });
 
   return {
-    info, cities, nearby, searchPlaces, banksFor, createRequest,
+    info, cities, nearby, searchPlaces, banksFor, createRequest, prepareGoogleLink,
     connectTelegram, disconnectTelegram, testTelegram, linkChat, unlinkChat, setSampleDesk, sampleDeskDonors, sampleDeskCopied,
     queue, mine, applyStaff, myApplications, adminApplications, decideApplication, staffView, decide, stopOutreach, closeRequest, recordDonor, setStock, stock, reserve,
     me, saveProfile, setAvailability, setConsent, addDonation, exportData, deleteAccount, addDevice, removeDevice, testPush,

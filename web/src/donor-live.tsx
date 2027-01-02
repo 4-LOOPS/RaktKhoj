@@ -29,6 +29,10 @@ function SignInFirst({ why }: { why: string }) {
       <h1>Donor account</h1>
       <p>{why}</p>
       {donorAccount.canSignIn ? <div className="choices-row">
+        {donorAccount.googleEnabled && <>
+          <button className="btn ghost big" onClick={donorAccount.googleSignIn}>Sign in with Google</button>
+          <p className="quiet">Already registered? Sign in with your password first, then connect Google under Account and privacy using the same Gmail address.</p>
+        </>}
         <button className="btn big" onClick={() => donorAccount.signIn()}>Sign in</button>
         <button className="btn ghost big" onClick={() => donorAccount.signIn(location.hash, true)}>Create an account</button>
       </div> : <p className="note">Donor sign-in is not set up on this website yet.</p>}
@@ -204,6 +208,11 @@ function Dashboard({ p, reload }: { p: Profile; reload: () => void }) {
           <h2 id="privacy">Account and privacy</h2>
           <div className="choices-row">
             <a className="btn ghost small" href="#/donor/edit">Edit profile</a>
+            {donorAccount.googleEnabled && <button className="btn ghost small" disabled={act.busy} onClick={() => act.run(async () => {
+              if (!confirm("Connect your matching Gmail account? Choose the same address within five minutes. Your password will still work.")) return;
+              await call("/donor/me/google-link", {});
+              await donorAccount.googleSignIn();
+            })}>Connect Google</button>}
             <button className="btn ghost small" onClick={() => act.run(async () => {
               const data = await call("/donor/me/export");
               const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
